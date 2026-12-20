@@ -12,6 +12,9 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -109,6 +112,86 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             }
         }
         throw new RuntimeException("Gemini API 재시도 횟수 초과");
+    }
+
+    // ── 스트리밍 생성 ──────────────────────────────────────────────────────
+
+    /**
+     * Gemini streamGenerateContent(SSE) 로 생성하며 본문 조각을 listener 로 전달한다.
+     * 스트리밍 호출이 실패하면 지금까지 보낸 미리보기를 버리게 하고(onReset) 일반 호출(재시도 포함)로 대체한다.
+     */
+    @Override
+    public GeneratedStory generate(StoryPrompt storyPrompt, StoryStreamListener listener) {
+        try {
+            return generateStreaming(storyPrompt, listener);
+        } catch (Exception e) {
+            log.warn("Gemini 스트리밍 생성 실패 — 일반 호출로 대체. message: {}", e.getMessage());
+            listener.onReset();
+            GeneratedStory story = generate(storyPrompt);
+            listener.onTitle(story.title());
+            listener.onContentDelta(story.content());
+            return story;
+        }
+    }
+
+    private GeneratedStory generateStreaming(StoryPrompt storyPrompt, StoryStreamListener listener) {
+        String prompt = buildPrompt(storyPrompt.keywords(), storyPrompt.genre(), storyPrompt.tones(),
+                storyPrompt.ending(), storyPrompt.protagonistNames(), storyPrompt.protagonistTraits(),
+                storyPrompt.viewpoint(), storyPrompt.synopsis(), storyPrompt.characters());
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                "generationConfig", Map.of("maxOutputTokens", 8192)
+        );
+
+        StoryStreamParser parser = new StoryStreamParser(listener);
+        log.info("Gemini 스트리밍 요청 시작 - url: {}", streamUrl());
+        restTemplate.execute(streamUrl(), HttpMethod.POST,
+                request -> {
+                    request.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                    request.getHeaders().set("x-goog-api-key", apiKey);
+                    objectMapper.writeValue(request.getBody(), body);
+                },
+                response -> {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            if (line.startsWith("data:")) {
+                                parser.feed(extractStreamText(line.substring(5).strip()));
+                            }
+                        }
+                    }
+                    return null;
+                });
+
+        String raw = parser.raw().strip();
+        if (raw.isEmpty()) {
+            throw new RuntimeException("Gemini 스트리밍 응답이 비어 있습니다.");
+        }
+        log.info("Gemini 스트리밍 응답 완료 - 텍스트 길이: {}", raw.length());
+        return parseDelimited(raw);
+    }
+
+    /** generateContent URL 에서 스트리밍 URL 을 만든다 (…:streamGenerateContent?alt=sse) */
+    private String streamUrl() {
+        return apiUrl.replace(":generateContent", ":streamGenerateContent") + "?alt=sse";
+    }
+
+    /** 스트림 이벤트 한 건(JSON)에서 본문 텍스트만 꺼낸다 — 사고 과정(thought) 파트는 제외 */
+    private String extractStreamText(String json) {
+        if (json.isEmpty() || "[DONE]".equals(json)) return "";
+        try {
+            JsonNode parts = objectMapper.readTree(json).path("candidates").path(0).path("content").path("parts");
+            StringBuilder text = new StringBuilder();
+            for (JsonNode part : parts) {
+                if (!part.path("thought").asBoolean(false)) {
+                    text.append(part.path("text").asText(""));
+                }
+            }
+            return text.toString();
+        } catch (Exception e) {
+            throw new RuntimeException("Gemini 스트림 이벤트 파싱 실패: " + e.getMessage(), e);
+        }
     }
 
     // ── 프롬프트 ────────────────────────────────────────────────────────────

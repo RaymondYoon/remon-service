@@ -40,13 +40,14 @@ public class BookGenerationTask {
     private final BookGenerationFailureService failureService;
     private final TaskExecutor executor;
     private final MeterRegistry meterRegistry;
+    private final GenerationProgressHub progressHub;
 
     public BookGenerationTask(BookRepository bookRepository, StoryTextGenerator textGenerator,
                               CoverImageGenerator coverImageGenerator, CloudinaryService cloudinaryService,
                               NotificationService notificationService, CacheManager cacheManager,
                               BookGenerationFailureService failureService,
                               @Qualifier(AsyncConfig.BOOK_GENERATION_EXECUTOR) TaskExecutor executor,
-                              MeterRegistry meterRegistry) {
+                              MeterRegistry meterRegistry, GenerationProgressHub progressHub) {
         this.bookRepository      = bookRepository;
         this.textGenerator       = textGenerator;
         this.coverImageGenerator = coverImageGenerator;
@@ -56,6 +57,7 @@ public class BookGenerationTask {
         this.failureService      = failureService;
         this.executor            = executor;
         this.meterRegistry       = meterRegistry;
+        this.progressHub         = progressHub;
     }
 
     /**
@@ -88,26 +90,31 @@ public class BookGenerationTask {
                 bookId, prompt.keywords(), prompt.genre(), prompt.tones(), prompt.ending());
         try {
             Timer.Sample textTimer = Timer.start(meterRegistry);
-            GeneratedStory story = textGenerator.generate(prompt);
+            // 본문이 생성되는 대로 SSE 구독자에게 흘려보낸다 (GET /api/books/{id}/stream)
+            GeneratedStory story = textGenerator.generate(prompt, progressHub.listenerFor(bookId));
             textTimer.stop(meterRegistry.timer("remon.book.generation.text"));
             String title = story.title();
             String content = story.content();
             if (bookRepository.saveGeneratedText(bookId, title, content) == 0) {
                 log.warn("텍스트 생성 후 상태가 바뀌어 결과를 버림 - bookId: {}", bookId);
+                progressHub.complete(bookId, GenerationProgressHub.EVENT_FAILED);
                 return;
             }
             log.info("텍스트 생성 완료 - bookId: {}, titleLength: {}, contentLength: {}",
                     bookId, title != null ? title.length() : 0, content != null ? content.length() : 0);
 
+            progressHub.step(bookId, GenerationProgressHub.STEP_IMAGE);
             saveCoverImage(bookId, title, prompt.genre(), content);
 
             // 이미지 처리 완료 후 DONE으로 변경 (그 사이 FAILED 처리됐다면 되살리지 않음)
             if (bookRepository.transitionStatus(bookId, List.of(BookStatus.GENERATING), BookStatus.DONE) == 0) {
                 log.warn("DONE 전환 실패 — 이미 다른 상태로 변경됨 - bookId: {}", bookId);
+                progressHub.complete(bookId, GenerationProgressHub.EVENT_FAILED);
                 return;
             }
             log.info("책 생성 완료(DONE) - bookId: {}", bookId);
             countResult("success");
+            progressHub.complete(bookId, GenerationProgressHub.EVENT_DONE);
 
             // 새 책이 추가됐으므로 평점순/조회수순 캐시 무효화
             evictSortedBookCaches();

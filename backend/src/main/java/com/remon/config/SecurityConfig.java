@@ -44,6 +44,8 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // SSE 등 비동기 응답의 후속(ASYNC) 디스패치 — 최초 요청에서 이미 인가를 마쳤으므로 다시 검사하지 않는다
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                         // 인증 없이 접근 허용
                         .requestMatchers("/api/users/register", "/api/users/login").permitAll()
                         // 카카오 OAuth 진입점 + 콜백

@@ -60,7 +60,7 @@ class BookGenerationTaskTest {
         return new BookGenerationTask(
                 bookRepository, textGenerator, coverImageGenerator, cloudinaryService,
                 notificationService, cacheManager, failureService, executor,
-                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry(), new GenerationProgressHub());
     }
 
     private void givenTransitionsSucceed() {
@@ -71,7 +71,7 @@ class BookGenerationTaskTest {
     @DisplayName("성공: PENDING→GENERATING → 텍스트 저장 → 표지 저장 → DONE 순서로 진행하고 알림 발송")
     void run_성공_상태_전이_순서() {
         givenTransitionsSucceed();
-        when(textGenerator.generate(PROMPT)).thenReturn(new GeneratedStory("우주 고양이", "소설 본문..."));
+        when(textGenerator.generate(eq(PROMPT), any())).thenReturn(new GeneratedStory("우주 고양이", "소설 본문..."));
         when(bookRepository.saveGeneratedText(BOOK_ID, "우주 고양이", "소설 본문...")).thenReturn(1);
         when(coverImageGenerator.generateCoverImage(any(), any(), any())).thenReturn(new byte[]{1, 2, 3});
         when(cloudinaryService.uploadImage(any(), any())).thenReturn("https://cdn.example.com/cover.jpg");
@@ -92,7 +92,7 @@ class BookGenerationTaskTest {
     @DisplayName("표지 생성이 null을 반환해도 최종 상태는 DONE, 환불 없음")
     void run_표지_실패해도_DONE() {
         givenTransitionsSucceed();
-        when(textGenerator.generate(PROMPT)).thenReturn(new GeneratedStory("제목", "본문"));
+        when(textGenerator.generate(eq(PROMPT), any())).thenReturn(new GeneratedStory("제목", "본문"));
         when(bookRepository.saveGeneratedText(BOOK_ID, "제목", "본문")).thenReturn(1);
         when(coverImageGenerator.generateCoverImage(any(), any(), any())).thenReturn(null);
 
@@ -107,7 +107,7 @@ class BookGenerationTaskTest {
     @DisplayName("Gemini 예외 발생 시 FAILED 전환 + 레몬 환불 위임, DONE 전환 없음")
     void run_Gemini_실패_시_환불() {
         givenTransitionsSucceed();
-        when(textGenerator.generate(PROMPT)).thenThrow(new RuntimeException("Gemini 서버 오류"));
+        when(textGenerator.generate(eq(PROMPT), any())).thenThrow(new RuntimeException("Gemini 서버 오류"));
 
         bookGenerationTask.run(BOOK_ID, PROMPT);
 
@@ -129,7 +129,7 @@ class BookGenerationTaskTest {
     @DisplayName("텍스트 생성 도중 FAILED 처리됐다면 결과를 저장하지 않고 DONE으로 되살리지 않는다")
     void run_생성_중_FAILED_처리되면_되살리지_않음() {
         when(bookRepository.transitionStatus(BOOK_ID, List.of(BookStatus.PENDING), BookStatus.GENERATING)).thenReturn(1);
-        when(textGenerator.generate(PROMPT)).thenReturn(new GeneratedStory("제목", "본문"));
+        when(textGenerator.generate(eq(PROMPT), any())).thenReturn(new GeneratedStory("제목", "본문"));
         when(bookRepository.saveGeneratedText(BOOK_ID, "제목", "본문")).thenReturn(0);
 
         bookGenerationTask.run(BOOK_ID, PROMPT);

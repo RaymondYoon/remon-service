@@ -24,6 +24,7 @@ const MyBooks = lazy(() => import("./pages/MyBooks"));
 const OAuthCallback = lazy(() => import("./pages/OAuthCallback"));
 const GeneratePage = lazy(() => import("./pages/GeneratePage"));
 const ReadPage = lazy(() => import("./pages/ReadPage"));
+const WritingPage = lazy(() => import("./pages/WritingPage"));
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const FeedPage = lazy(() => import("./pages/FeedPage"));
 const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
@@ -73,6 +74,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <GeneratePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/writing/:id"
+              element={
+                <ProtectedRoute>
+                  <WritingPage />
                 </ProtectedRoute>
               }
             />

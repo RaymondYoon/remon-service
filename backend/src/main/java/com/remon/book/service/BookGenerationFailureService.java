@@ -23,10 +23,13 @@ public class BookGenerationFailureService {
 
     private final BookRepository bookRepository;
     private final LemonService lemonService;
+    private final GenerationProgressHub progressHub;
 
-    public BookGenerationFailureService(BookRepository bookRepository, LemonService lemonService) {
+    public BookGenerationFailureService(BookRepository bookRepository, LemonService lemonService,
+                                        GenerationProgressHub progressHub) {
         this.bookRepository = bookRepository;
         this.lemonService   = lemonService;
+        this.progressHub    = progressHub;
     }
 
     /**
@@ -40,6 +43,8 @@ public class BookGenerationFailureService {
         int failed = bookRepository.transitionStatus(bookId, IN_PROGRESS, BookStatus.FAILED);
         if (failed == 1) {
             log.info("책 생성 FAILED 전환 - bookId: {}", bookId);
+            // 실시간 스트림 구독자에게 실패를 알리고 연결을 닫는다
+            progressHub.complete(bookId, GenerationProgressHub.EVENT_FAILED);
         }
 
         // 조건부 UPDATE(FAILED && !lemonRefunded) — 동시에 호출돼도 한 번만 1을 반환

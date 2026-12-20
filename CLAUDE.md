@@ -109,7 +109,7 @@ remon-service/
 - **본문**: Gemini 2.5 Flash, 6000자 내외(프롬프트 지침 5500~6500자), 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
 - **표지**: gpt-image-1(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 🍋 + `#FFF9E6` 기본 표지 / 관리자 일괄 생성 API
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
-- **진행 표시**: 상태 API `step`(TEXT/IMAGE/DONE/FAILED) 기반 진행 바, 웹은 전역 폴링(`BookGenerationContext`) + 완료 토스트, 완료 시 `BOOK_GENERATED` 알림
+- **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 폴링만)
 
 ### 레몬
 - 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불
@@ -181,7 +181,8 @@ npx expo start --clear    # 캐시 초기화 후 실행
 
 ## 앞으로 할 작업
 - [ ] **운영에 `ADMIN_PASSWORD` 환경변수 설정** — 설정 후 재시작하면 기본 비밀번호(admin1234)를 쓰던 관리자 계정이 그 값으로 교체됨 (코드는 반영 완료, Railway 설정 필요)
-- [ ] 책 생성 스트리밍(SSE) / DB·Redis 기반 작업 큐 / 시리즈(이어쓰기) / 토큰 httpOnly 쿠키 전환
+- [x] 책 생성 스트리밍(SSE) — 웹 완료 / [ ] 앱 스트리밍
+- [ ] DB·Redis 기반 작업 큐 / 시리즈(이어쓰기) / 토큰 httpOnly 쿠키 전환
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)

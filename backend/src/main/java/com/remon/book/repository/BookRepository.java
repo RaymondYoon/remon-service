@@ -116,6 +116,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b.publishedBy FROM Book b WHERE b.id = :id")
     Optional<Long> findPublisherId(@Param("id") Long id);
 
+    @Query("SELECT b.status FROM Book b WHERE b.id = :id")
+    Optional<BookStatus> findStatusById(@Param("id") Long id);
+
     /** threshold 이전에 생성 요청됐는데 아직 끝나지 않은 책 (서버 재시작 등으로 멈춘 작업) */
     @Query("SELECT b.id FROM Book b WHERE b.status IN :statuses AND (b.createdAt IS NULL OR b.createdAt < :threshold)")
     List<Long> findStaleIds(@Param("statuses") Collection<BookStatus> statuses,

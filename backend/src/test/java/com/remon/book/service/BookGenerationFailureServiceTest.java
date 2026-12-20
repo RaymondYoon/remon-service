@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({BookGenerationFailureService.class, LemonService.class,
-        com.remon.config.BusinessTime.class, com.remon.config.ClockConfig.class})
+        com.remon.config.BusinessTime.class, com.remon.config.ClockConfig.class, GenerationProgressHub.class})
 class BookGenerationFailureServiceTest {
 
     private static final Long USER_ID = 100L;

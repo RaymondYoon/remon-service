@@ -9,15 +9,18 @@ import com.remon.book.dto.GenerateBookRequest;
 import com.remon.book.service.BookService;
 import com.remon.ratelimit.RateLimitFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -81,6 +84,19 @@ public class BookController {
     @GetMapping("/{id}/status")
     public BookStatusResponse getBookStatus(@PathVariable Long id) {
         return bookService.getBookStatus(id);
+    }
+
+    /**
+     * 생성 진행 상황 실시간 스트림 (SSE) — 본문이 써지는 대로 조각을 보낸다.
+     * 이벤트: snapshot / title / delta / reset / step / done / failed (GenerationProgressHub 참고)
+     */
+    @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamGeneration(@PathVariable Long id, Authentication authentication,
+                                       HttpServletResponse response) {
+        // 중간 프록시가 응답을 모아서 보내지 않도록
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("X-Accel-Buffering", "no");
+        return bookService.subscribeGeneration(id, authentication.getName());
     }
 
     @DeleteMapping("/{id}")

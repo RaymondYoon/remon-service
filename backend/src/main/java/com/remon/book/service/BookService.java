@@ -25,6 +25,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -51,13 +52,15 @@ public class BookService {
     private final BookGenerationTask bookGenerationTask;
     private final BusinessTime businessTime;
     private final ViewCountGuard viewCountGuard;
+    private final GenerationProgressHub progressHub;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
                        ApplicationEventPublisher eventPublisher, FollowRepository followRepository,
                        ReviewRepository reviewRepository, NotificationRepository notificationRepository,
                        LemonService lemonService, BookGenerationTask bookGenerationTask,
-                       BusinessTime businessTime, ViewCountGuard viewCountGuard) {
+                       BusinessTime businessTime, ViewCountGuard viewCountGuard,
+                       GenerationProgressHub progressHub) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -69,6 +72,7 @@ public class BookService {
         this.bookGenerationTask     = bookGenerationTask;
         this.businessTime           = businessTime;
         this.viewCountGuard         = viewCountGuard;
+        this.progressHub            = progressHub;
     }
 
     public BookResponse createBook(BookRequest request){
@@ -129,6 +133,26 @@ public class BookService {
             case PENDING -> "TEXT";
         };
         return new BookStatusResponse(status.name(), step);
+    }
+
+    /**
+     * 생성 진행 상황 실시간 구독 (SSE) — 본인이 요청한 책만.
+     * 구독을 먼저 등록한 뒤 DB 상태를 확인하므로, 그 사이에 생성이 끝나도 완료 신호를 놓치지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public SseEmitter subscribeGeneration(Long id, String email) {
+        User user = userRepository.getByEmail(email);
+        if (!user.getId().equals(bookRepository.findPublisherId(id).orElseThrow(() -> new BookNotFoundException(id)))) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "본인이 만든 책만 볼 수 있습니다.");
+        }
+        SseEmitter emitter = progressHub.subscribe(id);
+        BookStatus status = bookRepository.findStatusById(id).orElse(BookStatus.DONE);
+        if (status == BookStatus.DONE) {
+            progressHub.complete(id, GenerationProgressHub.EVENT_DONE);
+        } else if (status == BookStatus.FAILED) {
+            progressHub.complete(id, GenerationProgressHub.EVENT_FAILED);
+        }
+        return emitter;
     }
 
     @Transactional(readOnly = true)

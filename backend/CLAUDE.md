@@ -127,6 +127,7 @@ com.remon/
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계) | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) | 필요 |
+| GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed | 필요 |
 | POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
 | POST | `/api/books/generate` | AI 책 생성 (202 Accepted, 비동기) | 필요 |
 | DELETE | `/api/books/{id}` | 책 삭제 | 필요 |
@@ -226,6 +227,11 @@ Authorization: Bearer <token>
 - **멈춘 작업 복구**: `StaleGenerationRecoveryJob` — 서버 시작 시 + 5분마다, `created_at` 이 15분보다 오래된 PENDING/GENERATING 을 FAILED + 환불 (`book.generation.stale-after-minutes`, `book.generation.recovery-interval-ms`)
 - 알림(`BOOK_GENERATED`)은 이미지 처리 완료 후 발송 (이미지 실패 시에도 발송, 책 자체는 완성)
 - 클라이언트는 `GET /api/books/{id}/status`를 폴링하여 완료 감지 — DONE 수신 시 coverImageUrl 포함된 완성 책
+- **실시간 스트리밍(SSE)**: `GeminiTextGenerator` 가 `streamGenerateContent?alt=sse` 로 받아 `StoryStreamParser`(`[TITLE]`/`[CONTENT]` 조각 해석) → `GenerationProgressHub`(책별 제목·본문 누적 + `SseEmitter` 구독자에게 전달) 로 흘려보낸다
+  - 생성 도중 접속·재접속한 구독자는 `snapshot` 으로 지금까지의 내용을 먼저 받는다. 15초마다 keep-alive 주석 전송
+  - 스트리밍 호출이 실패하면 `reset` 이벤트 후 일반 호출(재시도 포함)로 대체 — 최종 저장 내용은 항상 생성기 반환값 기준
+  - 진행 정보는 인스턴스 메모리에만 있다. 완료/실패 판정은 여전히 DB 상태(폴링)가 기준이고 스트림은 표시용
+  - `SecurityConfig`: SSE 의 ASYNC 디스패치는 재인가하지 않도록 `dispatcherTypeMatchers(ASYNC).permitAll()`
 - AI 모델: `gemini-2.5-flash` (연결 10초 / 읽기 `gemini.timeout-ms`=120초, 500·503 은 3초 간격 최대 3회 시도), API 키는 `x-goog-api-key` 헤더로 전달
 - 응답 파싱: JSON 대신 `[TITLE]` / `[CONTENT]` 구분자 방식 (소설 본문 내 따옴표·쉼표 파싱 오류 방지)
 - 분량: 6000자 내외 고정 (프롬프트 지침: 5500자 이상 6500자 이내)

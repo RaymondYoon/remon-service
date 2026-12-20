@@ -48,6 +48,7 @@ class BookServiceTest {
 
     @Spy private BusinessTime businessTime = new BusinessTime(Clock.systemDefaultZone(), "Asia/Seoul");
     @Spy private ViewCountGuard viewCountGuard = new ViewCountGuard(24);
+    @Spy private GenerationProgressHub progressHub = new GenerationProgressHub();
 
     @InjectMocks private BookService bookService;
 

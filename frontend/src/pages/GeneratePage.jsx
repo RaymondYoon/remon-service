@@ -121,7 +121,7 @@ const GeneratePage = () => {
         .catch(() => {});
       const bookId = response.data.id;
       startGeneration(bookId);
-      navigate("/");
+      navigate(`/writing/${bookId}`);
     } catch (err) {
       const msg = err.response?.data?.error || "책 생성 요청에 실패했습니다. 잠시 후 다시 시도해주세요.";
       setError(msg);
