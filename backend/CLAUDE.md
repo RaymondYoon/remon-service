@@ -127,7 +127,7 @@ com.remon/
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계) | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) | 필요 |
-| GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed | 필요 |
+| GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
 | POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
 | POST | `/api/books/generate` | AI 책 생성 (202 Accepted, 비동기) | 필요 |
 | DELETE | `/api/books/{id}` | 책 삭제 | 필요 |
@@ -234,7 +234,11 @@ Authorization: Bearer <token>
   - `SecurityConfig`: SSE 의 ASYNC 디스패치는 재인가하지 않도록 `dispatcherTypeMatchers(ASYNC).permitAll()`
 - AI 모델: `gemini-2.5-flash` (연결 10초 / 읽기 `gemini.timeout-ms`=120초, 500·503 은 3초 간격 최대 3회 시도), API 키는 `x-goog-api-key` 헤더로 전달
 - 응답 파싱: JSON 대신 `[TITLE]` / `[CONTENT]` 구분자 방식 (소설 본문 내 따옴표·쉼표 파싱 오류 방지)
-- 분량: 6000자 내외 고정 (프롬프트 지침: 5500자 이상 6500자 이내)
+- 분량: 6000자 내외 (프롬프트: 공백 포함 5500~6500자 + "7개 장면 × 약 800~900자" 구성 지시 — 모델이 글자 수보다 구조를 더 잘 따른다)
+- **분량 보정**: 본문이 `gemini.min-content-length`(기본 4500자)보다 짧으면 줄거리·인물·결말을 유지한 채 보강해 **한 번 다시 쓴다** (이어쓰기가 아니라 다시 쓰기 — 이미 결말이 있으므로)
+  - 스트림에는 `step: REVISE` + `reset` 후 다시 쓴 본문이 흘러간다 (화면 문구 "이야기를 더 풍성하게 다듬고 있어요")
+  - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
+  - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (2.5-flash 는 사고 토큰도 한도에 포함)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
 - **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영

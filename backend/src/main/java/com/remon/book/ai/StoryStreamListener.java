@@ -16,4 +16,11 @@ public interface StoryStreamListener {
 
     /** 재시도 등으로 처음부터 다시 생성할 때 — 지금까지 받은 제목·본문을 버려야 한다 */
     default void onReset() { }
+
+    /**
+     * 본문이 목표 분량보다 짧아 같은 이야기를 보강해서 다시 쓰기 시작할 때.
+     * onReset 처럼 지금까지 받은 제목·본문을 버려야 하고, 화면에는 "다듬는 중" 임을 표시한다.
+     * 보강에 실패하면 onReset 후 원래 제목·본문이 다시 전달된다.
+     */
+    default void onRevise() { }
 }

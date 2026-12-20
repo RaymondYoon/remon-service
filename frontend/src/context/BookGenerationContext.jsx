@@ -11,6 +11,7 @@ const LIVE_TEXT_FLUSH_MS = 80;
 
 const MESSAGES = {
   TEXT: "✍️ 이야기를 쓰고 있어요...",
+  REVISE: "📝 이야기를 더 풍성하게 다듬고 있어요...",
   IMAGE: "🎨 표지를 그리고 있어요...",
   DONE: "✨ 이야기가 완성됐어요!",
   FAILED: "❌ 생성에 실패했어요. 사용한 레몬은 돌려드렸어요.",
@@ -71,6 +72,12 @@ export const BookGenerationProvider = ({ children }) => {
     const flushText = () => setLiveText(textBufferRef.current);
 
     // 폴링과 스트림 양쪽에서 같은 신호가 올 수 있으므로 아래 전이들은 모두 여러 번 불려도 안전하다
+    // 본문이 짧아 서버가 같은 이야기를 보강해 다시 쓰는 중 — 곧 reset 후 새 본문이 흘러온다 (단계는 TEXT 그대로)
+    const enterReviseStep = () => {
+      if (stepRef.current === "IMAGE" || finishedRef.current) return;
+      setMessage(MESSAGES.REVISE);
+    };
+
     const enterImageStep = () => {
       if (stepRef.current === "IMAGE" || finishedRef.current) return;
       stepRef.current = "IMAGE";
@@ -124,6 +131,7 @@ export const BookGenerationProvider = ({ children }) => {
           setLiveTitle(data.title || "");
           flushText();
           if (data.step === "IMAGE") enterImageStep();
+          else if (data.step === "REVISE") enterReviseStep();
           break;
         case "title":
           setLiveTitle(data.title || "");
@@ -138,6 +146,7 @@ export const BookGenerationProvider = ({ children }) => {
           break;
         case "step":
           if (data.step === "IMAGE") enterImageStep();
+          else if (data.step === "REVISE") enterReviseStep();
           break;
         case "done":
           finish("done");

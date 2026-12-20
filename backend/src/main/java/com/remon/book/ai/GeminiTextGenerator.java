@@ -39,7 +39,17 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     @Value("${gemini.url}")
     private String apiUrl;
 
+    /**
+     * 본문 최소 길이 — 이보다 짧으면 같은 이야기를 보강해 한 번 다시 쓴다 (0 이면 보강하지 않음).
+     * 프롬프트로 5500~6500자를 요구해도 모델이 3000자대에서 끝내는 경우가 많아 둔 안전장치.
+     */
+    @Value("${gemini.min-content-length:4500}")
+    private int minContentLength;
+
     private static final int CONNECT_TIMEOUT_MS = 10_000;
+
+    /** gemini-2.5-flash 는 사고(thinking) 토큰도 출력 한도에 포함되므로 6000자 본문 + 사고 과정이 들어갈 만큼 여유를 둔다 */
+    private static final int MAX_OUTPUT_TOKENS = 16_384;
 
     public GeminiTextGenerator(@Value("${gemini.timeout-ms:120000}") int readTimeoutMs) {
         // 타임아웃이 없으면 응답이 멈춘 요청이 생성 스레드(최대 5개)를 영원히 점유한다
@@ -58,6 +68,10 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     @Override
     public GeneratedStory generate(StoryPrompt storyPrompt) {
+        return expandIfShort(generatePlain(storyPrompt), StoryStreamListener.NONE);
+    }
+
+    private GeneratedStory generatePlain(StoryPrompt storyPrompt) {
         List<String> keywords = storyPrompt.keywords();
         String genre = storyPrompt.genre();
         List<String> tone = storyPrompt.tones();
@@ -75,7 +89,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                         Map.of("parts", List.of(Map.of("text", prompt)))
                 ),
                 "generationConfig", Map.of(
-                        "maxOutputTokens", 8192
+                        "maxOutputTokens", MAX_OUTPUT_TOKENS
                 )
         );
 
@@ -122,29 +136,41 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     @Override
     public GeneratedStory generate(StoryPrompt storyPrompt, StoryStreamListener listener) {
+        GeneratedStory story;
         try {
-            return generateStreaming(storyPrompt, listener);
+            story = generateStreaming(storyPrompt, listener);
         } catch (Exception e) {
             log.warn("Gemini 스트리밍 생성 실패 — 일반 호출로 대체. message: {}", e.getMessage());
             listener.onReset();
-            GeneratedStory story = generate(storyPrompt);
+            story = generatePlain(storyPrompt);
             listener.onTitle(story.title());
             listener.onContentDelta(story.content());
-            return story;
         }
+        return expandIfShort(story, listener);
     }
 
     private GeneratedStory generateStreaming(StoryPrompt storyPrompt, StoryStreamListener listener) {
         String prompt = buildPrompt(storyPrompt.keywords(), storyPrompt.genre(), storyPrompt.tones(),
                 storyPrompt.ending(), storyPrompt.protagonistNames(), storyPrompt.protagonistTraits(),
                 storyPrompt.viewpoint(), storyPrompt.synopsis(), storyPrompt.characters());
+        log.info("Gemini 스트리밍 요청 시작 - url: {}", streamUrl());
+        StreamResult result = stream(prompt, listener);
+        log.info("Gemini 스트리밍 응답 완료 - 텍스트 길이: {}, finishReason: {}",
+                result.raw().length(), result.finishReason());
+        return parseDelimited(result.raw());
+    }
+
+    /** 스트리밍 호출 결과 — 원문 전체와 종료 사유(STOP / MAX_TOKENS 등, 응답에 없으면 null) */
+    private record StreamResult(String raw, String finishReason) { }
+
+    private StreamResult stream(String prompt, StoryStreamListener listener) {
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                "generationConfig", Map.of("maxOutputTokens", 8192)
+                "generationConfig", Map.of("maxOutputTokens", MAX_OUTPUT_TOKENS)
         );
 
         StoryStreamParser parser = new StoryStreamParser(listener);
-        log.info("Gemini 스트리밍 요청 시작 - url: {}", streamUrl());
+        String[] finishReason = {null};
         restTemplate.execute(streamUrl(), HttpMethod.POST,
                 request -> {
                     request.getHeaders().setContentType(MediaType.APPLICATION_JSON);
@@ -156,9 +182,12 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                             new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
                         String line;
                         while ((line = reader.readLine()) != null) {
-                            if (line.startsWith("data:")) {
-                                parser.feed(extractStreamText(line.substring(5).strip()));
-                            }
+                            if (!line.startsWith("data:")) continue;
+                            JsonNode event = readStreamEvent(line.substring(5).strip());
+                            if (event == null) continue;
+                            parser.feed(extractStreamText(event));
+                            String reason = event.path("candidates").path(0).path("finishReason").asText("");
+                            if (!reason.isEmpty()) finishReason[0] = reason;
                         }
                     }
                     return null;
@@ -168,8 +197,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         if (raw.isEmpty()) {
             throw new RuntimeException("Gemini 스트리밍 응답이 비어 있습니다.");
         }
-        log.info("Gemini 스트리밍 응답 완료 - 텍스트 길이: {}", raw.length());
-        return parseDelimited(raw);
+        return new StreamResult(raw, finishReason[0]);
     }
 
     /** generateContent URL 에서 스트리밍 URL 을 만든다 (…:streamGenerateContent?alt=sse) */
@@ -177,21 +205,90 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         return apiUrl.replace(":generateContent", ":streamGenerateContent") + "?alt=sse";
     }
 
-    /** 스트림 이벤트 한 건(JSON)에서 본문 텍스트만 꺼낸다 — 사고 과정(thought) 파트는 제외 */
-    private String extractStreamText(String json) {
-        if (json.isEmpty() || "[DONE]".equals(json)) return "";
+    private JsonNode readStreamEvent(String json) {
+        if (json.isEmpty() || "[DONE]".equals(json)) return null;
         try {
-            JsonNode parts = objectMapper.readTree(json).path("candidates").path(0).path("content").path("parts");
-            StringBuilder text = new StringBuilder();
-            for (JsonNode part : parts) {
-                if (!part.path("thought").asBoolean(false)) {
-                    text.append(part.path("text").asText(""));
-                }
-            }
-            return text.toString();
+            return objectMapper.readTree(json);
         } catch (Exception e) {
             throw new RuntimeException("Gemini 스트림 이벤트 파싱 실패: " + e.getMessage(), e);
         }
+    }
+
+    /** 스트림 이벤트 한 건에서 본문 텍스트만 꺼낸다 — 사고 과정(thought) 파트는 제외 */
+    private static String extractStreamText(JsonNode event) {
+        JsonNode parts = event.path("candidates").path(0).path("content").path("parts");
+        StringBuilder text = new StringBuilder();
+        for (JsonNode part : parts) {
+            if (!part.path("thought").asBoolean(false)) {
+                text.append(part.path("text").asText(""));
+            }
+        }
+        return text.toString();
+    }
+
+    // ── 분량 보정 ──────────────────────────────────────────────────────────
+
+    /**
+     * 본문이 minContentLength 보다 짧으면 같은 이야기를 보강해 한 번 다시 쓴다.
+     * 이미 결말까지 쓴 이야기라 "이어쓰기"가 아니라 줄거리·결말을 유지한 "다시 쓰기"로 요청한다.
+     * 다시 쓴 결과가 끝까지 생성되지 않았거나(MAX_TOKENS 등) 오히려 짧으면 원래 본문을 쓴다 — 보강 실패로 책 생성이 실패하지는 않는다.
+     */
+    private GeneratedStory expandIfShort(GeneratedStory story, StoryStreamListener listener) {
+        int length = story.content().length();
+        if (minContentLength <= 0 || length >= minContentLength) return story;
+
+        log.info("본문이 짧아 보강 요청 - 길이: {}자 (최소 {}자)", length, minContentLength);
+        listener.onRevise();
+        try {
+            StreamResult result = stream(buildExpandPrompt(story), listener);
+            if (result.finishReason() != null && !"STOP".equals(result.finishReason())) {
+                throw new IllegalStateException("보강 응답이 끝까지 생성되지 않음 - finishReason: " + result.finishReason());
+            }
+            String expanded = parseDelimited(result.raw()).content();
+            if (expanded.length() <= length) {
+                throw new IllegalStateException("보강 결과가 원문보다 길지 않음 - " + expanded.length() + "자");
+            }
+            log.info("본문 보강 완료 - {}자 → {}자", length, expanded.length());
+            // 제목은 원래 것을 유지 (보강 프롬프트도 같은 제목을 쓰게 하지만, 모델이 바꿔도 저장은 원래 제목)
+            return new GeneratedStory(story.title(), expanded);
+        } catch (Exception e) {
+            log.warn("본문 보강 실패 — 원래 본문 사용. message: {}", e.getMessage());
+            listener.onReset();
+            listener.onTitle(story.title());
+            listener.onContentDelta(story.content());
+            return story;
+        }
+    }
+
+    private static String buildExpandPrompt(GeneratedStory story) {
+        int length = story.content().length();
+        String ratio = String.format("%.1f", 6000.0 / Math.max(length, 1));
+        return """
+                너는 아래 한국어 단편 소설을 쓴 작가다. 이 원고는 %d자로, 목표 분량(공백 포함 5500자 이상 6500자 이내)보다 짧다.
+                같은 이야기를 더 풍성하게 다시 써라. 분량은 원고의 약 %s배가 되어야 한다.
+
+                === 반드시 지킬 것 ===
+                - 줄거리, 사건의 순서, 등장인물과 이름, 서술 시점, 결말은 그대로 유지할 것
+                - 새로운 사건이나 새로운 인물을 추가하지 말 것
+                - 각 장면에 대화, 인물의 행동과 속마음, 오감 묘사를 보강해서 분량을 늘릴 것
+                - 같은 문장이나 표현을 되풀이해서 분량을 채우지 말 것
+                - 원고의 문체와 분위기를 유지할 것
+
+                === 출력 형식 규칙 (절대 준수) ===
+                - 마크다운 문법(**, *, ##, --, ~~) 절대 사용 금지
+                - 문단 구분은 반드시 빈 줄(\\n\\n)로만 표시, 3~5문장마다 문단을 나눌 것
+                - "..." 또는 "* * *" 같은 장식 구분선, 장면 번호, 소제목 사용 금지
+                - 대화문은 반드시 큰따옴표(" ")를 사용
+                - 반드시 아래 형식으로만 응답하고, 제목은 원고의 제목을 그대로 쓸 것. 다른 텍스트는 절대 포함하지 마라.
+
+                [TITLE]
+                %s
+                [CONTENT]
+                다시 쓴 본문 전체
+
+                === 원고 ===
+                %s
+                """.formatted(length, ratio, story.title(), story.content());
     }
 
     // ── 프롬프트 ────────────────────────────────────────────────────────────
@@ -314,9 +411,12 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 === 생성 조건 ===
                 장르: %s
                 톤: %s
-                분량: 반드시 5500자 이상 6500자 이내로 작성할 것.
-                이야기를 너무 빨리 마무리하지 말고, 각 장면을 충분히 묘사하며 전개할 것.
-                절대 3000자 이하로 짧게 끝내지 말 것.
+                분량: 공백 포함 5500자 이상 6500자 이내.
+                글자 수를 맞추기 위해 다음 구성을 반드시 따를 것 —
+                - 본문은 7개의 장면으로 구성하고, 각 장면은 문단 3~4개(약 800~900자)로 충분히 묘사할 것
+                - 장면마다 대화, 인물의 행동과 속마음, 오감 묘사를 넣을 것
+                - 7번째 장면에 이르기 전에는 결말을 내지 말 것
+                - 장면 번호나 소제목은 출력하지 말고, 장면 사이는 빈 줄로만 구분할 것
                 결말: %s
                 %s
                 %s

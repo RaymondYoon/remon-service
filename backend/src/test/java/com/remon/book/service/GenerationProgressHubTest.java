@@ -54,6 +54,7 @@ class GenerationProgressHubTest {
             listener.onTitle("제목");
             listener.onContentDelta("본문");
             listener.onReset();
+            listener.onRevise();
             hub.heartbeat();
             hub.complete(BOOK_ID, GenerationProgressHub.EVENT_DONE);
         }).doesNotThrowAnyException();

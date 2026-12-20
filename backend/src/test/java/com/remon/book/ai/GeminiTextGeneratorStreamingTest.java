@@ -34,10 +34,13 @@ class GeminiTextGeneratorStreamingTest {
     private final List<String> titles = new ArrayList<>();
     private final StringBuilder streamed = new StringBuilder();
     private final AtomicInteger resets = new AtomicInteger();
+    private final AtomicInteger revises = new AtomicInteger();
+    private final List<String> streamBodies = new ArrayList<>();
     private final StoryStreamListener listener = new StoryStreamListener() {
         @Override public void onTitle(String title) { titles.add(title); }
         @Override public void onContentDelta(String delta) { streamed.append(delta); }
         @Override public void onReset() { resets.incrementAndGet(); titles.clear(); streamed.setLength(0); }
+        @Override public void onRevise() { revises.incrementAndGet(); titles.clear(); streamed.setLength(0); }
     };
 
     @BeforeEach
@@ -57,6 +60,22 @@ class GeminiTextGeneratorStreamingTest {
     private static String event(String text) {
         String escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
         return "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"" + escaped + "\"}]}}]}\n\n";
+    }
+
+    private static String finish(String reason) {
+        return "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"\"}]},\"finishReason\":\"" + reason + "\"}]}\n\n";
+    }
+
+    /** 첫 호출은 짧은 원고, 두 번째(보강) 호출은 second 응답을 돌려주는 스트리밍 엔드포인트 */
+    private void shortThenExpand(String second) {
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            int call = streamCalls.incrementAndGet();
+            streamBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, "text/event-stream", call == 1
+                    ? event("[TITLE] 짧은 밤\n[CONTENT]\n짧은 원고.") + finish("STOP")
+                    : second);
+        });
+        server.start();
     }
 
     private void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String contentType, String body)
@@ -115,5 +134,64 @@ class GeminiTextGeneratorStreamingTest {
         assertThat(story.title()).isEqualTo("대체 제목");
         assertThat(titles).containsExactly("대체 제목");
         assertThat(streamed.toString()).isEqualTo("대체 본문.");
+    }
+
+    @Test
+    @DisplayName("본문이 최소 길이보다 짧으면 같은 이야기를 보강해 다시 쓰고, 제목은 원래 것을 유지한다")
+    void 짧은_본문_보강() {
+        ReflectionTestUtils.setField(generator, "minContentLength", 20);
+        shortThenExpand(event("[TITLE] 바뀐 제목\n[CONTENT]\n짧은 원고를 대화와 묘사로 훨씬 길고 풍성하게 다시 쓴 본문.")
+                + finish("STOP"));
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(2);
+        assertThat(story.title()).isEqualTo("짧은 밤");
+        assertThat(story.content()).isEqualTo("짧은 원고를 대화와 묘사로 훨씬 길고 풍성하게 다시 쓴 본문.");
+        assertThat(revises.get()).isEqualTo(1);
+        assertThat(streamed.toString()).isEqualTo(story.content());
+        // 보강 요청에는 원래 제목과 원고가 들어간다
+        assertThat(streamBodies.get(1)).contains("짧은 밤").contains("짧은 원고.");
+    }
+
+    @Test
+    @DisplayName("보강 응답이 출력 한도로 잘리면(MAX_TOKENS) 원래 본문을 쓰고 화면도 원래 본문으로 되돌린다")
+    void 보강_잘림_시_원본_유지() {
+        ReflectionTestUtils.setField(generator, "minContentLength", 20);
+        shortThenExpand(event("[TITLE] 짧은 밤\n[CONTENT]\n길게 다시 쓰다가 중간에 끊긴 본문 조각이 여기까지") + finish("MAX_TOKENS"));
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(2);
+        assertThat(story.content()).isEqualTo("짧은 원고.");
+        assertThat(revises.get()).isEqualTo(1);
+        assertThat(resets.get()).isEqualTo(1);
+        assertThat(titles).containsExactly("짧은 밤");
+        assertThat(streamed.toString()).isEqualTo("짧은 원고.");
+    }
+
+    @Test
+    @DisplayName("보강 결과가 원문보다 길지 않으면 원래 본문을 쓴다")
+    void 보강_결과가_짧으면_원본_유지() {
+        ReflectionTestUtils.setField(generator, "minContentLength", 20);
+        shortThenExpand(event("[TITLE] 짧은 밤\n[CONTENT]\n짧음.") + finish("STOP"));
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(story.content()).isEqualTo("짧은 원고.");
+        assertThat(streamed.toString()).isEqualTo("짧은 원고.");
+    }
+
+    @Test
+    @DisplayName("본문이 최소 길이 이상이면 보강하지 않는다")
+    void 충분한_본문은_보강_안함() {
+        ReflectionTestUtils.setField(generator, "minContentLength", 3);
+        shortThenExpand("");
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(1);
+        assertThat(story.content()).isEqualTo("짧은 원고.");
+        assertThat(revises.get()).isZero();
     }
 }

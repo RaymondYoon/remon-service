@@ -30,6 +30,8 @@ public class GenerationProgressHub {
     private static final Logger log = LoggerFactory.getLogger(GenerationProgressHub.class);
 
     public static final String STEP_TEXT = "TEXT";
+    /** 본문이 짧아 보강해서 다시 쓰는 중 (스트림 표시용 — 상태 API 의 step 은 TEXT 그대로) */
+    public static final String STEP_REVISE = "REVISE";
     public static final String STEP_IMAGE = "IMAGE";
     public static final String EVENT_DONE = "done";
     public static final String EVENT_FAILED = "failed";
@@ -104,6 +106,18 @@ public class GenerationProgressHub {
                 synchronized (progress) {
                     progress.title = "";
                     progress.content.setLength(0);
+                    broadcast(progress, "reset", Map.of());
+                }
+            }
+
+            @Override
+            public void onRevise() {
+                Progress progress = progressOf(bookId);
+                synchronized (progress) {
+                    progress.step = STEP_REVISE;
+                    progress.title = "";
+                    progress.content.setLength(0);
+                    broadcast(progress, "step", Map.of("step", STEP_REVISE));
                     broadcast(progress, "reset", Map.of());
                 }
             }
