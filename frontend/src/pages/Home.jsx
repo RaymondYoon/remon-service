@@ -8,9 +8,9 @@ import "./Home.css";
 
 const GENRES = ["전체", "SF", "판타지", "로맨스", "일상", "공포"];
 const SORT_OPTIONS = [
-  { value: "latest", label: "최신순" },
-  { value: "rating", label: "평점순" },
-  { value: "views",  label: "조회수순" },
+  { value: "latest", label: "최신순", title: "전체 전자책" },
+  { value: "rating", label: "평점순", title: "평점 높은 책 TOP 12" },
+  { value: "views",  label: "조회수순", title: "많이 읽힌 책 TOP 12" },
 ];
 
 const Home = () => {
@@ -66,16 +66,18 @@ const Home = () => {
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Intersection Observer로 무한 스크롤
+  // 로딩이 끝날 때마다 observer 를 새로 붙인다 — 새 observer 는 붙는 즉시 현재 교차 상태를 알려주므로
+  // 큰 화면에서 첫 페이지 뒤에도 sentinel 이 계속 보이는 경우(교차 상태 변화 없음)에도 다음 페이지를 불러온다
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el) return;
+    if (!el || loading || !hasMore) return;
     const observer = new IntersectionObserver(
       (entries) => { if (entries[0].isIntersecting) loadMore(); },
       { rootMargin: "200px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loadMore]);
+  }, [loadMore, loading, hasMore]);
 
   return (
     <div className="home-container">
@@ -106,7 +108,9 @@ const Home = () => {
       <section className="home-section">
         <div className="home-section-header">
           <h2 className="home-section-title">
-            {searchTerm ? `"${searchTerm}" 검색 결과` : "추천 전자책"}
+            {searchTerm
+              ? `"${searchTerm}" 검색 결과`
+              : SORT_OPTIONS.find((o) => o.value === sort)?.title}
           </h2>
           <div className="sort-tabs">
             {SORT_OPTIONS.map((opt) => (
