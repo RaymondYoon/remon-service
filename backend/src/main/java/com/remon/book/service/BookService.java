@@ -4,6 +4,7 @@ import com.remon.exception.BookNotFoundException;
 import com.remon.exception.BusinessException;
 import com.remon.exception.ErrorCode;
 import com.remon.book.ai.StoryPrompt;
+import com.remon.config.BusinessTime;
 import com.remon.book.dto.BookRequest;
 import com.remon.book.dto.BookCursorResponse;
 import com.remon.book.dto.BookResponse;
@@ -48,12 +49,15 @@ public class BookService {
     private final NotificationRepository notificationRepository;
     private final LemonService lemonService;
     private final BookGenerationTask bookGenerationTask;
+    private final BusinessTime businessTime;
+    private final ViewCountGuard viewCountGuard;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
                        ApplicationEventPublisher eventPublisher, FollowRepository followRepository,
                        ReviewRepository reviewRepository, NotificationRepository notificationRepository,
-                       LemonService lemonService, BookGenerationTask bookGenerationTask) {
+                       LemonService lemonService, BookGenerationTask bookGenerationTask,
+                       BusinessTime businessTime, ViewCountGuard viewCountGuard) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -63,6 +67,8 @@ public class BookService {
         this.notificationRepository = notificationRepository;
         this.lemonService           = lemonService;
         this.bookGenerationTask     = bookGenerationTask;
+        this.businessTime           = businessTime;
+        this.viewCountGuard         = viewCountGuard;
     }
 
     public BookResponse createBook(BookRequest request){
@@ -98,7 +104,7 @@ public class BookService {
                 .isAiGenerated(true)
                 .genre(request.getGenre())
                 .tone(request.getTone() != null ? String.join(", ", request.getTone()) : null)
-                .publishedDate(LocalDate.now())
+                .publishedDate(businessTime.today())
                 .price(0.0)
                 .publishedBy(user.getId())
                 .status(BookStatus.PENDING)
@@ -188,13 +194,15 @@ public class BookService {
     }
 
     /**
-     * 책 상세 조회 (조회수 +1).
+     * 책 상세 조회. 같은 열람자가 일정 시간 안에 다시 연 경우가 아니면 조회수 +1 (ViewCountGuard).
      * 조회수순 캐시(books-views)는 조회마다 비우지 않고 TTL(5분)로 갱신한다.
      */
-    public BookResponse getBookById(Long id) {
+    public BookResponse getBookById(Long id, String viewerKey) {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
-        bookRepository.incrementViewCount(id);
+        if (viewCountGuard.shouldCount(id, viewerKey)) {
+            bookRepository.incrementViewCount(id);
+        }
         Double avgRating = reviewRepository.findAverageRatingByBookId(id);
         return buildResponse(book, avgRating);
     }

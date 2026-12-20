@@ -10,9 +10,10 @@ import com.remon.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -54,33 +55,34 @@ public class FollowService {
 
     @Transactional(readOnly = true)
     public List<FollowUserResponse> getFollowers(Long userId, Long currentUserId) {
-        return followRepository.findByFollowingId(userId).stream()
-                .map(f -> {
-                    User u = f.getFollower();
-                    boolean isFollowing = currentUserId != null &&
-                            followRepository.existsByFollowerIdAndFollowingId(currentUserId, u.getId());
-                    return FollowUserResponse.builder()
-                            .userId(u.getId())
-                            .nickname(u.getNickname())
-                            .following(isFollowing)
-                            .build();
-                })
-                .collect(Collectors.toList());
+        List<User> followers = followRepository.findByFollowingId(userId).stream()
+                .map(Follow::getFollower)
+                .toList();
+        return toResponses(followers, currentUserId);
     }
 
     @Transactional(readOnly = true)
     public List<FollowUserResponse> getFollowing(Long userId, Long currentUserId) {
-        return followRepository.findByFollowerId(userId).stream()
-                .map(f -> {
-                    User u = f.getFollowing();
-                    boolean isFollowing = currentUserId != null &&
-                            followRepository.existsByFollowerIdAndFollowingId(currentUserId, u.getId());
-                    return FollowUserResponse.builder()
-                            .userId(u.getId())
-                            .nickname(u.getNickname())
-                            .following(isFollowing)
-                            .build();
-                })
-                .collect(Collectors.toList());
+        List<User> following = followRepository.findByFollowerId(userId).stream()
+                .map(Follow::getFollowing)
+                .toList();
+        return toResponses(following, currentUserId);
+    }
+
+    /**
+     * 목록의 각 사용자를 "현재 로그인 사용자가 팔로우 중인지"와 함께 응답으로 변환한다.
+     * 팔로우 여부는 사용자마다 조회하지 않고 내 팔로잉 id 를 한 번만 조회해 판단한다.
+     */
+    private List<FollowUserResponse> toResponses(List<User> users, Long currentUserId) {
+        Set<Long> myFollowingIds = (currentUserId == null || users.isEmpty())
+                ? Set.of()
+                : new HashSet<>(followRepository.findFollowingIds(currentUserId));
+        return users.stream()
+                .map(u -> FollowUserResponse.builder()
+                        .userId(u.getId())
+                        .nickname(u.getNickname())
+                        .following(myFollowingIds.contains(u.getId()))
+                        .build())
+                .toList();
     }
 }

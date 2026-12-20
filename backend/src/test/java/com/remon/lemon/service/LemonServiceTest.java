@@ -39,7 +39,8 @@ class LemonServiceTest {
 
     @BeforeEach
     void setUp() {
-        lemonService = new LemonService(userLemonRepository, userRepository);
+        lemonService = new LemonService(userLemonRepository, userRepository,
+                new com.remon.config.BusinessTime(java.time.Clock.systemDefaultZone(), java.time.ZoneId.systemDefault().getId()));
         testUser = User.builder()
                 .id(1L)
                 .email("user@test.com")
@@ -153,5 +154,23 @@ class LemonServiceTest {
         lemonService.refundLemon(1L);
 
         assertThat(lemon.getLemonCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("getLemonInfo - 서버가 UTC 여도 한국 시간 자정이 지나면 충전된다")
+    void 충전_기준은_서비스_시간대() {
+        // UTC 1월 1일 15:30 = KST 1월 2일 00:30 → 서비스 기준으로는 이미 다음 날
+        java.time.Clock utcClock = java.time.Clock.fixed(
+                java.time.Instant.parse("2026-01-01T15:30:00Z"), java.time.ZoneOffset.UTC);
+        LemonService kstService = new LemonService(userLemonRepository, userRepository,
+                new com.remon.config.BusinessTime(utcClock, "Asia/Seoul"));
+        UserLemon lemon = new UserLemon(1L, 0, LocalDate.of(2026, 1, 1));
+        when(userRepository.getByEmail("user@test.com")).thenReturn(testUser);
+        when(userLemonRepository.findById(1L)).thenReturn(Optional.of(lemon));
+
+        LemonResponse response = kstService.getLemonInfo("user@test.com");
+
+        assertThat(response.getLemonCount()).isEqualTo(LemonService.MAX_DAILY);
+        assertThat(lemon.getLastChargeDate()).isEqualTo(LocalDate.of(2026, 1, 2));
     }
 }

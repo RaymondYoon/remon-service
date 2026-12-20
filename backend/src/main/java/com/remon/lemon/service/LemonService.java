@@ -7,6 +7,7 @@ import com.remon.lemon.entity.UserLemon;
 import com.remon.lemon.repository.UserLemonRepository;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
+import com.remon.config.BusinessTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,33 +22,31 @@ public class LemonService {
     private final UserLemonRepository userLemonRepository;
     private final UserRepository userRepository;
 
-    public LemonService(UserLemonRepository userLemonRepository, UserRepository userRepository) {
+    private final BusinessTime businessTime;
+
+    public LemonService(UserLemonRepository userLemonRepository, UserRepository userRepository,
+                        BusinessTime businessTime) {
         this.userLemonRepository = userLemonRepository;
         this.userRepository = userRepository;
+        this.businessTime = businessTime;
     }
 
     public LemonResponse getLemonInfo(String email) {
         User user = findUser(email);
-        UserLemon lemon = getOrCreateAndCharge(user.getId());
+        UserLemon lemon = userLemonRepository.findById(user.getId())
+                .orElseGet(() -> createFull(user.getId()));
+        chargeIfNewDay(lemon);
         int used = MAX_DAILY - lemon.getLemonCount();
         return new LemonResponse(lemon.getLemonCount(), MAX_DAILY, Math.max(0, used));
     }
 
-    @Transactional
     public void consumeLemon(String email) {
-        User user = findUser(email);
-        Long userId = user.getId();
+        Long userId = findUser(email).getId();
 
         // 비관적 락으로 조회 (동시 차감 방지)
         UserLemon lemon = userLemonRepository.findByUserIdWithLock(userId)
-                .orElseGet(() -> userLemonRepository.save(
-                        new UserLemon(userId, MAX_DAILY, LocalDate.now())));
-
-        // 당일 충전 처리
-        if (lemon.getLastChargeDate() == null || lemon.getLastChargeDate().isBefore(LocalDate.now())) {
-            lemon.setLemonCount(MAX_DAILY);
-            lemon.setLastChargeDate(LocalDate.now());
-        }
+                .orElseGet(() -> createFull(userId));
+        chargeIfNewDay(lemon);
 
         // 차감 전 잔량 재확인
         if (lemon.getLemonCount() < 1) {
@@ -64,22 +63,31 @@ public class LemonService {
      */
     public void refundLemon(Long userId) {
         userLemonRepository.findByUserIdWithLock(userId).ifPresent(lemon -> {
-            if (lemon.getLastChargeDate() == null || lemon.getLastChargeDate().isBefore(LocalDate.now())) {
+            if (isChargedBeforeToday(lemon)) {
                 return;
             }
             lemon.setLemonCount(Math.min(MAX_DAILY, lemon.getLemonCount() + 1));
         });
     }
 
-    private UserLemon getOrCreateAndCharge(Long userId) {
-        UserLemon lemon = userLemonRepository.findById(userId)
-                .orElseGet(() -> userLemonRepository.save(
-                        new UserLemon(userId, MAX_DAILY, LocalDate.now())));
-        if (lemon.getLastChargeDate() == null || lemon.getLastChargeDate().isBefore(LocalDate.now())) {
+    private UserLemon createFull(Long userId) {
+        return userLemonRepository.save(new UserLemon(userId, MAX_DAILY, today()));
+    }
+
+    /** 마지막 충전일이 오늘(서비스 시간대 기준) 이전이면 최대치로 충전한다. */
+    private void chargeIfNewDay(UserLemon lemon) {
+        if (isChargedBeforeToday(lemon)) {
             lemon.setLemonCount(MAX_DAILY);
-            lemon.setLastChargeDate(LocalDate.now());
+            lemon.setLastChargeDate(today());
         }
-        return lemon;
+    }
+
+    private boolean isChargedBeforeToday(UserLemon lemon) {
+        return lemon.getLastChargeDate() == null || lemon.getLastChargeDate().isBefore(today());
+    }
+
+    private LocalDate today() {
+        return businessTime.today();
     }
 
     private User findUser(String email) {

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearAuth } from "../utils/auth";
 
 const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8080";
 
@@ -18,6 +19,12 @@ axiosInstance.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+// 재발급도 실패하면 저장된 인증 정보를 지우고 로그인 화면으로 보낸다
+const expireSession = () => {
+  clearAuth();
+  window.location.href = "/login";
+};
 
 // 응답 인터셉터: 401 발생 시 refreshToken으로 재발급, 실패 시 로그아웃
 let isRefreshing = false;
@@ -62,17 +69,14 @@ axiosInstance.interceptors.response.use(
       }
 
       originalRequest._retry = true;
-      isRefreshing = true;
 
       const refreshToken = localStorage.getItem("refreshToken");
       if (!refreshToken) {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-        window.location.href = "/login";
+        expireSession();
         return Promise.reject(error);
       }
 
+      isRefreshing = true;
       try {
         const response = await axios.post(`${BASE_URL}/api/auth/refresh`, {
           refreshToken,
@@ -84,10 +88,7 @@ axiosInstance.interceptors.response.use(
         return axiosInstance(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-        window.location.href = "/login";
+        expireSession();
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

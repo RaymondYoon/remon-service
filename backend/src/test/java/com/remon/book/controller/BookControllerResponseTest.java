@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -70,7 +71,7 @@ class BookControllerResponseTest {
     @Test
     @DisplayName("없는 책 → 404 + { error, code: BOOK_NOT_FOUND }")
     void 없는_책_404() throws Exception {
-        when(bookService.getBookById(99L)).thenThrow(new BookNotFoundException(99L));
+        when(bookService.getBookById(eq(99L), any())).thenThrow(new BookNotFoundException(99L));
 
         mockMvc.perform(get("/api/books/99"))
                 .andExpect(status().isNotFound())

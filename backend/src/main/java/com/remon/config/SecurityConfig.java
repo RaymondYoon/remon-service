@@ -50,6 +50,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/code-exchange").permitAll()
                         // Actuator health check
                         .requestMatchers("/actuator/health").permitAll()
+                        // 그 외 Actuator(metrics 등)는 관리자 전용
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Swagger UI
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         // 내 책 / 피드는 로그인 필요 — 아래 "/api/books/*" permitAll 보다 먼저 선언해야 함

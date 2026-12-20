@@ -20,6 +20,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import com.remon.config.BusinessTime;
+import java.time.Clock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -42,6 +45,9 @@ class BookServiceTest {
     @Mock private FollowRepository followRepository;
     @Mock private ReviewRepository reviewRepository;
     @Mock private LemonService lemonService;
+
+    @Spy private BusinessTime businessTime = new BusinessTime(Clock.systemDefaultZone(), "Asia/Seoul");
+    @Spy private ViewCountGuard viewCountGuard = new ViewCountGuard(24);
 
     @InjectMocks private BookService bookService;
 

@@ -32,6 +32,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
+    /** 이 필터가 계산한 클라이언트 IP 를 담는 요청 속성 — 컨트롤러가 같은 기준의 IP 를 쓰도록 공유한다 */
+    public static final String CLIENT_IP_ATTRIBUTE = RateLimitFilter.class.getName() + ".clientIp";
+
     private static final int AUTH_LIMIT    = 10;
     private static final int GENERAL_LIMIT = 60;
     private static final Duration REFILL_DURATION = Duration.ofMinutes(1);
@@ -67,6 +70,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
 
         String ip   = extractClientIp(request);
+        request.setAttribute(CLIENT_IP_ATTRIBUTE, ip);
         String path = request.getRequestURI();
 
         Bucket bucket = isAuthPath(path)

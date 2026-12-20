@@ -7,11 +7,14 @@ import com.remon.book.dto.BookStatusResponse;
 import com.remon.book.dto.BookSummaryResponse;
 import com.remon.book.dto.GenerateBookRequest;
 import com.remon.book.service.BookService;
+import com.remon.ratelimit.RateLimitFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -53,8 +56,19 @@ public class BookController {
     }
 
     @GetMapping("/{id}")
-    public BookResponse getBookById(@PathVariable Long id) {
-        return bookService.getBookById(id);
+    public BookResponse getBookById(@PathVariable Long id, Authentication authentication,
+                                    HttpServletRequest request) {
+        return bookService.getBookById(id, viewerKey(authentication, request));
+    }
+
+    /** 조회수 중복 집계 방지용 열람자 식별 값 — 로그인 사용자는 이메일, 비로그인은 클라이언트 IP */
+    private static String viewerKey(Authentication authentication, HttpServletRequest request) {
+        if (authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken)) {
+            return "u:" + authentication.getName();
+        }
+        Object clientIp = request.getAttribute(RateLimitFilter.CLIENT_IP_ATTRIBUTE);
+        return "ip:" + (clientIp != null ? clientIp : request.getRemoteAddr());
     }
 
     @PostMapping("/generate")

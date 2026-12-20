@@ -102,7 +102,6 @@ src/
 │   └── global.css
 └── utils/
     ├── auth.js             — 토큰/유저 저장·조회, JWT 만료 확인
-    ├── lemonStorage.js     — 일일 레몬 사용 횟수 추적 (localStorage, 자정 초기화)
     └── paginateContent.js  — 본문을 렌더 높이 기준으로 페이지 분할하는 DOM 유틸
 ```
 
@@ -136,7 +135,6 @@ src/
 - GeneratePage: LemonTree 표시 + "보유 레몬 N개 · 오늘 N/{maxDaily}회 사용" (현재 하루 2개), 레몬 0개 시 생성 버튼 비활성화
 - 생성 실패(FAILED) 시 서버가 레몬을 자동 환불 — 실패 토스트에 환불 안내
 - MyPage: LemonTree + 통계 (남은/사용/한도)
-- `src/utils/lemonStorage.js`: localStorage 기반 일일 사용 횟수 추적 (자정 초기화)
 - LemonTree 단계: 0개=앙상한 나무 / 1~3개=잎+열매 / 4개 이상=풍성+최대 8개
 
 ---
@@ -212,7 +210,8 @@ src/
 - [ ] CD (자동 배포) — CI 는 구축됨 (PR/main 푸시 시 `npm run build`)
 - [ ] 광고 보고 레몬 추가 획득
 - [ ] 서비스 스크린샷 촬영 및 `docs/screenshots/` 추가
-- [ ] 테스트 코드 작성 (Jest)
+- [x] 유틸 테스트 (Jest — `utils/auth`, `utils/paginateContent`), CI 에서 실행
+- [ ] 컴포넌트·훅 테스트 (React Testing Library)
 - [ ] 평점순/조회수순 정렬 시 무한 스크롤 지원 검토 (현재 상위 12개 고정)
 
 ---

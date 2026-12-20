@@ -53,14 +53,15 @@ com.remon/
 │   └── service/        BookService, BookGenerationTask (커밋 후 생성 실행),
 │                       BookGenerationFailureService (FAILED + 레몬 환불, 멱등),
 │                       StaleGenerationRecoveryJob (멈춘 생성 복구), CloudinaryService,
-│                       BookCoverCleanupListener (삭제 커밋 후 표지 삭제), 이벤트 record 2종
+│                       BookCoverCleanupListener (삭제 커밋 후 표지 삭제), ViewCountGuard (조회수 중복 방지),
+│                       이벤트 record 2종
 ├── config/             — SecurityConfig, SwaggerConfig, JpaAuditingConfig, AsyncConfig(생성 전용 스레드풀 +
 │                       @EnableScheduling), CacheConfig, RedisConfig(spring.cache.type=redis 일 때만),
-│                       ClockConfig, DataInitializer, CloudinaryConfig
+│                       ClockConfig, BusinessTime(서비스 시간대 기준 "오늘"), DataInitializer(관리자 계정, ADMIN_PASSWORD), CloudinaryConfig
 ├── exception/          — GlobalExceptionHandler, ErrorCode, BusinessException, UserNotFoundException,
 │                       BookNotFoundException, ErrorResponse
 ├── follow/             — 팔로우/언팔로우, 팔로워·팔로잉 목록
-├── lemon/              — 레몬 시스템 (하루 1개 자동 충전, 책 생성 시 소모)
+├── lemon/              — 레몬 시스템 (하루 2개 충전 — 서비스 시간대 자정 기준, 책 생성 시 소모)
 ├── library/            — 내 서재 (사용자-책 관계, 독서 상태 추적)
 ├── logging/            — 로그 마스킹 처리 (MaskingMessageConverter, MaskingUtil)
 ├── notification/       — 알림 (리뷰/팔로우 이벤트 자동 생성)
@@ -71,7 +72,8 @@ com.remon/
     ├── controller/     AuthController, KakaoAuthController, UserController
     ├── entity/         User, RefreshToken, OAuthCode
     ├── repository/     UserRepository, RefreshTokenRepository, OAuthCodeRepository
-    └── service/        UserService, KakaoAuthService, RefreshTokenService, OAuthCodeService
+    └── service/        UserService, KakaoAuthService, RefreshTokenService, OAuthCodeService,
+                        OAuthCodeCleanupJob (만료 코드 10분마다 삭제)
 ```
 
 ---
@@ -123,7 +125,7 @@ com.remon/
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
-| GET | `/api/books/{id}` | 책 상세 (조회 시 viewCount +1) | 불필요 |
+| GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계) | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) | 필요 |
 | POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
 | POST | `/api/books/generate` | AI 책 생성 (202 Accepted, 비동기) | 필요 |
@@ -235,7 +237,7 @@ Authorization: Bearer <token>
 
 ## 레몬 시스템
 - 유저당 레몬 보유량은 `user_lemons` 테이블에서 관리
-- 날짜가 바뀐 뒤 첫 조회/사용 시 `MAX_DAILY = 2`개로 충전 (`lastChargeDate` 비교)
+- 날짜가 바뀐 뒤 첫 조회/사용 시 `MAX_DAILY = 2`개로 충전 (`lastChargeDate` 비교) — "날짜"는 서버 시간대가 아니라 `app.business-zone`(기본 Asia/Seoul) 기준 (`BusinessTime.today()`)
 - 책 생성 시 레몬 1개 소모 (비관적 락 `findByUserIdWithLock`), 레몬 부족 시 `LEMON_INSUFFICIENT`
 - 생성 실패 시 `refundLemon` 으로 1개 환불 (오늘 충전분일 때만, 최대치 초과 없음)
 - `GET /api/users/me/lemon` — `{ lemonCount, usedToday, maxDaily }` 반환
@@ -259,10 +261,12 @@ Authorization: Bearer <token>
 | `CLOUDINARY_API_SECRET` | Cloudinary API Secret | Railway 환경변수 |
 | `PORT` | 서버 포트 (기본 8080) | Railway 자동 주입 |
 | `SPRING_PROFILES_ACTIVE` | 프로파일 (local/production) | Railway 환경변수 |
+| `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 없으면 관리자 계정 미생성, 기존 계정이 기본값(admin1234)이면 이 값으로 교체 | Railway 환경변수 |
+| `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
 
 로컬 개발: `docker-compose.yml` + `.env` 파일 사용 (`application-local.properties`로 로컬 DB 설정 분리)
 
-선택 설정 (application.properties 기본값 있음): `book.generation.stale-after-minutes`(15), `book.generation.recovery-interval-ms`(300000), `ratelimit.trusted-proxy-hops`(1 — X-Forwarded-For 에서 신뢰할 프록시 수)
+선택 설정 (application.properties 기본값 있음): `book.generation.stale-after-minutes`(15), `book.generation.recovery-interval-ms`(300000), `ratelimit.trusted-proxy-hops`(1 — X-Forwarded-For 에서 신뢰할 프록시 수), `app.business-zone`(Asia/Seoul), `book.view.dedupe-hours`(24), `oauth.code-cleanup-interval-ms`(600000)
 
 ---
 
@@ -294,6 +298,17 @@ CLOUDINARY_CLOUD_NAME=...
 CLOUDINARY_API_KEY=...
 CLOUDINARY_API_SECRET=...
 ```
+
+---
+
+## 관측 (Actuator)
+
+- `GET /actuator/health` 는 공개, 그 외 Actuator(`/actuator/metrics/**`)는 **ADMIN 전용**
+- 책 생성 지표 (Micrometer):
+  - `remon.book.generation` (counter, tag `result` = success / failed / rejected)
+  - `remon.book.generation.text` (timer — Gemini 본문 생성 시간)
+  - `remon.book.generation.cover` (timer, tag `result` = success / failed — 표지 생성+업로드 시간)
+- 예: `GET /actuator/metrics/remon.book.generation?tag=result:failed`
 
 ---
 
@@ -332,11 +347,10 @@ CLOUDINARY_API_SECRET=...
 ---
 
 ## 앞으로 할 작업
-- [ ] 기본 관리자 계정(`DataInitializer`, admin1234) 비밀번호 환경변수화
 - [ ] CD (자동 배포) — CI 는 구축됨
 - [ ] Elasticsearch 도입 (키워드 검색 고도화)
 - [ ] 광고 보고 레몬 추가 획득 API
-- [ ] 테스트 보강 (NotificationService, FollowService, LibraryService — 현재 라인 커버리지 약 45%)
+- [ ] 컨트롤러 계층 테스트 보강 (Follow/Review/Library/Notification 컨트롤러 — 서비스 계층은 완료)
 - [ ] Oracle Cloud 이전 검토 (Railway 메모리 제한 대응)
 - [ ] 앱 EAS Build 배포를 위한 카카오 OAuth 앱 도메인 추가
 - [ ] Python 분석 스크립트 (생성된 책 장르·분위기 분포, 사용자 활동 통계)

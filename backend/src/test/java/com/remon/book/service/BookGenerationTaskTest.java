@@ -59,7 +59,8 @@ class BookGenerationTaskTest {
     private BookGenerationTask newTask(TaskExecutor executor) {
         return new BookGenerationTask(
                 bookRepository, textGenerator, coverImageGenerator, cloudinaryService,
-                notificationService, cacheManager, failureService, executor);
+                notificationService, cacheManager, failureService, executor,
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
     }
 
     private void givenTransitionsSucceed() {

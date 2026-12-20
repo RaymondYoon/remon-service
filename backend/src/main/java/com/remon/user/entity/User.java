@@ -54,6 +54,10 @@ public class User {
         this.nicknameChangeCount = this.nicknameChangeCount + 1;
     }
 
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
     public void resetNicknameCountAndUpdate(String nickname) {
         this.nickname = nickname;
         this.nicknameChangedAt = LocalDateTime.now();

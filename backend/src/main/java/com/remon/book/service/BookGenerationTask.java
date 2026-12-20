@@ -10,6 +10,8 @@ import com.remon.book.repository.BookRepository;
 import com.remon.config.AsyncConfig;
 import com.remon.notification.entity.NotificationType;
 import com.remon.notification.service.NotificationService;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,7 +25,6 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 public class BookGenerationTask {
@@ -38,12 +39,14 @@ public class BookGenerationTask {
     private final CacheManager cacheManager;
     private final BookGenerationFailureService failureService;
     private final TaskExecutor executor;
+    private final MeterRegistry meterRegistry;
 
     public BookGenerationTask(BookRepository bookRepository, StoryTextGenerator textGenerator,
                               CoverImageGenerator coverImageGenerator, CloudinaryService cloudinaryService,
                               NotificationService notificationService, CacheManager cacheManager,
                               BookGenerationFailureService failureService,
-                              @Qualifier(AsyncConfig.BOOK_GENERATION_EXECUTOR) TaskExecutor executor) {
+                              @Qualifier(AsyncConfig.BOOK_GENERATION_EXECUTOR) TaskExecutor executor,
+                              MeterRegistry meterRegistry) {
         this.bookRepository      = bookRepository;
         this.textGenerator       = textGenerator;
         this.coverImageGenerator = coverImageGenerator;
@@ -52,6 +55,7 @@ public class BookGenerationTask {
         this.cacheManager        = cacheManager;
         this.failureService      = failureService;
         this.executor            = executor;
+        this.meterRegistry       = meterRegistry;
     }
 
     /**
@@ -65,6 +69,7 @@ public class BookGenerationTask {
             executor.execute(() -> run(event.bookId(), event.prompt()));
         } catch (TaskRejectedException e) {
             log.warn("생성 작업 큐 포화로 거절 - bookId: {}", event.bookId());
+            countResult("rejected");
             failureService.failAndRefund(event.bookId());
         }
     }
@@ -82,7 +87,9 @@ public class BookGenerationTask {
         log.info("책 생성 시작 - bookId: {}, keywords: {}, genre: {}, tone: {}, ending: {}",
                 bookId, prompt.keywords(), prompt.genre(), prompt.tones(), prompt.ending());
         try {
+            Timer.Sample textTimer = Timer.start(meterRegistry);
             GeneratedStory story = textGenerator.generate(prompt);
+            textTimer.stop(meterRegistry.timer("remon.book.generation.text"));
             String title = story.title();
             String content = story.content();
             if (bookRepository.saveGeneratedText(bookId, title, content) == 0) {
@@ -100,12 +107,14 @@ public class BookGenerationTask {
                 return;
             }
             log.info("책 생성 완료(DONE) - bookId: {}", bookId);
+            countResult("success");
 
             // 새 책이 추가됐으므로 평점순/조회수순 캐시 무효화
             evictSortedBookCaches();
             sendGeneratedNotification(bookId);
         } catch (Exception e) {
             log.error("책 생성 실패 - bookId: {}, message: {}", bookId, e.getMessage(), e);
+            countResult("failed");
             try {
                 failureService.failAndRefund(bookId);
             } catch (Exception refundError) {
@@ -115,8 +124,20 @@ public class BookGenerationTask {
         }
     }
 
+    /** 생성 결과 집계 — /actuator/metrics/remon.book.generation?tag=result:success 등으로 조회 */
+    private void countResult(String result) {
+        meterRegistry.counter("remon.book.generation", "result", result).increment();
+    }
+
     /** @return 표지를 저장했으면 true */
     private boolean saveCoverImage(Long bookId, String title, String genre, String content) {
+        Timer.Sample timer = Timer.start(meterRegistry);
+        boolean saved = generateAndUploadCover(bookId, title, genre, content);
+        timer.stop(meterRegistry.timer("remon.book.generation.cover", "result", saved ? "success" : "failed"));
+        return saved;
+    }
+
+    private boolean generateAndUploadCover(Long bookId, String title, String genre, String content) {
         try {
             byte[] imageBytes = coverImageGenerator.generateCoverImage(title, genre, content);
             if (imageBytes == null) return false;
@@ -174,28 +195,16 @@ public class BookGenerationTask {
     public void generateMissingCoversAsync() {
         List<Book> books = bookRepository.findByStatusAndNoCover(BookStatus.DONE);
         log.info("표지 일괄 생성 시작 - 대상 책 수: {}", books.size());
-        AtomicInteger success = new AtomicInteger(0);
-        AtomicInteger failed = new AtomicInteger(0);
+        int success = 0;
         for (Book book : books) {
-            try {
-                byte[] imageBytes = coverImageGenerator.generateCoverImage(book.getTitle(), book.getGenre(), book.getContent());
-                if (imageBytes != null) {
-                    String url = cloudinaryService.uploadImage(imageBytes, "book-" + book.getId());
-                    if (url != null) {
-                        bookRepository.updateCoverImageUrl(book.getId(), url);
-                        log.info("표지 생성 완료 - bookId: {}, url: {}", book.getId(), url);
-                        success.incrementAndGet();
-                        continue;
-                    }
-                }
-                log.warn("표지 생성 실패 - bookId: {}", book.getId());
-                failed.incrementAndGet();
-            } catch (Exception e) {
-                log.warn("표지 생성 오류 - bookId: {}, message: {}", book.getId(), e.getMessage());
-                failed.incrementAndGet();
+            if (saveCoverImage(book.getId(), book.getTitle(), book.getGenre(), book.getContent())) {
+                success++;
             }
         }
+        if (success > 0) {
+            evictSortedBookCaches();
+        }
         log.info("표지 일괄 생성 완료 - total: {}, success: {}, failed: {}",
-                books.size(), success.get(), failed.get());
+                books.size(), success, books.size() - success);
     }
 }

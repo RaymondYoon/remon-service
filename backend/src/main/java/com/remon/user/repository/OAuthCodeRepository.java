@@ -12,5 +12,5 @@ public interface OAuthCodeRepository extends JpaRepository<OAuthCode, Long> {
 
     void deleteByEmail(String email);
 
-    void deleteByExpiresAtBefore(LocalDateTime now);
+    long deleteByExpiresAtBefore(LocalDateTime now);
 }
