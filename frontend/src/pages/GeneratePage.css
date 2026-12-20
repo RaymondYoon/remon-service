@@ -8,13 +8,20 @@
 .generate-lemon-panel {
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
+  gap: 20px;
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: 20px;
-  padding: 20px 28px;
-  margin-bottom: 36px;
+  padding: 14px 24px;
+  margin-bottom: 32px;
   transition: background-color 0.3s, border-color 0.3s;
+}
+
+/* 생성 폼 위에서는 나무를 작게 — 폼이 첫 화면에 바로 보이도록 */
+.generate-lemon-panel .lemon-tree-svg {
+  width: 96px;
+  height: 111px;
 }
 
 .generate-lemon-info {

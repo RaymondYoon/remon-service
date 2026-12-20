@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { useParams, Link } from "react-router-dom";
 import { getUserProfile, getUserPublicBooks, followUser, unfollowUser } from "../api/followApi";
 import { isLoggedIn, getUser } from "../utils/auth";
@@ -84,7 +85,7 @@ const UserProfilePage = () => {
                 <div className="profile-book-cover">
                   {book.coverImageUrl
                     ? <img src={book.coverImageUrl} alt={book.title} className="profile-book-img" />
-                    : <span className="profile-book-emoji">🍋</span>
+                    : <DefaultCover title={book.title} genre={book.genre} />
                   }
                 </div>
                 {book.genre && (

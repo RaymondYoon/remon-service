@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { Link } from "react-router-dom";
 import { getExploreBooks } from "../api/bookApi";
 import { followUser, unfollowUser } from "../api/followApi";
@@ -77,7 +78,7 @@ const ExplorePage = () => {
                   <div className="explore-card-cover">
                     {book.coverImageUrl
                       ? <img src={book.coverImageUrl} alt={book.title} className="explore-card-img" />
-                      : <span className="explore-card-cover-emoji">🍋</span>
+                      : <DefaultCover title={book.title} genre={book.genre} />
                     }
                   </div>
                   <div className="explore-card-body">

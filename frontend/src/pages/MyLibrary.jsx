@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getMyLibrary, updateBookStatus, deleteFromLibrary } from "../api/bookApi";
 import { getUser } from "../utils/auth";
@@ -169,7 +170,7 @@ const MyLibrary = () => {
                   className="lib-cover"
                   style={book.coverImage ? { backgroundImage: `url(${book.coverImage})` } : {}}
                 >
-                  {!book.coverImage && <span className="lib-cover-placeholder">🍋</span>}
+                  {!book.coverImage && <DefaultCover title={book.title} genre={book.genre} />}
                   <button
                     className="lib-delete-btn"
                     onClick={() => handleDelete(book.id)}

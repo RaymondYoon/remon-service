@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { Link, useNavigate } from "react-router-dom";
 import { getFeedBooks } from "../api/bookApi";
 import "./FeedPage.css";
@@ -74,7 +75,7 @@ const FeedPage = () => {
                   <div className="feed-card-cover">
                     {book.coverImageUrl
                       ? <img src={book.coverImageUrl} alt={book.title} className="feed-card-img" />
-                      : <span className="feed-card-emoji">🍋</span>
+                      : <DefaultCover title={book.title} genre={book.genre} />
                     }
                   </div>
                   <div className="feed-card-body">

@@ -96,6 +96,7 @@
 /* ─── 커버 ─── */
 .mybooks-cover {
   position: relative;
+  overflow: hidden;
   height: 180px;
   background: #FFF9E6 center / cover no-repeat;
   display: flex;
@@ -111,6 +112,7 @@
 
 .mybooks-genre-badge {
   position: absolute;
+  z-index: 1;
   top: 10px;
   left: 10px;
   background: rgba(91, 126, 90, 0.85);

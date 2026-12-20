@@ -230,6 +230,7 @@
 
 .lib-cover {
   position: relative;
+  overflow: hidden;
   width: 100%;
   aspect-ratio: 3 / 4;
   background: #FFF9E6;
@@ -249,6 +250,7 @@
 
 .lib-delete-btn {
   position: absolute;
+  z-index: 1;
   top: 6px;
   right: 6px;
   width: 24px;

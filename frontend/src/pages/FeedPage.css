@@ -157,6 +157,7 @@
 }
 
 .feed-card-cover {
+  position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
   background: #FFF9E6;

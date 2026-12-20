@@ -134,6 +134,7 @@
 }
 
 .profile-book-cover {
+  position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
   max-height: 180px;

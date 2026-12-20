@@ -40,6 +40,18 @@
   --color-read-progress-track: #e4dfd8;
   --color-read-page-num: #7a6e63;
 
+  /* 기본 표지 (이미지 없는 책) — 장르별 배경 2색 + 글자색. 라이트/다크 공통 */
+  --cover-default-a: #fff9e6;  --cover-default-b: #ffe9a8;  --cover-default-ink: #5c4a12;
+  --cover-sf-a: #1d2b53;       --cover-sf-b: #3b4f9a;       --cover-sf-ink: #e6ecff;
+  --cover-fantasy-a: #e9e0ff;  --cover-fantasy-b: #b9a3ec;  --cover-fantasy-ink: #3a2670;
+  --cover-romance-a: #ffe9ee;  --cover-romance-b: #f7b6c6;  --cover-romance-ink: #7a2440;
+  --cover-daily-a: #eef7e6;    --cover-daily-b: #c3dfae;    --cover-daily-ink: #2f4d24;
+  --cover-horror-a: #2a1215;   --cover-horror-b: #5c1a20;   --cover-horror-ink: #f3dcdc;
+  --cover-action-a: #ffeadb;   --cover-action-b: #f5a66b;   --cover-action-ink: #6b2d0a;
+  --cover-thriller-a: #1f2a30; --cover-thriller-b: #3d5560; --cover-thriller-ink: #dfeaee;
+  --cover-drama-a: #f6ecdf;    --cover-drama-b: #dcc0a0;    --cover-drama-ink: #523a22;
+  --cover-noir-a: #18181b;     --cover-noir-b: #3f3f46;     --cover-noir-ink: #e4e4e7;
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;

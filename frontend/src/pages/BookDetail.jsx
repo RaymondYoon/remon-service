@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { getBookById, addToLibrary, adminDeleteBook, adminDeleteReview } from "../api/bookApi";
 import { getReviews, createReview, deleteReview } from "../api/reviewApi";
@@ -196,7 +197,7 @@ const BookDetail = () => {
             {book.coverImageUrl ? (
               <img src={book.coverImageUrl} alt={book.title} />
             ) : (
-              <span className="detail-cover-placeholder">🍋</span>
+              <DefaultCover title={book.title} genre={book.genre} />
             )}
           </div>
 
@@ -251,10 +252,10 @@ const BookDetail = () => {
                 disabled={addLoading || addSuccess}
                 title="서재에 담기"
               >
-                {addLoading ? "…" : addSuccess ? "✓" : "+"}
+                {addLoading ? "담는 중…" : addSuccess ? "✓ 서재에 담김" : "＋ 서재에 담기"}
               </button>
               <button className="btn-icon-circle" onClick={handleShare} title="공유하기">
-                🔗
+                🔗 공유하기
               </button>
             </div>
 

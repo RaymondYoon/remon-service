@@ -50,6 +50,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /library         → MyLibrary.jsx       내 서재 (ProtectedRoute)
 /my-books        → MyBooks.jsx         내가 만든 책 목록 (ProtectedRoute)
 /generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 (ProtectedRoute)
+/writing/:id     → WritingPage.jsx     실시간 집필 화면 — 생성 중인 본문을 SSE 로 표시 (ProtectedRoute)
 /explore         → ExplorePage.jsx     공개 책 탐색 + 작가 팔로우
 /feed            → FeedPage.jsx        팔로잉 피드 (ProtectedRoute)
 /profile/:userId → UserProfilePage.jsx 유저 프로필 + 팔로우 토글
@@ -65,6 +66,7 @@ src/
 ├── api/
 │   ├── axiosInstance.js    — Axios 공통 인스턴스 (401 자동 재발급, 8초 타임아웃)
 │   ├── bookApi.js          — 책 목록/상세/생성/AI 생성/탐색/피드/서재 ID 목록
+│   ├── bookStream.js       — 생성 스트림 구독 (fetch + ReadableStream — EventSource 는 Authorization 헤더를 못 보냄)
 │   ├── userApi.js          — 로그인/회원가입/프로필/레몬/닉네임/계정삭제
 │   ├── followApi.js        — 팔로우/언팔로우/목록
 │   ├── reviewApi.js        — 리뷰 작성/목록/삭제
@@ -73,18 +75,19 @@ src/
 │   ├── Header.jsx          — 로고, 알림 벨(미읽음 뱃지), 🍋 레몬 수, 다크모드 토글, 햄버거 메뉴
 │   ├── BookCard.jsx        — 책 카드 (React.memo, coverImageUrl 표지, 장르 배지, 그리드 레이아웃, hover 효과, ✓ 배지)
 │   ├── BookList.jsx        — BookCard 목록 래퍼 (React.memo)
+│   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
 │   ├── LemonTree.jsx       — CSS/SVG 레몬 나무 시각화 (레몬 개수별 3단계)
 │   ├── LemonFall.jsx       — 레몬 소모 시 낙하 애니메이션
 │   ├── Toast.jsx           — 토스트 알림 UI
 │   ├── ProtectedRoute.jsx  — 로그인 필요 라우트 가드
-│   ├── GenerationToast.jsx — 전역 책 생성 진행/완료 토스트
+│   ├── GenerationToast.jsx — 전역 책 생성 진행/완료 토스트 (`/writing/*` 에서는 숨김)
 │   ├── Footer.jsx
 │   └── generate/           — GeneratePage 섹션 컴포넌트
 │       ├── generateOptions.js — 장르·분위기·결말·시점·성격 상수와 최대 개수
 │       ├── LemonPanel.jsx, GenerateField.jsx, ChipGroup.jsx
 │       └── KeywordInput.jsx, NameListInput.jsx (주인공/조연)
 ├── context/
-│   └── BookGenerationContext.jsx — 전역 생성 상태 폴링 (페이지 이동해도 유지)
+│   └── BookGenerationContext.jsx — 전역 생성 상태 (SSE 스트림 + 2초 폴링, 페이지 이동해도 유지)
 ├── hooks/
 │   ├── useBooks.js         — 책 목록 + 키워드 필터 fetch
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
@@ -102,6 +105,7 @@ src/
 │   └── global.css
 └── utils/
     ├── auth.js             — 토큰/유저 저장·조회, JWT 만료 확인
+    ├── sseParser.js        — SSE 텍스트 조각 → 이벤트 파서
     └── paginateContent.js  — 본문을 렌더 높이 기준으로 페이지 분할하는 DOM 유틸
 ```
 
@@ -123,7 +127,7 @@ src/
 - **Background (다크)**: `#121212` (`--color-bg`)
 - **Card (다크)**: `#1e1e1e` (`--color-card`)
 - **Accent**: `#f5c842` (레몬 옐로우 — `--color-accent`)
-- **표지 없을 때 기본 배경**: `#FFF9E6` (부드러운 레몬색) + 🍋 이모지
+- **표지 없을 때**: `DefaultCover` — 장르별 그라데이션(`--cover-{장르}-a/b/ink`) + 제목. 장르가 없으면 레몬색(`--cover-default-*`)
 - 둥근 카드(14~16px), 안정적인 여백, 미니멀한 구성
 - 신규 색상은 반드시 `variables.css`에 먼저 추가한 뒤 사용한다.
 - 하드코딩된 색상값은 사용하지 않는다 (`#FFF9E6` 같은 의미 있는 고정값 예외).
@@ -150,7 +154,7 @@ src/
 - **서술 시점**: 3인칭(기본) / 1인칭
 - **주인공 성격** 17종, 최대 3개 (다시 누르면 해제)
 - 분량은 6000자 내외로 고정 (서버 프롬프트)
-- 제출 후 `startGeneration(bookId)` → 홈으로 이동, 진행 상황은 `BookGenerationContext` 가 전역 폴링
+- 제출 후 `startGeneration(bookId)` → `/writing/:id` 로 이동해 써지는 과정을 표시. 다른 페이지로 가도 `BookGenerationContext` 가 이어받아 토스트로 표시 (완료 판정은 상태 폴링 기준)
 
 ---
 

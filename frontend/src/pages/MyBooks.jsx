@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import DefaultCover from "../components/DefaultCover";
 import { Link, useNavigate } from "react-router-dom";
 import { getMyBooks, deleteMyBook } from "../api/bookApi";
 import "./MyBooks.css";
@@ -72,7 +73,7 @@ const MyBooks = () => {
                 className="mybooks-cover"
                 style={book.coverImageUrl ? { backgroundImage: `url(${book.coverImageUrl})` } : {}}
               >
-                {!book.coverImageUrl && <span className="mybooks-cover-placeholder">🍋</span>}
+                {!book.coverImageUrl && <DefaultCover title={book.title} genre={book.genre} />}
                 {book.genre && <span className="mybooks-genre-badge">{book.genre}</span>}
               </div>
 

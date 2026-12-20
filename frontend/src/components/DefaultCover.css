@@ -1,0 +1,62 @@
+.default-cover {
+  --dc-a: var(--cover-default-a);
+  --dc-b: var(--cover-default-b);
+  --dc-ink: var(--cover-default-ink);
+
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  background: linear-gradient(155deg, var(--dc-a) 0%, var(--dc-b) 100%);
+  color: var(--dc-ink);
+  display: flex;
+  cursor: inherit;
+}
+
+.default-cover--sf       { --dc-a: var(--cover-sf-a);       --dc-b: var(--cover-sf-b);       --dc-ink: var(--cover-sf-ink); }
+.default-cover--fantasy  { --dc-a: var(--cover-fantasy-a);  --dc-b: var(--cover-fantasy-b);  --dc-ink: var(--cover-fantasy-ink); }
+.default-cover--romance  { --dc-a: var(--cover-romance-a);  --dc-b: var(--cover-romance-b);  --dc-ink: var(--cover-romance-ink); }
+.default-cover--daily    { --dc-a: var(--cover-daily-a);    --dc-b: var(--cover-daily-b);    --dc-ink: var(--cover-daily-ink); }
+.default-cover--horror   { --dc-a: var(--cover-horror-a);   --dc-b: var(--cover-horror-b);   --dc-ink: var(--cover-horror-ink); }
+.default-cover--action   { --dc-a: var(--cover-action-a);   --dc-b: var(--cover-action-b);   --dc-ink: var(--cover-action-ink); }
+.default-cover--thriller { --dc-a: var(--cover-thriller-a); --dc-b: var(--cover-thriller-b); --dc-ink: var(--cover-thriller-ink); }
+.default-cover--drama    { --dc-a: var(--cover-drama-a);    --dc-b: var(--cover-drama-b);    --dc-ink: var(--cover-drama-ink); }
+.default-cover--noir     { --dc-a: var(--cover-noir-a);     --dc-b: var(--cover-noir-b);     --dc-ink: var(--cover-noir-ink); }
+
+/* 책 표지 느낌의 얇은 안쪽 테두리 */
+.default-cover-frame {
+  flex: 1;
+  margin: 6cqw;
+  padding: 16cqw 7cqw 5cqw;
+  border: 1px solid color-mix(in srgb, var(--dc-ink) 28%, transparent);
+  border-radius: 3cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4cqw;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.default-cover-title {
+  margin: auto 0;
+  font-size: clamp(12px, 10.5cqw, 34px);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.default-cover-mark {
+  flex-shrink: 0;
+  font-size: clamp(9px, 5.5cqw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
