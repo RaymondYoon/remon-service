@@ -1,215 +1,94 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View, Text, FlatList, TouchableOpacity,
-  StyleSheet, ActivityIndicator, RefreshControl, Image, Platform,
-} from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getMyLibrary } from '../api/bookApi';
+import { getMyLibrary } from '../api/libraryApi';
+import BookCard from '../components/book/BookCard';
+import FilterChips from '../components/common/FilterChips';
+import { EmptyView, ErrorView, LoadingView } from '../components/common/StateViews';
+import TabHeader from '../components/common/TabHeader';
+import { ALL_FILTER, LIBRARY_FILTERS, READING_STATUS } from '../constants/library';
+import { ROUTES } from '../constants/routes';
+import useAsyncData from '../hooks/useAsyncData';
+import useRefreshOnFocus from '../hooks/useRefreshOnFocus';
 import { colors } from '../theme';
 
-const STATUS_LABELS = {
-  SAVED: { label: '저장됨', color: '#888' },
-  READING: { label: '읽는 중', color: colors.primary },
-  DONE: { label: '완독', color: '#F5C842' },
+const fetchLibrary = async () => {
+  const { data } = await getMyLibrary();
+  return Array.isArray(data) ? data : [];
 };
-
-const FILTERS = ['전체', '읽는 중', '완독', '저장됨'];
-const FILTER_STATUS = { '전체': null, '읽는 중': 'READING', '완독': 'DONE', '저장됨': 'SAVED' };
-
-function LibraryCard({ item, onPress }) {
-  const st = STATUS_LABELS[item.status] ?? STATUS_LABELS.SAVED;
-  return (
-    <TouchableOpacity style={styles.card} onPress={() => onPress(item)} activeOpacity={0.85}>
-      <View style={styles.cover}>
-        {item.book?.coverImageUrl
-          ? <Image source={{ uri: item.book.coverImageUrl }} style={styles.coverImg} />
-          : <Text style={styles.coverEmoji}>🍋</Text>
-        }
-      </View>
-      <View style={styles.cardBody}>
-        <View style={[styles.statusBadge, { backgroundColor: st.color + '22' }]}>
-          <Text style={[styles.statusText, { color: st.color }]}>{st.label}</Text>
-        </View>
-        <Text style={styles.cardTitle} numberOfLines={2}>{item.book?.title ?? item.title ?? '제목 없음'}</Text>
-        <Text style={styles.cardAuthor} numberOfLines={1}>
-          ✍️ {item.book?.author ?? item.author ?? item.book?.publishedBy ?? '익명'}
-        </Text>
-        {item.lastReadPage > 0 && (
-          <Text style={styles.pageInfo}>마지막 {item.lastReadPage + 1}페이지</Text>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-}
 
 export default function LibraryScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const [library, setLibrary] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState('전체');
+  const [filter, setFilter] = useState(ALL_FILTER);
+  const { data, loading, error, refreshing, refresh, reload } = useAsyncData(
+    fetchLibrary, [], { errorMessage: '서재를 불러오지 못했습니다.' },
+  );
+  const library = data ?? [];
 
-  const fetchLibrary = useCallback(async () => {
-    try {
-      const { data } = await getMyLibrary();
-      setLibrary(Array.isArray(data) ? data : []);
-    } catch {
-      // silent
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  // 책을 읽고 돌아오면 독서 상태·마지막 페이지가 바뀌어 있으므로 다시 불러온다
+  const silentReload = useCallback(() => reload({ silent: true }), [reload]);
+  useRefreshOnFocus(silentReload);
 
-  useEffect(() => { fetchLibrary(); }, [fetchLibrary]);
+  const visibleItems = useMemo(
+    () => (filter === ALL_FILTER ? library : library.filter((item) => item.status === filter)),
+    [library, filter],
+  );
 
-  const onRefresh = () => { setRefreshing(true); fetchLibrary(); };
+  const renderItem = useCallback(({ item }) => {
+    const status = READING_STATUS[item.status] ?? READING_STATUS.SAVED;
+    return (
+      <BookCard
+        title={item.title}
+        coverImageUrl={item.coverImageUrl}
+        badge={status}
+        subtitle={`✍️ ${item.author || '익명'}`}
+        caption={item.lastReadPage > 0 ? `마지막 ${item.lastReadPage + 1}페이지` : null}
+        onPress={() => navigation.navigate(ROUTES.READ, {
+          bookId: item.bookId,
+          initialPage: item.lastReadPage,
+        })}
+      />
+    );
+  }, [navigation]);
 
-  const filtered = library.filter(item => {
-    const st = FILTER_STATUS[filter];
-    return st === null || item.status === st;
-  });
-
-  const openBook = (item) => {
-    navigation.navigate('Read', {
-      bookId: item.book?.id ?? item.bookId,
-      title: item.book?.title ?? '책',
-    });
+  const renderBody = () => {
+    if (loading) return <LoadingView />;
+    if (error) return <ErrorView message={error} onAction={() => reload()} />;
+    return (
+      <FlatList
+        data={visibleItems}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={renderItem}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+        ListEmptyComponent={(
+          <EmptyView emoji="📭" title="서재가 비어있어요" hint="책을 읽으면 자동으로 추가됩니다" />
+        )}
+      />
+    );
   };
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerEmoji}>📚</Text>
-          <Text style={styles.headerTitle}>내 서재</Text>
-        </View>
-        <Text style={styles.countText}>{library.length}권</Text>
-      </View>
-
-      {/* Filter */}
-      <View style={styles.filterContainer}>
-        <FlatList
-          horizontal
-          data={FILTERS}
-          keyExtractor={f => f}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterList}
-          renderItem={({ item: f }) => (
-            <TouchableOpacity
-              style={[styles.filterChip, filter === f && styles.filterChipActive]}
-              onPress={() => setFilter(f)}
-            >
-              <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>{f}</Text>
-            </TouchableOpacity>
-          )}
-        />
-      </View>
-
-      {loading
-        ? <ActivityIndicator color={colors.primary} style={styles.centered} size="large" />
-        : (
-          <FlatList
-            data={filtered}
-            keyExtractor={item => String(item.id ?? item.book?.id)}
-            renderItem={({ item }) => <LibraryCard item={item} onPress={openBook} />}
-            contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-            ListEmptyComponent={
-              <View style={styles.emptyBox}>
-                <Text style={styles.emptyEmoji}>📭</Text>
-                <Text style={styles.emptyText}>서재가 비어있어요</Text>
-                <Text style={styles.emptyHint}>책을 읽으면 자동으로 추가됩니다</Text>
-              </View>
-            }
-          />
-        )
-      }
+      <TabHeader
+        emoji="📚"
+        title="내 서재"
+        right={<Text style={styles.count}>{library.length}권</Text>}
+      />
+      <FilterChips
+        options={LIBRARY_FILTERS}
+        selected={filter}
+        onSelect={setFilter}
+        style={styles.filters}
+      />
+      {renderBody()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headerEmoji: { fontSize: 22 },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: colors.primary },
-  countText: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-  filterContainer: {
-    height: 52,
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  filterList: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
-  filterChip: {
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  filterText: { fontSize: 13, color: colors.textMuted },
-  filterTextActive: { color: colors.white, fontWeight: '600' },
-  list: { padding: 16, gap: 12 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: { elevation: 3 },
-    }),
-  },
-  cover: {
-    width: 80,
-    backgroundColor: '#FFF9E6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 110,
-    borderTopLeftRadius: 16,
-    borderBottomLeftRadius: 16,
-    overflow: 'hidden',
-  },
-  coverImg: { width: 80, height: 110, borderRadius: 8, resizeMode: 'cover' },
-  coverEmoji: { fontSize: 40 },
-  cardBody: { flex: 1, padding: 12, justifyContent: 'center', gap: 4 },
-  statusBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginBottom: 2,
-  },
-  statusText: { fontSize: 11, fontWeight: '700' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  cardAuthor: { fontSize: 12, color: colors.textMuted },
-  pageInfo: { fontSize: 11, color: colors.textMuted },
-  centered: { flex: 1 },
-  emptyBox: { alignItems: 'center', marginTop: 80, gap: 8 },
-  emptyEmoji: { fontSize: 48 },
-  emptyText: { fontSize: 16, fontWeight: '600', color: colors.text },
-  emptyHint: { fontSize: 13, color: colors.textMuted },
+  count: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  filters: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  list: { flexGrow: 1, padding: 16, gap: 12 },
 });

@@ -1,120 +1,98 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, TextInput,
-  StyleSheet, ActivityIndicator, RefreshControl, Image, Platform,
+  ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getBooks } from '../api/bookApi';
-import { colors } from '../theme';
+import BookCard from '../components/book/BookCard';
+import FilterChips from '../components/common/FilterChips';
+import { EmptyView, ErrorView, LoadingView } from '../components/common/StateViews';
+import TabHeader from '../components/common/TabHeader';
+import { GENRES, toOptions } from '../constants/generateOptions';
+import { ROUTES } from '../constants/routes';
+import useDebouncedValue from '../hooks/useDebouncedValue';
+import useInfiniteBooks from '../hooks/useInfiniteBooks';
+import { colors, shadow } from '../theme';
+import { formatRating, getAuthorName } from '../utils/book';
 
-const GENRES = ['전체', 'SF', '판타지', '로맨스', '일상', '공포'];
-
-function BookCard({ item, onPress }) {
-  return (
-    <TouchableOpacity style={styles.card} onPress={() => onPress(item)} activeOpacity={0.88}>
-      <View style={styles.cover}>
-        {item.coverImageUrl
-          ? <Image source={{ uri: item.coverImageUrl }} style={styles.coverImg} />
-          : <Text style={styles.coverEmoji}>🍋</Text>
-        }
-      </View>
-      <View style={styles.cardBody}>
-        <View style={styles.genreBadge}>
-          <Text style={styles.genreText}>{item.genre ?? '일상'}</Text>
-        </View>
-        <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-        <Text style={styles.cardAuthor} numberOfLines={1}>✍️ {item.author ?? item.publishedBy ?? '익명'}</Text>
-        {item.averageRating > 0 && (
-          <Text style={styles.rating}>⭐ {item.averageRating.toFixed(1)}</Text>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-}
+const ALL_GENRES = 'ALL';
+const GENRE_FILTERS = [{ value: ALL_GENRES, label: '전체' }, ...toOptions(GENRES)];
+const SEARCH_DEBOUNCE_MS = 300;
+// 장르 필터는 받아온 목록에서 걸러내므로, 화면을 채울 만큼 모일 때까지 다음 페이지를 이어서 받는다
+const MIN_VISIBLE_BOOKS = 8;
 
 export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
-  const [genre, setGenre] = useState('전체');
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [genre, setGenre] = useState(ALL_GENRES);
+  const keyword = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
 
-  const fetchBooks = useCallback(async (reset = false, kw = query, g = genre) => {
-    const pageNum = reset ? 0 : page;
-    if (!reset && !hasMore) return;
-    if (!reset) setLoadingMore(true);
-    try {
-      const params = { page: pageNum, size: 20 };
-      if (kw.trim()) params.keyword = kw.trim();
-      const { data } = await getBooks(params);
-      const list = Array.isArray(data) ? data : (data.content ?? data);
-      const filtered = g === '전체' ? list : list.filter(b => b.genre === g);
-      if (reset) {
-        setBooks(filtered);
-        setPage(1);
-      } else {
-        setBooks(prev => [...prev, ...filtered]);
-        setPage(p => p + 1);
-      }
-      setHasMore(list.length === 20);
-    } catch {
-      // silent
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+  const {
+    books, hasMore, error, loading, refreshing, loadingMore, refresh, loadMore, retryMore,
+  } = useInfiniteBooks(keyword);
+
+  const visibleBooks = useMemo(
+    () => (genre === ALL_GENRES ? books : books.filter((book) => book.genre === genre)),
+    [books, genre],
+  );
+
+  useEffect(() => {
+    if (!loading && !loadingMore && visibleBooks.length < MIN_VISIBLE_BOOKS) loadMore();
+  }, [loading, loadingMore, visibleBooks.length, loadMore]);
+
+  const renderItem = useCallback(({ item }) => {
+    const rating = formatRating(item.averageRating);
+    return (
+      <BookCard
+        title={item.title}
+        coverImageUrl={item.coverImageUrl}
+        badge={{ label: item.genre ?? '일상' }}
+        subtitle={`✍️ ${getAuthorName(item)}`}
+        onSubtitlePress={item.publishedBy
+          ? () => navigation.navigate(ROUTES.USER_PROFILE, { userId: item.publishedBy })
+          : undefined}
+        caption={rating ? `⭐ ${rating}` : null}
+        onPress={() => navigation.navigate(ROUTES.BOOK_DETAIL, { bookId: item.id })}
+      />
+    );
+  }, [navigation]);
+
+  const renderFooter = () => {
+    if (loadingMore) return <ActivityIndicator color={colors.primary} style={styles.footer} />;
+    if (error && books.length > 0) {
+      return (
+        <TouchableOpacity style={styles.footer} onPress={retryMore}>
+          <Text style={styles.footerError}>더 불러오지 못했습니다. 눌러서 다시 시도</Text>
+        </TouchableOpacity>
+      );
     }
-  }, [query, genre, page, hasMore]);
-
-  useEffect(() => {
-    setLoading(true);
-    setPage(0);
-    setHasMore(true);
-    fetchBooks(true);
-  }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(true);
-      setPage(0);
-      setHasMore(true);
-      fetchBooks(true, query, genre);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    setPage(0);
-    setHasMore(true);
-    fetchBooks(true);
+    return null;
   };
 
-  const onEndReached = () => {
-    if (!loadingMore && hasMore) fetchBooks(false);
-  };
-
-  const openBook = (book) => {
-    navigation.navigate('BookDetail', { bookId: book.id });
+  const renderList = () => {
+    if (loading && books.length === 0) return <LoadingView />;
+    if (error && books.length === 0) return <ErrorView message={error} onAction={refresh} />;
+    return (
+      <FlatList
+        data={visibleBooks}
+        keyExtractor={(book) => String(book.id)}
+        renderItem={renderItem}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16 }]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.3}
+        ListEmptyComponent={hasMore && !error ? null : <EmptyView emoji="📭" title="책이 없습니다." />}
+        ListFooterComponent={renderFooter()}
+      />
+    );
   };
 
   return (
     <View style={styles.container}>
-      {/* SafeArea header */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.headerInner}>
-          <Text style={styles.logoEmoji}>🍋</Text>
-          <Text style={styles.logoText}>Remon</Text>
-        </View>
-      </View>
+      <TabHeader emoji="🍋" title="Remon" />
 
-      {/* Search */}
       <View style={styles.searchRow}>
-        <View style={styles.searchWrap}>
+        <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
@@ -122,62 +100,23 @@ export default function HomeScreen({ navigation }) {
             placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={setQuery}
+            returnKeyType="search"
+            autoCorrect={false}
           />
         </View>
       </View>
 
-      {/* Genre Filter */}
-      <FlatList
-        horizontal
-        data={GENRES}
-        keyExtractor={g => g}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.genreList}
-        renderItem={({ item: g }) => (
-          <TouchableOpacity
-            style={[styles.genreChip, genre === g && styles.genreChipActive]}
-            onPress={() => setGenre(g)}
-          >
-            <Text style={[styles.genreChipText, genre === g && styles.genreChipTextActive]}>{g}</Text>
-          </TouchableOpacity>
-        )}
-      />
+      <FilterChips options={GENRE_FILTERS} selected={genre} onSelect={setGenre} />
 
-      {/* Book List */}
-      {loading && books.length === 0
-        ? <ActivityIndicator color={colors.primary} style={styles.centered} size="large" />
-        : (
-          <FlatList
-            data={books}
-            keyExtractor={b => b.id.toString()}
-            renderItem={({ item }) => <BookCard item={item} onPress={openBook} />}
-            contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16, flexGrow: 1 }]}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-            onEndReached={onEndReached}
-            onEndReachedThreshold={0.3}
-            ListEmptyComponent={<View style={styles.emptyWrap}><Text style={styles.empty}>책이 없습니다.</Text></View>}
-            ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : null}
-          />
-        )
-      }
+      {renderList()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.background,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  headerInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  logoEmoji: { fontSize: 26 },
-  logoText: { fontSize: 24, fontWeight: '800', color: colors.primary, letterSpacing: 0.5 },
-  searchRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  searchWrap: {
+  searchRow: { paddingHorizontal: 16, paddingTop: 12 },
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
@@ -186,77 +125,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: 12,
     gap: 6,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06,
-        shadowRadius: 4,
-      },
-      android: { elevation: 2 },
-    }),
+    ...shadow(1),
   },
   searchIcon: { fontSize: 16 },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: colors.text,
-  },
-  genreList: { paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
-  genreChip: {
-    height: 28,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genreChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  genreChipText: { fontSize: 12, color: colors.textMuted, fontWeight: '500' },
-  genreChipTextActive: { color: colors.white, fontWeight: '700' },
-  list: { padding: 16, gap: 14 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: { elevation: 3 },
-    }),
-  },
-  cover: {
-    width: 96,
-    backgroundColor: '#FFF9E6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 120,
-  },
-  coverImg: { width: 96, height: 120, resizeMode: 'cover' },
-  coverEmoji: { fontSize: 42 },
-  cardBody: { flex: 1, padding: 14, justifyContent: 'center', gap: 5 },
-  genreBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EEF5E8',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  genreText: { fontSize: 11, color: colors.primary, fontWeight: '700' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text, lineHeight: 21 },
-  cardAuthor: { fontSize: 12, color: colors.textMuted },
-  rating: { fontSize: 12, color: '#B8860B', fontWeight: '600' },
-  centered: { flex: 1 },
-  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
-  empty: { textAlign: 'center', color: colors.textMuted, fontSize: 15 },
+  searchInput: { flex: 1, paddingVertical: 11, fontSize: 14, color: colors.text },
+  list: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 6, gap: 14 },
+  footer: { margin: 16, alignItems: 'center' },
+  footerError: { fontSize: 13, color: colors.danger },
 });

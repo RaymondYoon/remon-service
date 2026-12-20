@@ -1,55 +1,16 @@
 import axiosInstance from './axiosInstance';
 
-export const login = (email, password) =>
-  axiosInstance.post('/api/users/login', { email, password });
+/** 최신순 커서 목록 → { books, nextCursor, hasMore } */
+export const getBooksCursor = ({ keyword, cursor, size } = {}) =>
+  axiosInstance.get('/api/books/cursor', { params: { keyword, cursor, size, sort: 'latest' } });
 
-export const register = (email, password, nickname) =>
-  axiosInstance.post('/api/users/register', { email, password, nickname });
+export const getBookById = (id) => axiosInstance.get(`/api/books/${id}`);
 
-export const getExploreBooks = () =>
-  axiosInstance.get('/api/books/explore');
+/** 공개 책 전체 (작가 닉네임 포함) */
+export const getExploreBooks = () => axiosInstance.get('/api/books/explore');
 
-export const getFeedBooks = () =>
-  axiosInstance.get('/api/books/feed');
+/** 생성 요청 → 202 + { id } (실제 생성은 비동기, getGenerationStatus 로 폴링) */
+export const generateBook = (payload) => axiosInstance.post('/api/books/generate', payload);
 
-export const getReviews = (bookId) =>
-  axiosInstance.get(`/api/books/${bookId}/reviews`);
-
-export const addReview = (bookId, rating, content) =>
-  axiosInstance.post(`/api/books/${bookId}/reviews`, { rating, content });
-
-export const addToLibrary = (bookId) =>
-  axiosInstance.post('/api/library', { bookId });
-
-export const getBooks = (params = {}) =>
-  axiosInstance.get('/api/books', { params });
-
-export const getBookById = (id) =>
-  axiosInstance.get(`/api/books/${id}`);
-
-export const generateBook = (data) =>
-  axiosInstance.post('/api/books/generate', data);
-
-export const getGenerationStatus = (id) =>
-  axiosInstance.get(`/api/books/${id}/status`);
-
-export const getMyLibrary = () =>
-  axiosInstance.get('/api/library');
-
-export const startReading = (bookId) =>
-  axiosInstance.patch(`/api/library/${bookId}/start-reading`);
-
-export const savePage = (bookId, page) =>
-  axiosInstance.patch(`/api/library/${bookId}/page`, { page });
-
-export const markAsDone = (bookId) =>
-  axiosInstance.patch(`/api/library/${bookId}/finish`);
-
-export const getLemon = () =>
-  axiosInstance.get('/api/users/me/lemon');
-
-export const updateNickname = (nickname) =>
-  axiosInstance.patch('/api/users/me/nickname', { nickname });
-
-export const logoutApi = () =>
-  axiosInstance.post('/api/users/logout');
+/** → { status: PENDING|GENERATING|DONE|FAILED, step: TEXT|IMAGE|DONE|FAILED } */
+export const getGenerationStatus = (id) => axiosInstance.get(`/api/books/${id}/status`);
