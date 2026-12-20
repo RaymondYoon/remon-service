@@ -77,21 +77,21 @@ remon-service/
 │   ├── public/
 │   ├── package.json
 │   └── CLAUDE.md                            (프론트엔드 작업 규칙)
-├── app/               — React Native 모바일 앱 (Expo SDK 54)
+├── app/               — React Native 모바일 앱 (Expo SDK 54) — 상세는 app/CLAUDE.md
 │   ├── src/
-│   │   ├── api/       — axiosInstance, bookApi (16개 API 함수)
-│   │   ├── components/ — BookCard.js (저자명 클릭 → UserProfile 이동)
-│   │   ├── navigation/ — AppNavigator (Stack + BottomTabs 4탭)
-│   │   ├── screens/   — LoginScreen, SignupScreen, HomeScreen,
-│   │   │                BookDetailScreen, GenerateScreen,
-│   │   │                ReadScreen, LibraryScreen, MyPageScreen,
-│   │   │                UserProfileScreen (9개 화면)
-│   │   ├── utils/     — auth.js (AsyncStorage 토큰 관리)
-│   │   └── theme.js   — 색상 팔레트
+│   │   ├── api/        — axiosInstance(401 재발급 1회), errors, authApi / bookApi / libraryApi / reviewApi / userApi
+│   │   ├── context/    — AuthContext (useAuth: 로그인 상태, signIn / signOut)
+│   │   ├── hooks/      — useAsyncData, useInfiniteBooks, useBookGeneration, usePageTurn, useReadingProgress 등
+│   │   ├── components/ — common/ · book/ · generate/ · read/
+│   │   ├── constants/  — config, generateOptions(웹과 동일 값), library, routes
+│   │   ├── navigation/ — AppNavigator (Stack), MainTabs (BottomTabs 4탭)
+│   │   ├── screens/    — 9개 화면 (훅·컴포넌트 조립만)
+│   │   ├── utils/      — auth(AsyncStorage 토큰), paginate(페이지 분할 순수 함수), book
+│   │   └── theme.js    — colors, spacing, radius, shadow
 │   ├── App.js
 │   ├── app.json
 │   └── package.json
-├── .github/workflows/ci.yml — CI (백엔드 빌드·테스트·JaCoCo, 프론트 빌드)
+├── .github/workflows/ci.yml — CI (백엔드 빌드·테스트·JaCoCo, 프론트 테스트·빌드)
 ├── docker-compose.yml — 로컬 개발 환경 (MySQL + Spring Boot)
 ├── railway.json       — Railway 배포 설정
 ├── nixpacks.toml      — Railway 빌드 설정 (JDK17)
@@ -112,7 +112,7 @@ remon-service/
 - **진행 표시**: 상태 API `step`(TEXT/IMAGE/DONE/FAILED) 기반 진행 바, 웹은 전역 폴링(`BookGenerationContext`) + 완료 토스트, 완료 시 `BOOK_GENERATED` 알림
 
 ### 레몬
-- 하루 2개(`MAX_DAILY=2`) 충전, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불
+- 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불
 - 레몬트리 시각화 + 소모 시 낙하 애니메이션
 
 ### 읽기 · 서재
@@ -122,18 +122,20 @@ remon-service/
 
 ### 탐색 · 소셜
 - 홈: 최신순 커서 무한 스크롤, 평점순/조회수순 상위 12개(Redis 5분 캐시), 스켈레톤 로딩, 제목·작가 검색
-- 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개) · 공유 · 조회수
+- 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
 - 알림: REVIEW / FOLLOW / BOOK_GENERATED, 헤더 뱃지 + 드롭다운
 
 ### 계정 · 보안
 - 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식), JWT Access 15분 / Refresh 7일, 401 시 자동 재발급
 - 닉네임 주 2회 변경 제한, 이메일·닉네임 중복 방지
 - IP 기준 Rate Limit (인증 10회/분, 그 외 60회/분), 책 직접 등록·관리자 API 는 ADMIN 전용
+- 관리자 계정 비밀번호는 `ADMIN_PASSWORD` 환경변수로만 주입 (없으면 계정 미생성)
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
 - Flyway(V1~V6) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
-- GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 빌드
+- GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
+- 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 글래스모피즘 UI, React.lazy 코드 스플리팅, SEO 메타 태그
 
 ---
@@ -169,7 +171,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 ---
 
 ## 앞으로 할 작업
-- [ ] **기본 관리자 계정 비밀번호 교체** — `DataInitializer`가 `admin@remon.com / admin1234` 계정을 생성함 (운영 확인 필요)
+- [ ] **운영에 `ADMIN_PASSWORD` 환경변수 설정** — 설정 후 재시작하면 기본 비밀번호(admin1234)를 쓰던 관리자 계정이 그 값으로 교체됨 (코드는 반영 완료, Railway 설정 필요)
 - [ ] 책 생성 스트리밍(SSE) / DB·Redis 기반 작업 큐 / 시리즈(이어쓰기) / 토큰 httpOnly 쿠키 전환
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
@@ -181,12 +183,11 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [ ] 광고 보고 레몬 추가 획득
 - [ ] 서비스 스크린샷 촬영 및 README 갱신 (`docs/screenshots/`)
 - [ ] 프로필 사진 업로드 기능 (아바타 이미지 → Cloudinary)
-- [x] 테스트 코드 작성 (백엔드 JUnit — LemonService 동시성·BookGenerationTask·UserController 완료)
-- [ ] 테스트 코드 작성 (프론트엔드 Jest)
+- [x] 테스트 코드 작성 (백엔드 JUnit 99개 — 생성 파이프라인·레몬·도메인 서비스·보안)
+- [x] 프론트엔드 Jest (유틸 22개, CI 실행) / [ ] 컴포넌트·훅 테스트
 - [ ] 평점순/조회수순 정렬 무한 스크롤 지원 (현재 상위 12개 고정 반환)
 - [ ] Python 분석 스크립트 (생성 책 장르·분위기 분포, 사용자 활동 통계)
 - [ ] Oracle Cloud 이전 검토 (Railway 메모리 제한 대응)
-- [ ] `oauth_codes` 만료 코드 정기 정리 스케줄러 (`@Scheduled` + `deleteByExpiresAtBefore`)
 - [ ] Gemini 유료 플랜 전환 검토 (무료 한도 초과 시 503 — 현재 보류)
 - [ ] 커스텀 도메인 연결 (Vercel + Railway)
 
