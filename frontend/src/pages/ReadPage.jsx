@@ -11,7 +11,7 @@ const SAVE_DEBOUNCE_MS = 1500;
 const LS_KEY = (email, bookId) =>
   email ? `remon_page_${email}_${bookId}` : `remon_page_${bookId}`;
 
-const BookPage = React.forwardRef(({ paragraphs, pageNum, totalPages }, ref) => (
+const BookPage = React.forwardRef(({ paragraphs, pageNum }, ref) => (
   <div className="flip-page" ref={ref}>
     <div className="flip-page-inner">
       <div className="flip-page-content">
@@ -19,7 +19,7 @@ const BookPage = React.forwardRef(({ paragraphs, pageNum, totalPages }, ref) => 
           <p key={i} className="read-para">{para}</p>
         ))}
       </div>
-      <span className="flip-page-num">{pageNum} / {totalPages}</span>
+      <span className="flip-page-num">{pageNum}</span>
     </div>
   </div>
 ));
@@ -36,7 +36,7 @@ function PageMeasureFrame({ dim, contentMeasureRef }) {
       <div className="flip-page">
         <div className="flip-page-inner">
           <div className="flip-page-content" ref={contentMeasureRef} />
-          <span className="flip-page-num">1 / 999</span>
+          <span className="flip-page-num">999</span>
         </div>
       </div>
     </div>
@@ -181,11 +181,13 @@ const ReadPage = () => {
   }
 
   const isLastPage = currentPage >= pages.length - 1;
+  // 헤더·진행바를 책 너비에 맞춘다 (데스크톱은 두 쪽 너비)
+  const bookWidthStyle = !dim.isMobile ? { maxWidth: dim.width * 2 } : undefined;
 
   return (
     <div className="read-container">
       {measureFrame}
-      <div className="read-header">
+      <div className="read-header" style={bookWidthStyle}>
         <button
           className="read-back-btn"
           onClick={() =>
@@ -197,7 +199,7 @@ const ReadPage = () => {
         <span className="read-title">{book.title}</span>
       </div>
 
-      <div className="read-progress-bar">
+      <div className="read-progress-bar" style={bookWidthStyle}>
         <div
           className="read-progress-fill"
           style={{ width: `${((currentPage + 1) / pages.length) * 100}%` }}
@@ -206,7 +208,7 @@ const ReadPage = () => {
 
       <div
         className="read-book"
-        style={!dim.isMobile ? { maxWidth: dim.width * 2 } : undefined}
+        style={bookWidthStyle}
       >
         <HTMLFlipBook
           key={`${dim.width}x${dim.height}-${pages.length}-${dim.isMobile}`}
@@ -232,7 +234,6 @@ const ReadPage = () => {
               key={i}
               paragraphs={paragraphs}
               pageNum={i + 1}
-              totalPages={pages.length}
             />
           ))}
         </HTMLFlipBook>

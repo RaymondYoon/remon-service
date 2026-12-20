@@ -3,6 +3,15 @@ import { buildPagesByContentBox } from "../utils/paginateContent";
 
 const VERTICAL_CHROME = 230; // 헤더+진행바+네비+패딩 합산 + 15px 여유 버퍼
 const MIN_PAGE_HEIGHT = 500;
+const READ_FONT = '16px "Noto Serif KR"'; // ReadPage.css 의 본문 글꼴 — 로드 전에 재면 분할이 어긋난다
+const FONT_WAIT_MS = 2000;
+
+// 본문 글꼴(해당 글자 묶음)이 준비될 때까지 기다린다. 너무 오래 걸리면 그냥 진행.
+function waitForReadFont(text) {
+  if (!document.fonts?.load) return Promise.resolve();
+  const timeout = new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS));
+  return Promise.race([document.fonts.load(READ_FONT, text), timeout]).catch(() => {});
+}
 
 function getPageDimensions() {
   const vw = window.innerWidth;
@@ -113,7 +122,7 @@ export default function usePagination({ content, ready, storageKey, initialPage 
       }
     };
 
-    paginate();
+    waitForReadFont(content).then(paginate);
     return () => {
       cancelled = true;
     };

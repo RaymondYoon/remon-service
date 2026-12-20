@@ -32,7 +32,11 @@
   --color-spinner-track: #e4e4df;
 
   /* 독서 페이지 전용 */
-  --color-read-bg: #f5f0e8;
+  --color-read-bg: #ebe5d9;
+  --color-read-bg-glow: rgba(255, 253, 246, 0.75);
+  --color-read-shadow: rgba(74, 58, 36, 0.14);
+  --color-read-gutter: rgba(74, 58, 36, 0.07);
+  --color-read-progress-fill: #5b7e5a;
   --color-read-page: #fefcf7;
   --color-read-text: #2c2c2c;
   --color-read-title: #4a4237;
@@ -87,6 +91,10 @@
 
   /* 독서 페이지 전용 */
   --color-read-bg: #1c1614;
+  --color-read-bg-glow: rgba(240, 199, 94, 0.07);
+  --color-read-shadow: rgba(0, 0, 0, 0.45);
+  --color-read-gutter: rgba(0, 0, 0, 0.25);
+  --color-read-progress-fill: #d4a04a;
   --color-read-page: #2a2220;
   --color-read-text: #e8ddd0;
   --color-read-title: #d4c8bc;
