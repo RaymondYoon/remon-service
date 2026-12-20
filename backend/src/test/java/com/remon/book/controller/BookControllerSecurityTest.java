@@ -72,6 +72,15 @@ class BookControllerSecurityTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("JSON 문법 오류 → 400 INVALID_REQUEST (기존: /error 포워드 후 401 로 바뀌어 클라이언트가 로그아웃됨)")
+    void malformedJson_400() throws Exception {
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content("{bad"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     @WithMockUser(roles = "USER")
     @DisplayName("일반 사용자 POST /api/books → 403")
     void createBook_일반사용자_403() throws Exception {

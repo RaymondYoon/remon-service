@@ -293,7 +293,10 @@ public class BookService {
         Map<Long, Double> ratingCache = buildRatingCache(books);
         Map<Long, String> nicknameCache = withNickname ? buildNicknameCache(books) : Map.of();
         return books.stream()
-                .map(b -> buildSummary(b, nicknameCache.get(b.getPublishedBy()), ratingCache.get(b.getId())))
+                // Map.of().get(null) 은 NPE — 작가 없는 책(관리자 직접 등록)이 하나라도 있으면 목록 전체가 500 이 됐다
+                .map(b -> buildSummary(b,
+                        b.getPublishedBy() == null ? null : nicknameCache.get(b.getPublishedBy()),
+                        ratingCache.get(b.getId())))
                 .collect(Collectors.toList());
     }
 

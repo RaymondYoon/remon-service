@@ -46,6 +46,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // SSE 등 비동기 응답의 후속(ASYNC) 디스패치 — 최초 요청에서 이미 인가를 마쳤으므로 다시 검사하지 않는다
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
+                        // 처리되지 않은 예외는 /error 로 포워드된다 — 이 ERROR 디스패치까지 인증을 요구하면
+                        // 400·500 이 401 "로그인이 필요합니다" 로 바뀌어 클라이언트가 토큰 재발급·로그아웃을 해 버린다
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         // 인증 없이 접근 허용
                         .requestMatchers("/api/users/register", "/api/users/login").permitAll()
                         // 카카오 OAuth 진입점 + 콜백

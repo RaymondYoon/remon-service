@@ -53,6 +53,19 @@ class BookServiceTest {
     @InjectMocks private BookService bookService;
 
     @Test
+    @DisplayName("getBooksCursor - 작가 없는 책(관리자 직접 등록)이 섞여 있어도 목록이 정상 반환된다 (기존: NPE 500)")
+    void getBooksCursor_작가없는책_포함() {
+        Book adminBook = Book.builder().id(2L).title("관리자 등록").status(BookStatus.DONE).build();
+        Book userBook = Book.builder().id(1L).title("사용자 생성").status(BookStatus.DONE).publishedBy(7L).build();
+        when(bookRepository.findBooksWithCursor(any(), any(), any(), any())).thenReturn(List.of(adminBook, userBook));
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+
+        var res = bookService.getBooksCursor(null, null, 12, "latest");
+
+        assertThat(res.books()).hasSize(2);
+    }
+
+    @Test
     @DisplayName("generateBook - 레몬 차감 후 PENDING 책을 저장하고, 생성은 이벤트로만 요청한다 (커밋 후 시작)")
     void generateBook_이벤트_발행() {
         User user = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();
