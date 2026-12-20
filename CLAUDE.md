@@ -142,6 +142,15 @@ remon-service/
 
 ## 로컬 개발 환경 실행
 
+### 백엔드 (dev 프로파일 — Docker·MySQL·Redis·API 키 불필요, 권장)
+```powershell
+cd backend
+.\run-dev.ps1     # gradlew bootRun --args='--spring.profiles.active=dev'
+```
+- H2 파일 DB(`backend/.localdb/`), 인메모리 캐시, CORS 에 localhost:3000 허용
+- AI 키가 없으면 가짜 생성기(`DevAiConfig`)가 본문을 만든다 — 비용 없이 생성 흐름 개발 가능
+- 관리자: `admin@remon.com` / `local-admin-1234` (로컬 전용)
+
 ### 백엔드 (Docker)
 ```bash
 # 루트 디렉터리에서
@@ -154,7 +163,7 @@ docker compose up
 ```bash
 cd frontend
 npm install
-REACT_APP_API_URL=http://localhost:8080 npm start
+npm start    # API 주소 기본값 http://localhost:8080 (frontend/.env.development 로 변경)
 ```
 
 ### 앱 (React Native / Expo)

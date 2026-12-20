@@ -175,9 +175,34 @@ remon-service/
 
 ## 로컬 실행
 
+두 가지 방법이 있다. **Docker 없이 바로 띄우는 dev 프로파일**이 가장 간단하다.
+
+### A. dev 프로파일 (Docker·MySQL·Redis·API 키 불필요)
+
+**필요한 것**: JDK 17, Node.js 18+
+
+```powershell
+# 1) 백엔드 — http://localhost:8080
+cd backend
+.\run-dev.ps1                 # = gradlew bootRun --args='--spring.profiles.active=dev'
+
+# 2) 웹 — http://localhost:3000 (새 터미널)
+cd frontend
+npm install
+npm start
+```
+
+- DB 는 H2 파일(`backend/.localdb/`)이라 재시작해도 데이터가 남는다. 폴더를 지우면 초기화된다.
+- `GEMINI_API_KEY` / `OPENAI_API_KEY` 가 없으면 **가짜 생성기**가 6,000자 본문을 만들어 준다 (비용 없음, 표지는 기본 표지). 실제 생성을 보려면 실행 전에 환경변수로 키를 넣는다.
+- 관리자 계정: `admin@remon.com` / `local-admin-1234` (로컬 전용)
+- 카카오 로그인은 키가 있을 때만 동작한다 — 로컬에서는 이메일 가입을 쓴다.
+- 웹이 다른 API 를 보게 하려면 `frontend/.env.development` 의 `REACT_APP_API_URL` 을 바꾼다 (기본값 `http://localhost:8080`).
+
+### B. Docker Compose (MySQL 로 운영과 같은 스키마 검증)
+
 **필요한 것**: JDK 17, Docker, Node.js 18+
 
-### 1. 환경변수
+#### 1. 환경변수
 
 루트의 `.env.example` 을 `.env` 로 복사해 값을 채운다.
 
@@ -190,7 +215,7 @@ remon-service/
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 로그인 |
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 비워 두면 관리자 계정을 만들지 않는다 |
 
-### 2. 백엔드
+#### 2. 백엔드
 
 ```bash
 cd backend && ./gradlew bootJar -x test && cd ..
@@ -199,15 +224,15 @@ docker compose up
 
 - API: http://localhost:8080 · Swagger: http://localhost:8080/swagger-ui.html
 
-### 3. 웹
+### 웹 (Docker 백엔드에 붙일 때도 동일)
 
 ```bash
 cd frontend
 npm install
-REACT_APP_API_URL=http://localhost:8080 npm start     # http://localhost:3000
+npm start                 # http://localhost:3000
 ```
 
-### 4. 앱
+### 앱
 
 ```bash
 cd app
@@ -216,6 +241,7 @@ npx expo start            # Expo Go 로 QR 스캔 (실기기에서 연결이 안
 ```
 
 API 주소는 `app/.env` 의 `EXPO_PUBLIC_API_URL` 로 바꾼다 (없으면 운영 서버, `app/.env.example` 참고).
+로컬 백엔드에 붙이려면 실기기에서는 `http://<PC의 LAN IP>:8080`, 안드로이드 에뮬레이터에서는 `http://10.0.2.2:8080` 을 넣는다.
 
 ---
 

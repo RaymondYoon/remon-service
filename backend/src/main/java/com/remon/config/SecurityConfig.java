@@ -3,6 +3,7 @@ package com.remon.config;
 import com.remon.ratelimit.RateLimitFilter;
 import com.remon.security.JwtAuthenticationFilter;
 import com.remon.security.JwtTokenProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,10 +27,13 @@ public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final RateLimitFilter rateLimitFilter;
+    private final List<String> allowedOrigins;
 
-    public SecurityConfig(JwtTokenProvider jwtTokenProvider, RateLimitFilter rateLimitFilter) {
+    public SecurityConfig(JwtTokenProvider jwtTokenProvider, RateLimitFilter rateLimitFilter,
+                          @Value("${cors.allowed-origins:https://remon-service.vercel.app}") List<String> allowedOrigins) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.rateLimitFilter = rateLimitFilter;
+        this.allowedOrigins = allowedOrigins;
     }
 
     @Bean
@@ -92,8 +96,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // allowedOriginPatterns 사용 (allowCredentials=true 시 "*" 대신 필요)
-        config.setAllowedOrigins(List.of("https://remon-service.vercel.app"));
+        // 허용 출처는 cors.allowed-origins (기본: 운영 웹). dev 프로파일은 localhost 를 추가로 허용
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

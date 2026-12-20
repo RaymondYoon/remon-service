@@ -272,6 +272,17 @@ Authorization: Bearer <token>
 
 ## 로컬 실행 방법
 
+### dev 프로파일 (권장 — Docker·MySQL·Redis·API 키 불필요)
+```powershell
+.\run-dev.ps1     # gradlew bootRun --args='--spring.profiles.active=dev'
+```
+- 설정: `application-dev.properties` — H2 파일 DB(`.localdb/`, MySQL 모드, Flyway 끔 + `ddl-auto=update`), `spring.cache.type=simple`, `cors.allowed-origins` 에 localhost 추가
+- `DevAiConfig`: `gemini.api-key` / `openai.api-key` 가 비어 있으면 가짜 본문 생성기·표지 생략 빈을 `@Primary` 로 등록 (키를 넣으면 실제 생성기 사용)
+- H2 는 `developmentOnly` 의존성이라 배포 JAR 에는 포함되지 않는다
+- 스키마 변경은 여전히 Flyway SQL 로 작성해야 한다 (dev 는 엔티티 기준 자동 생성이라 SQL 을 검증하지 않음 → MySQL 검증은 Docker 방식 사용)
+
+### Docker Compose (MySQL)
+
 ```bash
 # 1. JAR 빌드 (루트에서)
 cd backend && ./gradlew bootJar -x test && cd ..

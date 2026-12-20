@@ -124,3 +124,6 @@ app/.env*.local
 ########################################
 *.orig
 *.rej
+
+# 로컬 dev 프로파일 H2 DB
+backend/.localdb/

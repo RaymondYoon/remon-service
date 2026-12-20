@@ -63,7 +63,7 @@ public class UserService {
         User user = User.builder()
                 .email(email)
                 .password(encodedPassword)
-                .provider(provider)
+                .provider(provider != null && !provider.isBlank() ? provider : "local")
                 .providerId(providerId)
                 .nickname(nickname)
                 .role(Role.USER)
