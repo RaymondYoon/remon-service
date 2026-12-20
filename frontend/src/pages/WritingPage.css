@@ -58,8 +58,34 @@
   transition: width 0.2s ease;
 }
 
+.writing-status-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.writing-minimize {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.writing-minimize:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
 .writing-status-hint {
-  margin: 10px 0 0;
+  margin:  0;
   font-size: 13px;
   color: var(--color-text-muted);
 }

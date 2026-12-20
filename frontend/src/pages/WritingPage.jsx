@@ -81,9 +81,15 @@ const WritingPage = () => {
           </div>
         )}
         {generating && (
-          <p className="writing-status-hint">
-            다른 페이지로 이동해도 계속 써져요. 완성되면 알려드릴게요.
-          </p>
+          <div className="writing-status-foot">
+            <p className="writing-status-hint">
+              다른 페이지로 이동해도 계속 써져요. 완성되면 알려드릴게요.
+            </p>
+            {/* 집필 화면을 접고 홈으로 — 진행 상황은 오른쪽 아래 토스트(GenerationToast)가 이어받는다 */}
+            <button type="button" className="writing-minimize" onClick={() => navigate("/")}>
+              간략히 보기 ↘
+            </button>
+          </div>
         )}
         {status === "done" && (
           <button type="button" className="writing-cta" onClick={goRead}>책으로 읽으러 가기 →</button>
