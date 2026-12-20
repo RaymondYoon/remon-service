@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -35,8 +36,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** 이 필터가 계산한 클라이언트 IP 를 담는 요청 속성 — 컨트롤러가 같은 기준의 IP 를 쓰도록 공유한다 */
     public static final String CLIENT_IP_ATTRIBUTE = RateLimitFilter.class.getName() + ".clientIp";
 
-    private static final int AUTH_LIMIT    = 10;
-    private static final int GENERAL_LIMIT = 60;
     private static final Duration REFILL_DURATION = Duration.ofMinutes(1);
 
     // 버킷은 1분이면 가득 차므로, 10분간 요청이 없는 IP의 버킷은 버려도 동작이 같다
@@ -52,8 +51,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * 신뢰 프록시가 마지막에 추가한 값(오른쪽에서 trustedProxyHops 번째)을 클라이언트 IP로 쓴다.
      */
     private final int trustedProxyHops;
+    private final int authLimit;
+    private final int generalLimit;
 
-    public RateLimitFilter(@Value("${ratelimit.trusted-proxy-hops:1}") int trustedProxyHops) {
+    /** 기본 한도(인증 10회/분, 그 외 60회/분)로 생성 */
+    public RateLimitFilter(int trustedProxyHops) {
+        this(trustedProxyHops, 10, 60);
+    }
+
+    @Autowired
+    public RateLimitFilter(@Value("${ratelimit.trusted-proxy-hops:1}") int trustedProxyHops,
+                           @Value("${ratelimit.auth-per-minute:10}") int authLimit,
+                           @Value("${ratelimit.general-per-minute:60}") int generalLimit) {
+        this.authLimit = authLimit;
+        this.generalLimit = generalLimit;
         this.trustedProxyHops = trustedProxyHops;
     }
 
@@ -74,13 +85,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         Bucket bucket = isAuthPath(path)
-                ? authBuckets.get(ip, k -> buildBucket(AUTH_LIMIT))
-                : generalBuckets.get(ip, k -> buildBucket(GENERAL_LIMIT));
+                ? authBuckets.get(ip, k -> buildBucket(authLimit))
+                : generalBuckets.get(ip, k -> buildBucket(generalLimit));
 
         if (bucket.tryConsume(1)) {
             filterChain.doFilter(request, response);
         } else {
-            int limit = isAuthPath(path) ? AUTH_LIMIT : GENERAL_LIMIT;
+            int limit = isAuthPath(path) ? authLimit : generalLimit;
             log.warn("Rate limit 초과 - IP: {}, path: {}, limit: {}/min", ip, path, limit);
             writeTooManyRequests(response, limit);
         }

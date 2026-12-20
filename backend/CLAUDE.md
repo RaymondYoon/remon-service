@@ -272,7 +272,7 @@ Authorization: Bearer <token>
 
 로컬 개발: `docker-compose.yml` + `.env` 파일 사용 (`application-local.properties`로 로컬 DB 설정 분리)
 
-선택 설정 (application.properties 기본값 있음): `book.generation.stale-after-minutes`(15), `book.generation.recovery-interval-ms`(300000), `ratelimit.trusted-proxy-hops`(1 — X-Forwarded-For 에서 신뢰할 프록시 수), `app.business-zone`(Asia/Seoul), `book.view.dedupe-hours`(24), `oauth.code-cleanup-interval-ms`(600000)
+선택 설정 (application.properties 기본값 있음): `book.generation.stale-after-minutes`(15), `book.generation.recovery-interval-ms`(300000), `ratelimit.trusted-proxy-hops`(1 — X-Forwarded-For 에서 신뢰할 프록시 수), `app.business-zone`(Asia/Seoul), `book.view.dedupe-hours`(24), `oauth.code-cleanup-interval-ms`(600000), `ratelimit.auth-per-minute`(10), `ratelimit.general-per-minute`(60) — dev 프로파일은 600/6000
 
 ---
 
