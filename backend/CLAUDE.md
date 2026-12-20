@@ -21,7 +21,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 - jjwt 0.12.6 (jjwt-api, jjwt-impl, jjwt-jackson)
 - bucket4j-core 8.10.1 + Caffeine (API Rate Limiting, IP별 버킷 만료 캐시)
 - Google Gemini API (gemini-2.5-flash) — AI 책 생성 (텍스트)
-- OpenAI API (gpt-image-1) — AI 표지 이미지 생성 (응답: b64_json)
+- OpenAI API (`gpt-image-2.5-sunburst` — `openai.image.model`) — AI 표지 이미지 생성 (응답: b64_json)
 - Cloudinary (cloudinary-http45:1.39.0) — 이미지 CDN 업로드/저장
 
 ---
@@ -43,7 +43,7 @@ com.remon/
 ├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성) — 서비스 계층만 호출
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
 │   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini)
-│   │                   CoverImageGenerator ← OpenAiCoverImageGenerator (표지, gpt-image-1)
+│   │                   CoverImageGenerator ← OpenAiCoverImageGenerator (표지, OpenAI 이미지 모델)
 │   │                   StoryPrompt (생성 입력 값 객체), GeneratedStory (제목+본문)
 │   ├── controller/     BookController.java
 │   ├── dto/            BookRequest, BookResponse(상세, 본문 포함), BookSummaryResponse(목록, 본문 제외),
@@ -235,7 +235,7 @@ Authorization: Bearer <token>
 - AI 모델: `gemini-2.5-flash` (연결 10초 / 읽기 `gemini.timeout-ms`=120초, 500·503 은 3초 간격 최대 3회 시도), API 키는 `x-goog-api-key` 헤더로 전달
 - 응답 파싱: JSON 대신 `[TITLE]` / `[CONTENT]` 구분자 방식 (소설 본문 내 따옴표·쉼표 파싱 오류 방지)
 - 분량: 6000자 내외 고정 (프롬프트 지침: 5500자 이상 6500자 이내)
-- 표지: gpt-image-1, 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
+- 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
 - **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
 
@@ -261,7 +261,8 @@ Authorization: Bearer <token>
 | `KAKAO_CLIENT_ID` | 카카오 REST API 키 | Railway 환경변수 |
 | `KAKAO_CLIENT_SECRET` | 카카오 클라이언트 시크릿 | Railway 환경변수 |
 | `GEMINI_API_KEY` | Google Gemini API 키 | Railway 환경변수 |
-| `OPENAI_API_KEY` | OpenAI API 키 (gpt-image-1 표지 이미지) | Railway 환경변수 |
+| `OPENAI_API_KEY` | OpenAI API 키 (표지 이미지) | Railway 환경변수 |
+| `OPENAI_IMAGE_MODEL` | 표지 이미지 모델 ID (기본 `gpt-image-2.5-sunburst`) — OpenAI 가 모델을 종료하면 이 값만 바꾸면 된다 | 선택 |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | Railway 환경변수 |
 | `CLOUDINARY_API_KEY` | Cloudinary API Key | Railway 환경변수 |
 | `CLOUDINARY_API_SECRET` | Cloudinary API Secret | Railway 환경변수 |
@@ -358,6 +359,7 @@ CLOUDINARY_API_SECRET=...
 | `findDoneBooksWithoutCover` 결과 0건 | JPQL `b.status = 'DONE'` 문자열 리터럴 — Hibernate enum 비교에서 결과 없음 | `@Query` + `@Param("status") BookStatus status` 명시적 파라미터 바인딩으로 교체 |
 | `BOOK_GENERATED` 알림 저장 시 `Data truncated for column 'type'` | `notifications.type` 컬럼 길이가 `BOOK_GENERATED`(14자)보다 짧게 생성됨 | `@Column(nullable = false, length = 20)` 명시 → DDL-auto=update로 컬럼 자동 확장 |
 | OpenAI API `429 / insufficient_quota` | OpenAI 계정 크레딧 소진 (billing limit 초과) — gpt-image-1 표지 생성 전체 실패 | `ImagenService` 예외 `catch`로 표지 실패해도 책은 DONE 유지됨. 크레딧 충전 또는 `ImagenService` 비활성화로 대응 |
+| 표지가 전부 생성되지 않음 (2026-12) | OpenAI 가 `gpt-image-1` 을 2026-10-23 종료 → `400 The model 'gpt-image-1' does not exist` (모델명이 코드에 하드코딩) | 모델을 `openai.image.model` 설정으로 분리, 기본값 `gpt-image-2.5-sunburst` (공식 deprecations 문서의 대체 모델) |
 | 평점순/조회수순 커서 페이지네이션 불가 | 커서가 `b.id < :cursor` 조건 기반이라 ID 외 정렬 기준과 혼용 시 중복/누락 발생 | `sort=rating`·`sort=views`는 커서 없이 상위 12개 고정 반환(`hasMore=false`)으로 처리 — 정렬 변경 시 프론트에서 목록 초기화 |
 | 카카오 OAuth 토큰이 URL에 노출 | redirect URL에 `accessToken`·`refreshToken` 쿼리 파라미터로 전달 → 브라우저 히스토리·서버 로그에 토큰 노출 | 단기 UUID 코드(30초 유효) 발급 후 URL에는 `code`만 포함 → 프론트가 `POST /api/auth/code-exchange`로 토큰 교환 |
 

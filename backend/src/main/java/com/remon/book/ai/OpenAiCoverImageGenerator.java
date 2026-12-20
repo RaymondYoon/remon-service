@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * OpenAI gpt-image-1 기반 표지 이미지 생성기.
+ * OpenAI 이미지 모델 기반 표지 이미지 생성기 (모델은 openai.image.model 설정 — gpt-image-1 은 2026-10-23 종료됨).
  * (이전 이름 ImagenService — Google Imagen 이 아니라 OpenAI 를 호출하던 이름/역할 불일치를 정리)
  */
 @Service
@@ -28,18 +28,22 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
 
     private final RestTemplate restTemplate;
     private final String quality;
+    private final String model;
 
     /**
-     * @param readTimeoutMs gpt-image-1 세로 이미지(1024x1536)는 60초를 넘기는 경우가 많아 기본 180초
+     * @param readTimeoutMs 세로 이미지(1024x1536)는 60초를 넘기는 경우가 많아 기본 180초
      * @param quality       low | medium | high | auto — 기본 medium (표지 크기에서 품질 차이는 작고 더 빠르고 저렴)
+     * @param model         이미지 모델 ID — OpenAI 가 모델을 종료하면 코드 수정 없이 OPENAI_IMAGE_MODEL 로 교체
      */
     public OpenAiCoverImageGenerator(@Value("${openai.image.timeout-ms:180000}") int readTimeoutMs,
-                                     @Value("${openai.image.quality:medium}") String quality) {
+                                     @Value("${openai.image.quality:medium}") String quality,
+                                     @Value("${openai.image.model:gpt-image-2.5-sunburst}") String model) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
         factory.setReadTimeout(readTimeoutMs);
         this.restTemplate = new RestTemplate(factory);
         this.quality = quality;
+        this.model = model;
     }
 
     @Override
@@ -56,7 +60,7 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
                     "absolutely NO TEXT, NO LETTERS, NO WORDS, NO WRITING of any kind";
 
             Map<String, Object> body = Map.of(
-                    "model", "gpt-image-1",
+                    "model", model,
                     "prompt", prompt,
                     "n", 1,
                     "size", "1024x1536",
