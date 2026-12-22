@@ -20,7 +20,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 - springdoc-openapi 2.8.3 (Swagger UI: `/swagger-ui.html`)
 - jjwt 0.12.6 (jjwt-api, jjwt-impl, jjwt-jackson)
 - bucket4j-core 8.10.1 + Caffeine (API Rate Limiting, IP별 버킷 만료 캐시)
-- Google Gemini API (gemini-2.5-flash) — AI 책 생성 (텍스트)
+- Google Gemini API (gemini-3.5-flash-lite) — AI 책 생성 (텍스트)
 - OpenAI API (`gpt-image-2.5-sunburst` — `openai.image.model`) — AI 표지 이미지 생성 (응답: b64_json)
 - Cloudinary (cloudinary-http45:1.39.0) — 이미지 CDN 업로드/저장
 
@@ -233,14 +233,15 @@ Authorization: Bearer <token>
   - 스트리밍 호출이 실패하면 `reset` 이벤트 후 일반 호출(재시도 포함)로 대체 — 최종 저장 내용은 항상 생성기 반환값 기준
   - 진행 정보는 인스턴스 메모리에만 있다. 완료/실패 판정은 여전히 DB 상태(폴링)가 기준이고 스트림은 표시용
   - `SecurityConfig`: SSE 의 ASYNC 디스패치는 재인가하지 않도록 `dispatcherTypeMatchers(ASYNC).permitAll()`
-- AI 모델: `gemini-2.5-flash` (연결 10초 / 읽기 `gemini.timeout-ms`=120초, 500·503 은 3초 간격 최대 3회 시도), API 키는 `x-goog-api-key` 헤더로 전달
+- AI 모델: `gemini-3.5-flash-lite` (연결 10초 / 읽기 `gemini.timeout-ms`=120초, 500·503 은 3초 간격 최대 3회 시도), API 키는 `x-goog-api-key` 헤더로 전달
 - 응답 파싱: JSON 대신 `[TITLE]` / `[CONTENT]` 구분자 방식 (소설 본문 내 따옴표·쉼표 파싱 오류 방지)
 - 분량: 6000자 내외 (프롬프트: 공백 포함 5500~6500자 + "7개 장면 × 약 800~900자" 구성 지시 — 모델이 글자 수보다 구조를 더 잘 따른다)
 - **나누어 쓰기** (`gemini.parts`, 기본 3 / 1 이면 한 번에): 한 번의 응답은 2000~3000자에서 끝나므로 장면 1~3(결말 금지) → 같은 대화(contents: user·model·user…)에 이어 장면 4~5(반전, 결말 금지) → 장면 6~7(클라이맥스·결말)을 요청해 이어 붙인다. 실패하면 한 번에 쓰는 방식으로 대체
+  - 결말 전 분량이 `gemini.length-before-ending`(기본 4000자)보다 모자라면 결말 없는 장면을 최대 2번 더 요청한다. 이어 쓰기 호출이 글을 받기 전에 실패하면(503 등) 5초·15초 뒤 두 번 재시도
 - **분량 보정**: 본문이 `gemini.min-content-length`(기본 4500자)보다 짧으면 줄거리·인물·결말을 유지한 채 보강해 **한 번 다시 쓴다** (이어쓰기가 아니라 다시 쓰기 — 이미 결말이 있으므로)
   - 스트림에는 `step: REVISE` + `reset` 후 다시 쓴 본문이 흘러간다 (화면 문구 "이야기를 더 풍성하게 다듬고 있어요")
   - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
-  - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (2.5-flash 는 사고 토큰도 한도에 포함)
+  - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
 - **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
@@ -267,6 +268,8 @@ Authorization: Bearer <token>
 | `KAKAO_CLIENT_ID` | 카카오 REST API 키 | Railway 환경변수 |
 | `KAKAO_CLIENT_SECRET` | 카카오 클라이언트 시크릿 | Railway 환경변수 |
 | `GEMINI_API_KEY` | Google Gemini API 키 | Railway 환경변수 |
+| `GEMINI_MODEL` | 본문 모델 ID (기본 `gemini-3.5-flash-lite`) | 선택 |
+| `GEMINI_PARTS` / `GEMINI_LENGTH_BEFORE_ENDING` | 나누어 쓰는 횟수(기본 3, 1 = 한 번에) / 결말 전 최소 분량(기본 4000) | 선택 |
 | `OPENAI_API_KEY` | OpenAI API 키 (표지 이미지) | Railway 환경변수 |
 | `OPENAI_IMAGE_MODEL` | 표지 이미지 모델 ID (기본 `gpt-image-2.5-sunburst`) — OpenAI 가 모델을 종료하면 이 값만 바꾸면 된다 | 선택 |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | Railway 환경변수 |

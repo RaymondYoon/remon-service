@@ -50,15 +50,29 @@ public class GeminiTextGenerator implements StoryTextGenerator {
 
     /**
      * 본문을 몇 번에 나누어 쓸지 (1 = 한 번에 전부, 2~3 = 장면 묶음별로 이어 쓰기).
-     * gemini-2.5-flash 는 "6000자"를 요구해도 응답 한 번에 2000~3000자에서 끝내는 경향이 있어,
+     * gemini-3.5-flash-lite 는 "6000자"를 요구해도 응답 한 번에 2000~3000자에서 끝내는 경향이 있어,
      * 한 번의 응답이 감당하는 분량에 맞춰 이야기를 나눈다.
      */
     @Value("${gemini.parts:3}")
     private int parts;
 
+    /** 결말을 쓰기 전에 채워야 하는 분량 — 모자라면 결말 없는 장면을 더 이어 쓰게 한다 (0 이면 추가하지 않음) */
+    @Value("${gemini.length-before-ending:4000}")
+    private int lengthBeforeEnding;
+
+    /** 분량이 모자랄 때 더 요청할 수 있는 추가 장면 수 */
+    private static final int MAX_EXTRA_PARTS = 2;
+
+    /**
+     * 이어 쓰기 호출이 글을 한 자도 못 받고 실패했을 때(503 과부하·요청 한도 등) 다시 시도하는 횟수와 첫 대기 시간.
+     * 대기는 시도할 때마다 3배로 늘어난다 (5초 → 15초). 이미 써 둔 앞부분을 버리지 않기 위한 것.
+     */
+    private static final int PART_RETRIES = 2;
+    private long partRetryDelayMs = 5_000;
+
     private static final int CONNECT_TIMEOUT_MS = 10_000;
 
-    /** gemini-2.5-flash 는 사고(thinking) 토큰도 출력 한도에 포함되므로 6000자 본문 + 사고 과정이 들어갈 만큼 여유를 둔다 */
+    /** gemini-3.5-flash-lite 는 사고(thinking) 토큰도 출력 한도에 포함되므로 6000자 본문 + 사고 과정이 들어갈 만큼 여유를 둔다 */
     private static final int MAX_OUTPUT_TOKENS = 16_384;
 
     public GeminiTextGenerator(@Value("${gemini.timeout-ms:120000}") int readTimeoutMs) {
@@ -176,11 +190,9 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     private GeneratedStory generateInParts(StoryPrompt storyPrompt, StoryStreamListener listener) {
         boolean three = parts >= 3;
         String firstPrompt = buildPrompt(storyPrompt, three ? LENGTH_FIRST_OF_THREE : LENGTH_FIRST_OF_TWO);
-        List<String> nextPrompts = three
-                ? List.of(MIDDLE_PART_PROMPT, lastPartPrompt("6~7", storyPrompt))
-                : List.of(lastPartPrompt("5~7", storyPrompt));
+        String lastPrompt = lastPartPrompt(three ? "6~7" : "5~7", storyPrompt);
 
-        log.info("Gemini 스트리밍 요청 시작 (1/{}) - url: {}", nextPrompts.size() + 1, streamUrl());
+        log.info("Gemini 스트리밍 요청 시작 (1번째 부분) - url: {}", streamUrl());
         StreamResult first = streamStory(List.of(userTurn(firstPrompt)), listener);
         GeneratedStory firstPart = parseDelimited(first.raw());
         log.info("1번째 부분 완료 - {}자, finishReason: {}", firstPart.content().length(), first.finishReason());
@@ -189,27 +201,64 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         contents.add(userTurn(firstPrompt));
         contents.add(modelTurn(first.raw()));
         StringBuilder content = new StringBuilder(firstPart.content());
+        int partNo = 1;
 
-        for (int i = 0; i < nextPrompts.size(); i++) {
-            contents.add(userTurn(nextPrompts.get(i)));
-            listener.onContentDelta(PART_SEPARATOR);
-            // 이어 쓴 부분 맨 앞의 공백·줄바꿈은 버린다 (앞부분과의 사이는 PART_SEPARATOR 하나로 통일)
-            boolean[] started = {false};
-            StreamResult next = stream(contents, chunk -> {
-                String text = started[0] ? chunk : chunk.stripLeading();
-                if (text.isEmpty()) return;
-                started[0] = true;
-                listener.onContentDelta(text);
-            });
-            String part = stripMarkers(next.raw());
-            log.info("{}번째 부분 완료 - {}자, finishReason: {}", i + 2, part.length(), next.finishReason());
-            if (part.isBlank()) {
-                throw new IllegalStateException((i + 2) + "번째 부분 응답이 비어 있습니다.");
-            }
-            contents.add(modelTurn(next.raw()));
-            content.append(PART_SEPARATOR).append(part);
+        if (three) {
+            continueStory(contents, content, MIDDLE_PART_PROMPT, ++partNo, listener);
         }
+        // 부분마다 분량이 기대보다 짧게 나오면, 결말을 쓰기 전에 장면을 더 이어 쓰게 해 분량을 채운다
+        for (int extra = 0; extra < MAX_EXTRA_PARTS && content.length() < lengthBeforeEnding; extra++) {
+            log.info("결말 전 분량 부족 ({}자 / {}자) — 장면 추가 요청", content.length(), lengthBeforeEnding);
+            continueStory(contents, content, EXTRA_PART_PROMPT, ++partNo, listener);
+        }
+        continueStory(contents, content, lastPrompt, ++partNo, listener);
+        log.info("나누어 쓰기 완료 - {}번 호출, 전체 {}자", partNo, content.length());
         return new GeneratedStory(firstPart.title(), content.toString());
+    }
+
+    /** 같은 대화에 prompt 를 이어 보내 다음 부분을 받아 content 뒤에 붙인다 */
+    private void continueStory(List<Map<String, Object>> contents, StringBuilder content, String prompt,
+                               int partNo, StoryStreamListener listener) {
+        contents.add(userTurn(prompt));
+        listener.onContentDelta(PART_SEPARATOR);
+        // 이어 쓴 부분 맨 앞의 공백·줄바꿈은 버린다 (앞부분과의 사이는 PART_SEPARATOR 하나로 통일)
+        boolean[] started = {false};
+        Consumer<String> onText = chunk -> {
+            String text = started[0] ? chunk : chunk.stripLeading();
+            if (text.isEmpty()) return;
+            started[0] = true;
+            listener.onContentDelta(text);
+        };
+        StreamResult next = null;
+        long delay = partRetryDelayMs;
+        for (int attempt = 0; next == null; attempt++) {
+            try {
+                next = stream(contents, onText);
+            } catch (RuntimeException e) {
+                // 이미 화면에 글이 나간 뒤라면 다시 시도하지 않는다 (같은 내용이 두 번 보이므로)
+                if (started[0] || attempt >= PART_RETRIES) throw e;
+                log.warn("{}번째 부분 호출 실패 ({}/{}) — {}ms 뒤 다시 시도. message: {}",
+                        partNo, attempt + 1, PART_RETRIES + 1, delay, e.getMessage());
+                sleep(delay);
+                delay *= 3;
+            }
+        }
+        String part = stripMarkers(next.raw());
+        log.info("{}번째 부분 완료 - {}자, finishReason: {}", partNo, part.length(), next.finishReason());
+        if (part.isBlank()) {
+            throw new IllegalStateException(partNo + "번째 부분 응답이 비어 있습니다.");
+        }
+        contents.add(modelTurn(next.raw()));
+        content.append(PART_SEPARATOR).append(part);
+    }
+
+    private static void sleep(long ms) {
+        if (ms <= 0) return;
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static final String PART_SEPARATOR = "\n\n";
@@ -457,6 +506,15 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             - 장면 5: 독자의 예상을 뒤집는 반전이 드러난다
             - 이번 응답에서도 절대 결말을 내거나 갈등을 해결하지 말 것. 반전 직후, 가장 긴장되는 순간에서 끊을 것
             - 클라이맥스와 결말(장면 6~7)은 다음 요청에서 이어 쓴다
+            """ + CONTINUE_RULES;
+
+    /** 결말 전 분량이 모자랄 때 끼워 넣는 요청 — 결말 없이 장면 하나를 더 쓰게 한다 */
+    private static final String EXTRA_PART_PROMPT = """
+            좋다. 아직 결말을 쓸 때가 아니다. 같은 소설을 이어서, 결말로 가기 전의 장면을 하나 더 써라. 이번 응답 전체는 1500자 이상이 되게 할 것.
+
+            - 방금 벌어진 일의 여파를 두 인물의 긴 대화와 행동으로 보여 줄 것. 감춰 둔 속마음이나 과거가 한 겹 더 드러나게 할 것
+            - 이번 응답에서도 절대 결말을 내거나 갈등을 해결하지 말 것. 긴장이 가장 높은 순간에서 끊을 것
+            - 클라이맥스와 결말은 다음 요청에서 이어 쓴다
             """ + CONTINUE_RULES;
 
     private static String endingDesc(String ending) {

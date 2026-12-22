@@ -3,7 +3,7 @@
 ## 프로젝트 개요
 **Remon**은 AI가 전자책/소설을 자동 생성해주는 웹 서비스다.
 사용자가 키워드(최대 4개), 장르(9종), 분위기(10종, 다중 선택), 결말 방향, 주인공 이름(최대 3명)·성격(17종, 다중 선택)·서술 시점·한 줄 시놉시스·조연(최대 4명)을 입력하면
-Google Gemini(gemini-2.5-flash)가 6000자 내외의 단편 소설을 생성한다.
+Google Gemini(gemini-3.5-flash-lite)가 6000자 내외의 단편 소설을 생성한다.
 레몬 경제 시스템(하루 2회 제한)과 소셜 기능(팔로우, 리뷰, 피드)을 갖추고 있다.
 
 ---
@@ -26,7 +26,7 @@ Google Gemini(gemini-2.5-flash)가 6000자 내외의 단편 소설을 생성한�
 - **인증**: Spring Security + JWT (jjwt 0.12.6), 카카오 OAuth 2.0
 - **DB**: MySQL 8 (Railway) / H2 (테스트)
 - **ORM**: Spring Data JPA + Hibernate
-- **AI (텍스트)**: Google Gemini API (gemini-2.5-flash)
+- **AI (텍스트)**: Google Gemini API (gemini-3.5-flash-lite)
 - **AI (이미지)**: OpenAI API (`gpt-image-2.5-sunburst`, `OPENAI_IMAGE_MODEL` 로 교체 가능) — 표지 이미지 생성, b64_json 응답
 - **이미지 CDN**: Cloudinary (cloudinary-http45:1.39.0)
 - **Rate Limiting**: bucket4j-core 8.10.1
@@ -107,7 +107,7 @@ remon-service/
 
 ### 책 생성
 - **입력 옵션**: 키워드(최대 4) · 장르 9종 · 분위기 10종(최대 2) · 결말(해피/새드/열린) · 주인공(최대 3명) · 성격 17종(최대 3) · 서술 시점(1/3인칭) · 한 줄 시놉시스 · 조연(최대 4명)
-- **본문**: Gemini 2.5 Flash, 6000자 내외 — 장면 1~3 / 4~5 / 6~7 세 번에 나누어 써서 이어 붙임(`gemini.parts`), 짧으면 한 번 보강, 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
+- **본문**: Gemini 3.5 Flash-Lite, 6000자 내외 — 장면 1~3 / 4~5 / 6~7 세 번에 나누어 써서 이어 붙임(`gemini.parts`), 짧으면 한 번 보강, 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
 - **표지**: OpenAI 이미지 모델(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 장르별 색 + 제목 기본 표지(`DefaultCover`) / 관리자 일괄 생성 API
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
 - **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 폴링만)

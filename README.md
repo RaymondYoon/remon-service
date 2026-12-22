@@ -38,7 +38,7 @@
 | 영역 | 기술 |
 |------|------|
 | Backend | Java 17, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, Flyway, Redis 캐시, Bucket4j, Micrometer, SseEmitter |
-| AI | Google Gemini `gemini-2.5-flash`(본문, 스트리밍), OpenAI `gpt-image-2.5-sunburst`(표지, 설정으로 교체 가능), Cloudinary(이미지 CDN) |
+| AI | Google Gemini `gemini-3.5-flash-lite`(본문, 스트리밍), OpenAI `gpt-image-2.5-sunburst`(표지, 설정으로 교체 가능), Cloudinary(이미지 CDN) |
 | Web | React 19, react-router-dom v7, axios, react-pageflip, fetch 스트림(SSE), CSS 변수(다크/라이트) |
 | App | React Native 0.81 (Expo SDK 54), React Navigation v7, gesture-handler, AsyncStorage |
 | Infra | Railway(백엔드·MySQL·Redis), Vercel(웹), Docker Compose / H2 dev 프로파일(로컬), GitHub Actions(CI) |
@@ -62,7 +62,7 @@
               └──┬──────┬────────┬───────┘
                  │      │        │
              MySQL    Redis    외부 API
-            (Flyway)  (정렬     ├─ Gemini 2.5 Flash  (본문, streamGenerateContent)
+            (Flyway)  (정렬     ├─ Gemini 3.5 Flash-Lite  (본문, streamGenerateContent)
                       캐시)     ├─ OpenAI Images     (표지)
                                ├─ Cloudinary        (표지 저장·CDN)
                                └─ Kakao OAuth       (로그인)

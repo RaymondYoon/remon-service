@@ -246,6 +246,7 @@ class GeminiTextGeneratorStreamingTest {
     @DisplayName("후반부 호출이 실패하면 미리보기를 초기화하고 한 번에 쓰는 일반 호출로 대체한다")
     void 후반부_실패_시_일반_호출() {
         ReflectionTestUtils.setField(generator, "parts", 2);
+        ReflectionTestUtils.setField(generator, "partRetryDelayMs", 0L);
         server.createContext("/v1beta/models/test:generateContent", exchange -> {
             plainCalls.incrementAndGet();
             respond(exchange, 200, "application/json",
@@ -255,7 +256,8 @@ class GeminiTextGeneratorStreamingTest {
 
         GeneratedStory story = generator.generate(PROMPT, listener);
 
-        assertThat(streamCalls.get()).isEqualTo(2);
+        // 후반부는 두 번 더 시도한 뒤에 포기한다
+        assertThat(streamCalls.get()).isEqualTo(4);
         assertThat(plainCalls.get()).isEqualTo(1);
         assertThat(resets.get()).isEqualTo(1);
         assertThat(story.title()).isEqualTo("대체 제목");
@@ -286,5 +288,55 @@ class GeminiTextGeneratorStreamingTest {
         assertThat(streamBodies.get(0)).contains("장면 1~3만");
         assertThat(streamBodies.get(1)).contains("첫 부분.").contains("장면 4~5");
         assertThat(streamBodies.get(2)).contains("첫 부분.").contains("가운데 반전.").contains("장면 6~7");
+    }
+
+    @Test
+    @DisplayName("결말 전 분량이 모자라면 결말 없는 장면을 더 요청한 뒤에 마지막 부분을 쓴다")
+    void 분량_부족하면_장면_추가() {
+        ReflectionTestUtils.setField(generator, "parts", 3);
+        ReflectionTestUtils.setField(generator, "lengthBeforeEnding", 20);
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            int call = streamCalls.incrementAndGet();
+            streamBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, "text/event-stream", switch (call) {
+                case 1 -> event("[TITLE] 긴 밤\n[CONTENT]\n첫 부분.") + finish("STOP");
+                case 2 -> event("가운데.") + finish("STOP");
+                case 3 -> event("더 이어 쓴 장면 하나가 여기 있다.") + finish("STOP");
+                default -> event("결말.") + finish("STOP");
+            });
+        });
+        server.start();
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(4);
+        assertThat(story.content()).isEqualTo("첫 부분.\n\n가운데.\n\n더 이어 쓴 장면 하나가 여기 있다.\n\n결말.");
+        assertThat(streamed.toString()).isEqualTo(story.content());
+        assertThat(streamBodies.get(2)).contains("장면을 하나 더");
+        assertThat(streamBodies.get(3)).contains("장면 6~7");
+    }
+
+    @Test
+    @DisplayName("이어 쓰기 호출이 글을 받기 전에 실패하면(503 등) 다시 시도해 이어 붙인다")
+    void 이어쓰기_실패_재시도() {
+        ReflectionTestUtils.setField(generator, "parts", 2);
+        ReflectionTestUtils.setField(generator, "partRetryDelayMs", 0L);
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            int call = streamCalls.incrementAndGet();
+            exchange.getRequestBody().readAllBytes();
+            switch (call) {
+                case 1 -> respond(exchange, 200, "text/event-stream", event("[TITLE] 다시\n[CONTENT]\n전반부.") + finish("STOP"));
+                case 2, 3 -> respond(exchange, 503, "application/json", "{\"error\":\"busy\"}");
+                default -> respond(exchange, 200, "text/event-stream", event("후반부.") + finish("STOP"));
+            }
+        });
+        server.start();
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(4);
+        assertThat(resets.get()).isZero();
+        assertThat(story.content()).isEqualTo("전반부.\n\n후반부.");
+        assertThat(streamed.toString()).isEqualTo(story.content());
     }
 }
