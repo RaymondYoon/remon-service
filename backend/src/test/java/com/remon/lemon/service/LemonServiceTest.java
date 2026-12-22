@@ -173,4 +173,23 @@ class LemonServiceTest {
         assertThat(response.getLemonCount()).isEqualTo(LemonService.MAX_DAILY);
         assertThat(lemon.getLastChargeDate()).isEqualTo(LocalDate.of(2026, 1, 2));
     }
+
+    @Test
+    @DisplayName("관리자는 레몬이 차감되지 않고, 조회 시 항상 가득 찬 무제한 상태로 보인다")
+    void 관리자는_레몬_무제한() {
+        User admin = User.builder()
+                .id(9L).email("admin@test.com").password("pw").provider("local")
+                .nickname("admin").role(Role.ADMIN).build();
+        when(userRepository.getByEmail("admin@test.com")).thenReturn(admin);
+
+        for (int i = 0; i < 5; i++) {
+            lemonService.consumeLemon("admin@test.com");
+        }
+        LemonResponse response = lemonService.getLemonInfo("admin@test.com");
+
+        assertThat(response.isUnlimited()).isTrue();
+        assertThat(response.getLemonCount()).isEqualTo(LemonService.MAX_DAILY);
+        assertThat(response.getUsedToday()).isZero();
+        org.mockito.Mockito.verifyNoInteractions(userLemonRepository);
+    }
 }

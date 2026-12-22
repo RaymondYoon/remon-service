@@ -215,7 +215,7 @@ class GeminiTextGeneratorStreamingTest {
     @Test
     @DisplayName("두 번에 나누어 쓰면 전반부 뒤에 후반부를 이어 붙이고, 화면에도 끊김 없이 전달한다")
     void 두_번에_나누어_쓰기() {
-        ReflectionTestUtils.setField(generator, "twoPart", true);
+        ReflectionTestUtils.setField(generator, "parts", 2);
         firstHalfThen(200, event("\n\n후반부 반전. ") + event("결말 문장.") + finish("STOP"));
 
         GeneratedStory story = generator.generate(PROMPT, listener);
@@ -234,7 +234,7 @@ class GeminiTextGeneratorStreamingTest {
     @Test
     @DisplayName("후반부 응답에 [CONTENT] 표시가 붙어 와도 저장되는 본문에는 넣지 않는다")
     void 후반부_표시_제거() {
-        ReflectionTestUtils.setField(generator, "twoPart", true);
+        ReflectionTestUtils.setField(generator, "parts", 2);
         firstHalfThen(200, event("[TITLE] 두 번의 밤\n[CONTENT]\n후반부 본문.") + finish("STOP"));
 
         GeneratedStory story = generator.generate(PROMPT, listener);
@@ -245,7 +245,7 @@ class GeminiTextGeneratorStreamingTest {
     @Test
     @DisplayName("후반부 호출이 실패하면 미리보기를 초기화하고 한 번에 쓰는 일반 호출로 대체한다")
     void 후반부_실패_시_일반_호출() {
-        ReflectionTestUtils.setField(generator, "twoPart", true);
+        ReflectionTestUtils.setField(generator, "parts", 2);
         server.createContext("/v1beta/models/test:generateContent", exchange -> {
             plainCalls.incrementAndGet();
             respond(exchange, 200, "application/json",
@@ -260,5 +260,31 @@ class GeminiTextGeneratorStreamingTest {
         assertThat(resets.get()).isEqualTo(1);
         assertThat(story.title()).isEqualTo("대체 제목");
         assertThat(streamed.toString()).isEqualTo("처음부터 끝까지 쓴 본문.");
+    }
+
+    @Test
+    @DisplayName("세 번에 나누어 쓰면 세 조각을 차례로 이어 붙이고, 뒤 요청에는 앞선 대화가 모두 들어간다")
+    void 세_번에_나누어_쓰기() {
+        ReflectionTestUtils.setField(generator, "parts", 3);
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            int call = streamCalls.incrementAndGet();
+            streamBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, "text/event-stream", switch (call) {
+                case 1 -> event("[TITLE] 세 번의 밤\n[CONTENT]\n첫 부분.") + finish("STOP");
+                case 2 -> event("가운데 반전.") + finish("STOP");
+                default -> event("마지막 결말.") + finish("STOP");
+            });
+        });
+        server.start();
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(3);
+        assertThat(story.title()).isEqualTo("세 번의 밤");
+        assertThat(story.content()).isEqualTo("첫 부분.\n\n가운데 반전.\n\n마지막 결말.");
+        assertThat(streamed.toString()).isEqualTo(story.content());
+        assertThat(streamBodies.get(0)).contains("장면 1~3만");
+        assertThat(streamBodies.get(1)).contains("첫 부분.").contains("장면 4~5");
+        assertThat(streamBodies.get(2)).contains("첫 부분.").contains("가운데 반전.").contains("장면 6~7");
     }
 }

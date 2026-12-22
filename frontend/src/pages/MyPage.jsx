@@ -129,9 +129,9 @@ const MyPage = () => {
             <>
               <div className="mp-lemon-tree"><LemonTree lemonCount={lemonInfo.lemonCount} /></div>
               <div className="mp-lemon-stats">
-                <div><strong>{lemonInfo.lemonCount}</strong><span>남은 레몬</span></div>
+                <div><strong>{lemonInfo.unlimited ? "∞" : lemonInfo.lemonCount}</strong><span>남은 레몬</span></div>
                 <div><strong>{lemonInfo.usedToday}</strong><span>오늘 사용</span></div>
-                <div><strong>{lemonInfo.maxDaily}</strong><span>하루 한도</span></div>
+                <div><strong>{lemonInfo.unlimited ? "∞" : lemonInfo.maxDaily}</strong><span>하루 한도</span></div>
               </div>
               {lemonInfo.lemonCount === 0 && (
                 <p className="mp-lemon-empty">오늘 레몬을 모두 썼어요. 자정에 다시 충전돼요.</p>

@@ -6,7 +6,14 @@ const LemonPanel = ({ lemonInfo }) => (
   <div className="card generate-lemon-panel">
     <LemonTree lemonCount={lemonInfo.lemonCount} />
     <div className="generate-lemon-info">
-      {lemonInfo.lemonCount > 0 ? (
+      {lemonInfo.unlimited ? (
+        <>
+          <p className="generate-lemon-count">
+            <span aria-hidden="true">🍋</span> <strong>무제한</strong>
+          </p>
+          <p className="generate-lemon-used">관리자 계정은 레몬이 줄지 않아요</p>
+        </>
+      ) : lemonInfo.lemonCount > 0 ? (
         <>
           <p className="generate-lemon-count">
             <span aria-hidden="true">🍋</span> <strong>{lemonInfo.lemonCount}</strong>개 남았어요

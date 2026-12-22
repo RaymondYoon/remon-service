@@ -9,8 +9,8 @@ export default function LemonBadge({ lemon, detail = false }) {
     <View style={styles.badge} accessibilityLabel={`레몬 ${lemon.lemonCount}개`}>
       <Text style={styles.emoji}>🍋</Text>
       <Text style={styles.text}>
-        {lemon.lemonCount}
-        {detail && <Text style={styles.detail}>{`  오늘 ${lemon.usedToday}/${lemon.maxDaily}`}</Text>}
+        {lemon.unlimited ? '∞' : lemon.lemonCount}
+        {detail && !lemon.unlimited && <Text style={styles.detail}>{`  오늘 ${lemon.usedToday}/${lemon.maxDaily}`}</Text>}
       </Text>
     </View>
   );

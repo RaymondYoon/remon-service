@@ -245,11 +245,11 @@ const Home = () => {
           {loggedIn && lemon ? (
             <>
               <p className="hb-lemon-num">
-                <span aria-hidden="true">🍋</span> {lemon.lemonCount}
-                <span className="hb-lemon-max">/ {lemon.maxDaily}</span>
+                <span aria-hidden="true">🍋</span> {lemon.unlimited ? "∞" : lemon.lemonCount}
+                {!lemon.unlimited && <span className="hb-lemon-max">/ {lemon.maxDaily}</span>}
               </p>
               <p className="hb-muted">
-                {lemon.lemonCount > 0 ? "오늘 만들 수 있는 책" : "내일 자정에 다시 충전돼요"}
+                {lemon.unlimited ? "관리자 계정 · 제한 없음" : lemon.lemonCount > 0 ? "오늘 만들 수 있는 책" : "내일 자정에 다시 충전돼요"}
               </p>
             </>
           ) : (

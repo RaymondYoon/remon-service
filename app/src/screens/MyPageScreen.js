@@ -108,9 +108,9 @@ export default function MyPageScreen() {
           <View style={styles.lemonCard}>
             <Text style={styles.lemonLabel}>🍋 오늘의 레몬</Text>
             <View style={styles.lemonStats}>
-              <LemonStat label="남은 레몬" value={lemon.lemonCount} />
+              <LemonStat label="남은 레몬" value={lemon.unlimited ? '∞' : lemon.lemonCount} />
               <LemonStat label="오늘 사용" value={lemon.usedToday} />
-              <LemonStat label="하루 한도" value={lemon.maxDaily} />
+              <LemonStat label="하루 한도" value={lemon.unlimited ? '∞' : lemon.maxDaily} />
             </View>
             <Text style={styles.lemonSub}>레몬은 매일 자정에 다시 채워져요.</Text>
           </View>

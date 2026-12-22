@@ -131,7 +131,7 @@ const Header = () => {
     if (!loggedIn) return undefined;
     const fetchLemon = () => {
       getLemonInfo()
-        .then((res) => setLemonCount(res.data.lemonCount))
+        .then((res) => setLemonCount(res.data.unlimited ? "∞" : res.data.lemonCount))
         .catch(() => {});
     };
     fetchLemon();

@@ -5,6 +5,7 @@ import com.remon.exception.ErrorCode;
 import com.remon.lemon.dto.LemonResponse;
 import com.remon.lemon.entity.UserLemon;
 import com.remon.lemon.repository.UserLemonRepository;
+import com.remon.user.entity.Role;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
 import com.remon.config.BusinessTime;
@@ -33,6 +34,9 @@ public class LemonService {
 
     public LemonResponse getLemonInfo(String email) {
         User user = findUser(email);
+        if (isUnlimited(user)) {
+            return new LemonResponse(MAX_DAILY, MAX_DAILY, 0, true);
+        }
         UserLemon lemon = userLemonRepository.findById(user.getId())
                 .orElseGet(() -> createFull(user.getId()));
         chargeIfNewDay(lemon);
@@ -41,7 +45,11 @@ public class LemonService {
     }
 
     public void consumeLemon(String email) {
-        Long userId = findUser(email).getId();
+        User user = findUser(email);
+        if (isUnlimited(user)) {
+            return;
+        }
+        Long userId = user.getId();
 
         // 비관적 락으로 조회 (동시 차감 방지)
         UserLemon lemon = userLemonRepository.findByUserIdWithLock(userId)
@@ -68,6 +76,11 @@ public class LemonService {
             }
             lemon.setLemonCount(Math.min(MAX_DAILY, lemon.getLemonCount() + 1));
         });
+    }
+
+    /** 관리자는 레몬 제한 없이 책을 만들 수 있다 (운영 점검·프롬프트 확인용) */
+    private static boolean isUnlimited(User user) {
+        return user.getRole() == Role.ADMIN;
     }
 
     private UserLemon createFull(Long userId) {
