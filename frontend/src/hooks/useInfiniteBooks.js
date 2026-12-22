@@ -49,7 +49,12 @@ const useInfiniteBooks = (params = {}) => {
         const items = data.books ?? [];
         const nextCursor = data.nextCursor ?? null;
         const more = data.hasMore ?? false;
-        setBooks((prev) => isResetRef.current ? items : [...prev, ...items]);
+        // 평점순·조회수순은 불러오는 사이 순위가 바뀌면 같은 책이 다시 올 수 있어 id 로 걸러낸다
+        setBooks((prev) => {
+          if (isResetRef.current) return items;
+          const seen = new Set(prev.map((b) => b.id));
+          return [...prev, ...items.filter((b) => !seen.has(b.id))];
+        });
         isResetRef.current = false;
         cursorRef.current = nextCursor;
         hasMoreRef.current = more;

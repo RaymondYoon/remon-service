@@ -225,7 +225,7 @@ src/
 - [ ] 서비스 스크린샷 촬영 및 `docs/screenshots/` 추가
 - [x] 유틸 테스트 (Jest — `utils/auth`, `utils/paginateContent`), CI 에서 실행
 - [ ] 컴포넌트·훅 테스트 (React Testing Library)
-- [ ] 평점순/조회수순 정렬 시 무한 스크롤 지원 검토 (현재 상위 12개 고정)
+- [x] 평점순/조회수순 정렬 무한 스크롤 (커서 = 지금까지 받은 개수, 중복은 id 로 제거)
 
 ---
 

@@ -30,8 +30,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +66,26 @@ class BookServiceTest {
         var res = bookService.getBooksCursor(null, null, 12, "latest");
 
         assertThat(res.books()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("getBooksCursor - 평점순은 받은 개수를 커서로 다음 쪽을 조회하고, 쪽이 덜 차면 끝난다")
+    void getBooksCursor_평점순_다음쪽() {
+        Book a = Book.builder().id(5L).title("가").status(BookStatus.DONE).build();
+        Book b = Book.builder().id(4L).title("나").status(BookStatus.DONE).build();
+        Book c = Book.builder().id(3L).title("다").status(BookStatus.DONE).build();
+        when(bookRepository.findBooksSortedByRating(any(), any(), eq(PageRequest.of(0, 2)))).thenReturn(List.of(a, b));
+        when(bookRepository.findBooksSortedByRating(any(), any(), eq(PageRequest.of(1, 2)))).thenReturn(List.of(c));
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+
+        var first = bookService.getBooksCursor(null, null, 2, "rating");
+        assertThat(first.hasMore()).isTrue();
+        assertThat(first.nextCursor()).isEqualTo(2L);
+
+        var second = bookService.getBooksCursor(null, first.nextCursor(), 2, "rating");
+        assertThat(second.books()).hasSize(1);
+        assertThat(second.hasMore()).isFalse();
+        assertThat(second.nextCursor()).isNull();
     }
 
     @Test

@@ -243,32 +243,28 @@ public class BookService {
     }
 
     /**
-     * latest: id 커서 기반 무한 스크롤.
-     * rating / views: 상위 size 개만 반환 (hasMore=false) — 결과는 5분 캐시.
+     * latest: id 커서 기반 무한 스크롤 (cursor = 마지막 책 id).
+     * rating / views: 순위 기반 무한 스크롤 (cursor = 지금까지 받은 개수) — 쪽마다 5분 캐시.
      */
     @Transactional(readOnly = true)
     public BookCursorResponse getBooksCursor(String keyword, Long cursor, int size, String sort) {
         String kw = normalizeKeyword(keyword);
-        PageRequest limit = PageRequest.of(0, size);
-        List<Book> books;
-        Long nextCursor;
-        boolean hasMore;
+        boolean byRating = "rating".equals(sort);
 
-        if ("rating".equals(sort)) {
-            books = bookRepository.findBooksSortedByRating(kw, BookStatus.DONE, limit);
-            nextCursor = null;
-            hasMore = false;
-        } else if ("views".equals(sort)) {
-            books = bookRepository.findBooksSortedByViews(kw, BookStatus.DONE, limit);
-            nextCursor = null;
-            hasMore = false;
-        } else {
-            books = bookRepository.findBooksWithCursor(cursor, kw, BookStatus.DONE, limit);
-            nextCursor = books.isEmpty() ? null : books.get(books.size() - 1).getId();
-            hasMore = books.size() == size;
+        if (byRating || "views".equals(sort)) {
+            long offset = cursor == null ? 0 : Math.max(0, cursor);
+            PageRequest page = PageRequest.of((int) (offset / size), size);
+            List<Book> books = byRating
+                    ? bookRepository.findBooksSortedByRating(kw, BookStatus.DONE, page)
+                    : bookRepository.findBooksSortedByViews(kw, BookStatus.DONE, page);
+            boolean hasMore = books.size() == size;
+            Long nextCursor = hasMore ? (long) page.getPageNumber() * size + books.size() : null;
+            return new BookCursorResponse(toSummaries(books, false), nextCursor, hasMore);
         }
 
-        return new BookCursorResponse(toSummaries(books, false), nextCursor, hasMore);
+        List<Book> books = bookRepository.findBooksWithCursor(cursor, kw, BookStatus.DONE, PageRequest.of(0, size));
+        Long nextCursor = books.isEmpty() ? null : books.get(books.size() - 1).getId();
+        return new BookCursorResponse(toSummaries(books, false), nextCursor, books.size() == size);
     }
 
     @Transactional(readOnly = true)

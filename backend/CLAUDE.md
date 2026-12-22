@@ -365,7 +365,7 @@ CLOUDINARY_API_SECRET=...
 | `BOOK_GENERATED` 알림 저장 시 `Data truncated for column 'type'` | `notifications.type` 컬럼 길이가 `BOOK_GENERATED`(14자)보다 짧게 생성됨 | `@Column(nullable = false, length = 20)` 명시 → DDL-auto=update로 컬럼 자동 확장 |
 | OpenAI API `429 / insufficient_quota` | OpenAI 계정 크레딧 소진 (billing limit 초과) — gpt-image-1 표지 생성 전체 실패 | `ImagenService` 예외 `catch`로 표지 실패해도 책은 DONE 유지됨. 크레딧 충전 또는 `ImagenService` 비활성화로 대응 |
 | 표지가 전부 생성되지 않음 (2026-12) | OpenAI 가 `gpt-image-1` 을 2026-10-23 종료 → `400 The model 'gpt-image-1' does not exist` (모델명이 코드에 하드코딩) | 모델을 `openai.image.model` 설정으로 분리, 기본값 `gpt-image-2.5-sunburst` (공식 deprecations 문서의 대체 모델) |
-| 평점순/조회수순 커서 페이지네이션 불가 | 커서가 `b.id < :cursor` 조건 기반이라 ID 외 정렬 기준과 혼용 시 중복/누락 발생 | `sort=rating`·`sort=views`는 커서 없이 상위 12개 고정 반환(`hasMore=false`)으로 처리 — 정렬 변경 시 프론트에서 목록 초기화 |
+| 평점순/조회수순 커서 페이지네이션 | 커서가 `b.id < :cursor` 조건 기반이라 ID 외 정렬 기준과 혼용 시 중복/누락 발생 | `sort=rating`·`sort=views` 는 커서를 "지금까지 받은 개수"로 써서 쪽 단위로 조회(쪽마다 5분 캐시) — 불러오는 사이 순위가 바뀌어 생기는 중복은 프론트에서 id 로 제거 |
 | 카카오 OAuth 토큰이 URL에 노출 | redirect URL에 `accessToken`·`refreshToken` 쿼리 파라미터로 전달 → 브라우저 히스토리·서버 로그에 토큰 노출 | 단기 UUID 코드(30초 유효) 발급 후 URL에는 `code`만 포함 → 프론트가 `POST /api/auth/code-exchange`로 토큰 교환 |
 
 ---
