@@ -7,8 +7,16 @@ import IconButton from '../common/IconButton';
 import PressableScale from '../common/PressableScale';
 import Section from './Section';
 
-/** 키워드 입력 + 태그 목록 (태그를 누르면 삭제) */
-export default function KeywordInput({ keywords, onChange, max }) {
+/**
+ * 짧은 낱말 목록 입력 + 태그 목록 (태그를 누르면 삭제) — 키워드·주인공 이름·조연에 함께 쓴다.
+ */
+export default function KeywordInput({
+  keywords, onChange, max,
+  label = '키워드',
+  placeholder = '예: 우체부, 유언, 반송',
+  fullPlaceholder = '키워드를 모두 채웠어요',
+  maxLength,
+}) {
   const [input, setInput] = useState('');
   const full = keywords.length >= max;
 
@@ -22,13 +30,14 @@ export default function KeywordInput({ keywords, onChange, max }) {
   const remove = (keyword) => onChange(keywords.filter((k) => k !== keyword));
 
   return (
-    <Section label="키워드" hint={`${keywords.length}/${max}`}>
+    <Section label={label} hint={`${keywords.length}/${max}`}>
       <View style={styles.inputRow}>
         <TextInput
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder={full ? '키워드를 모두 채웠어요' : '예: 우체부, 유언, 반송'}
+          placeholder={full ? fullPlaceholder : placeholder}
+          maxLength={maxLength}
           placeholderTextColor={colors.tabInactive}
           onSubmitEditing={add}
           returnKeyType="done"
@@ -37,7 +46,7 @@ export default function KeywordInput({ keywords, onChange, max }) {
         />
         <IconButton
           icon="plus"
-          label="키워드 추가"
+          label={`${label} 추가`}
           size={46}
           color={colors.textInverse}
           style={styles.addBtn}

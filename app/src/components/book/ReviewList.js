@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '../../theme';
+import Avatar from '../common/Avatar';
 import { StarRating } from './StarRating';
 
 function ReviewItem({ review }) {
@@ -8,9 +9,7 @@ function ReviewItem({ review }) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-        </View>
+        <Avatar name={review.avatar} size={28} />
         <Text style={styles.nickname} numberOfLines={1}>{name}</Text>
         <StarRating rating={review.rating} showValue={false} size={12} />
       </View>
@@ -48,15 +47,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  avatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.backgroundSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
   nickname: { flex: 1, fontSize: 13, fontWeight: '700', color: colors.text },
   content: { fontSize: 14, color: colors.textSecondary, lineHeight: 22 },
 });

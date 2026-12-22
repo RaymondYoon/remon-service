@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getUser, isLoggedIn, updateStoredUser, USER_CHANGED_EVENT } from "../utils/auth";
-import { getUserByEmail } from "../api/userApi";
+import { getMe } from "../api/userApi";
 
 // 같은 화면에 훅이 여러 개 있어도 서버 조회는 한 번만
 let syncing = false;
@@ -26,7 +26,7 @@ const useCurrentUser = () => {
   useEffect(() => {
     if (!needsSync || syncing) return;
     syncing = true;
-    getUserByEmail(user.email)
+    getMe()
       .then((res) => updateStoredUser({ id: user.id || res.data?.id || null, avatar: res.data?.avatar || "lemon" }))
       .catch(() => {})
       .finally(() => { syncing = false; });

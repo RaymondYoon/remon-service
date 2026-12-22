@@ -13,6 +13,7 @@ React Native(Expo SDK 54) 기반 모바일 앱.
 - **제스처**: react-native-gesture-handler (PanGestureHandler)
 - **저장소**: @react-native-async-storage/async-storage (토큰/유저 정보)
 - **SafeArea**: react-native-safe-area-context
+- **그림**: react-native-svg (프로필 캐릭터)
 - **아이콘**: @expo/vector-icons (Feather, 별점만 FontAwesome) — 이모지 아이콘 대신 사용 (🍋 로고·레몬만 예외)
 - **배포**: Expo Go (개발) / EAS Build (배포 예정)
 
@@ -31,27 +32,29 @@ app/
     │   ├── axiosInstance.js    — 토큰 첨부, 401 자동 재발급(동시 요청은 1회만), 세션 만료 콜백
     │   ├── errors.js           — getErrorMessage / getErrorCode (백엔드 { error, code } 형식)
     │   ├── authApi.js          — login, register, logout
+    │   ├── bookStream.js       — openGenerationStream (생성 SSE — XMLHttpRequest onprogress 로 읽음, 표시용)
     │   ├── bookApi.js          — getBooksCursor, getBookById, getExploreBooks, generateBook, getGenerationStatus
     │   ├── libraryApi.js       — getMyLibrary, addToLibrary, startReading, savePage, markAsDone
     │   ├── reviewApi.js        — getReviews, addReview
-    │   └── userApi.js          — getLemon, updateNickname, getUserProfile
+    │   └── userApi.js          — getLemon, updateNickname, updateAvatar, getMe, getUserProfile
     ├── context/
     │   └── AuthContext.js      — 인증 상태(status, user) + signIn / signOut / updateUser (useAuth)
     ├── hooks/
     │   ├── useAsyncData.js     — 로딩/오류/당겨서 새로고침 공용 (늦은 응답·언마운트 후 응답 무시)
     │   ├── useRefreshOnFocus.js — 화면 재진입 시 갱신 (탭 화면은 마운트가 유지되므로 필요)
     │   ├── useInfiniteBooks.js — 홈 목록 커서 무한 스크롤
-    │   ├── useBookGeneration.js — 생성 요청 + 상태 폴링 (step: TEXT/IMAGE)
+    │   ├── useBookGeneration.js — 생성 요청 + 상태 폴링 (step: TEXT/REVISE/IMAGE) + 실시간 본문(live: { title, text })
     │   ├── useLemon.js         — 레몬 잔량 (포커스 시 갱신)
     │   ├── usePageTurn.js      — 페이지 넘김 상태 + 슬라이드 애니메이션
     │   ├── useReadingProgress.js — 읽는 중 처리, 페이지 디바운스 저장, 완독 처리
     │   └── useToast.js / useDebouncedValue.js / useIsMounted.js
     ├── components/
-    │   ├── common/             — PressableScale(눌림 효과), Button, IconButton, Chip, FilterChips, FormField, LemonBadge,
+    │   ├── common/             — PressableScale(눌림 효과), Avatar(프로필 캐릭터 — 웹 Avatar.jsx 와 같은 그림·키), AvatarPicker, Button, IconButton, Chip, FilterChips, FormField, LemonBadge,
     │   │                         AuthLayout, TabHeader, StackHeader, StateViews(LoadingView/ErrorView/EmptyView), Toast
     │   ├── book/               — BookTile(2열 그리드: 홈·프로필), BookCard(가로형: 서재), BookCover(장르색 기본 표지),
     │   │                         StarRating/StarPicker, ReviewList, ReviewForm
-    │   ├── generate/           — StepCard(01~03 단계 카드), Section, OptionGroup, KeywordInput, GeneratingPanel
+    │   ├── generate/           — StepCard(01~03 단계 카드), Section, OptionGroup(단일·다중 선택), KeywordInput(키워드·주인공·조연 공용),
+    │   │                         GeneratingPanel(단계 + 써지고 있는 본문)
     │   └── read/               — BookReader(뷰어 본체), PageView
     ├── constants/
     │   ├── config.js           — API_BASE_URL(EXPO_PUBLIC_API_URL), WEB_BASE_URL, 타임아웃
@@ -65,13 +68,14 @@ app/
     │   ├── LoginScreen.js / SignupScreen.js
     │   ├── HomeScreen.js       — 소개 카드 + 2열 책 그리드 (검색, 장르 필터, 무한 스크롤, 작가명 → 프로필)
     │   ├── BookDetailScreen.js — 책 상세 (표지, 평점·읽는 시간·조회수, 읽기/서재담기/공유, 첫 장 미리보기, 리뷰)
-    │   ├── GenerateScreen.js   — AI 책 생성 폼
+    │   ├── GenerateScreen.js   — AI 책 생성 폼 (웹과 같은 항목: 시놉시스, 분위기 최대 2, 주인공 최대 3명, 성격 최대 3, 조연 최대 4명)
     │   ├── ReadScreen.js       — 책 로드 후 BookReader 렌더 (params: bookId, initialPage?)
     │   ├── LibraryScreen.js    — 내 서재 (요약 통계·완독률, 독서 상태 필터, 마지막 읽은 페이지부터 이어 읽기)
-    │   ├── MyPageScreen.js     — 프로필, 레몬, 닉네임 변경, 로그아웃
+    │   ├── MyPageScreen.js     — 프로필, 레몬, 프로필 캐릭터 선택, 닉네임 변경, 로그아웃
     │   └── UserProfileScreen.js — 작가 프로필 (팔로워/팔로잉 수, 공개 책 목록)
     ├── utils/
     │   ├── auth.js             — AsyncStorage 토큰/유저 저장소 (AuthContext·axiosInstance 전용)
+    │   ├── sseParser.js        — text/event-stream 해석 (웹 utils/sseParser.js 와 같은 코드)
     │   ├── paginate.js         — 본문 페이지 분할 (순수 함수), readerLayout(글자 크기별 레이아웃)
     │   ├── readerPrefs.js      — 뷰어 글자 크기 저장 (AsyncStorage)
     │   └── book.js             — getAuthorName, formatRating, formatCount, readingMinutes
@@ -115,7 +119,7 @@ NavigationContainer
 
 ## 인증 방식
 - `AuthContext` 가 앱 시작 시 AsyncStorage 의 세션을 복원 (`checking` → `signedIn` / `signedOut`)
-- 로그인 성공 시 `accessToken`, `refreshToken`, `user(id, email, nickname, role)` 저장
+- 로그인 성공 시 `accessToken`, `refreshToken`, `user(id, email, nickname, role, avatar)` 저장 (avatar 가 없는 예전 세션은 `GET /api/users/me` 로 한 번 채움)
 - 모든 요청에 `Authorization: Bearer <accessToken>` 자동 첨부 (axiosInstance 인터셉터)
 - 401 응답 시 `POST /api/auth/refresh` 로 재발급 후 원래 요청 재시도 — 동시에 여러 요청이 401 이어도 재발급은 1회
 - 재발급이 거절되면(세션 만료) 저장소를 비우고 `AuthContext` 가 로그인 화면으로 전환 (네트워크 오류는 세션 만료로 보지 않음)

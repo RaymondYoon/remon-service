@@ -26,6 +26,8 @@ import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -156,5 +158,39 @@ class UserControllerTest {
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("new@test.com"));
+    }
+
+    // ── 계정 정보 조회 ─────────────────────────────────────────────────────
+
+    private User sampleUser() {
+        return User.builder().id(1L).email("me@test.com").password("encoded-secret")
+                .provider("local").nickname("나").role(Role.USER).build();
+    }
+
+    @Test
+    @DisplayName("GET /api/users/me - 비밀번호 없이 내 정보만 반환")
+    void getMe_비밀번호_제외() throws Exception {
+        when(userService.getByEmail("me@test.com")).thenReturn(sampleUser());
+
+        mockMvc.perform(get("/api/users/me").with(user("me@test.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("me@test.com"))
+                .andExpect(jsonPath("$.avatar").value("lemon"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.providerId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("GET /api/users/{email} - 다른 사람 이메일은 403")
+    void getUserByEmail_타인_403() throws Exception {
+        mockMvc.perform(get("/api/users/other@test.com").with(user("me@test.com")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /api/users - 일반 사용자는 403")
+    void getAllUsers_일반사용자_403() throws Exception {
+        mockMvc.perform(get("/api/users").with(user("me@test.com").roles("USER")))
+                .andExpect(status().isForbidden());
     }
 }

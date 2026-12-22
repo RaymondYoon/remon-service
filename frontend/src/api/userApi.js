@@ -20,8 +20,8 @@ export const updateAvatar = async (avatar) => {
   return await axiosInstance.patch("/api/users/me/avatar", { avatar });
 };
 
-export const getUserByEmail = async (email) => {
-  return await axiosInstance.get(`/api/users/${encodeURIComponent(email)}`);
+export const getMe = async () => {
+  return await axiosInstance.get("/api/users/me");
 };
 
 export const exchangeOAuthCode = async (code) =>

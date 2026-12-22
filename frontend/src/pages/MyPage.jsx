@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { clearAuth, updateStoredUser } from "../utils/auth";
-import { getLemonInfo, updateNickname, updateAvatar, getUserByEmail } from "../api/userApi";
+import { getLemonInfo, updateNickname, updateAvatar, getMe } from "../api/userApi";
 import useCurrentUser from "../hooks/useCurrentUser";
 import Avatar, { AVATARS, DEFAULT_AVATAR } from "../components/Avatar";
 import { deleteAccount } from "../api/bookApi";
@@ -33,7 +33,7 @@ const MyPage = () => {
       .finally(() => setLoading(false));
 
     if (user?.email) {
-      getUserByEmail(user.email)
+      getMe()
         .then((res) => {
           const userId = res.data?.id;
           if (!userId) return;

@@ -1,5 +1,7 @@
 package com.remon.user.controller;
 
+import com.remon.exception.BusinessException;
+import com.remon.exception.ErrorCode;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.dto.LemonResponse;
 import com.remon.lemon.service.LemonService;
@@ -7,6 +9,7 @@ import com.remon.security.JwtTokenProvider;
 import com.remon.user.dto.AvatarRequest;
 import com.remon.user.dto.LoginRequest;
 import com.remon.user.dto.LoginResponse;
+import com.remon.user.dto.MeResponse;
 import com.remon.user.dto.NicknameRequest;
 import com.remon.user.dto.UserProfileResponse;
 import com.remon.user.dto.UserRequest;
@@ -23,7 +26,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/users")
@@ -85,14 +87,25 @@ public class UserController {
         refreshTokenService.deleteByEmail(authentication.getName());
     }
 
-    @GetMapping("/{email}")
-    public Optional<User> getUserByEmail(@PathVariable String email) {
-        return userService.findByEmail(email);
+    /** 내 계정 정보 — 비밀번호 등 내부 값은 내보내지 않는다 */
+    @GetMapping("/me")
+    public MeResponse getMe(Authentication authentication) {
+        return MeResponse.from(userService.getByEmail(authentication.getName()));
     }
 
+    /** 예전 클라이언트 호환용 — 본인 이메일만 조회할 수 있다 (새 코드는 /me 사용) */
+    @GetMapping("/{email}")
+    public MeResponse getUserByEmail(@PathVariable String email, Authentication authentication) {
+        if (!email.equalsIgnoreCase(authentication.getName())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        return MeResponse.from(userService.getByEmail(authentication.getName()));
+    }
+
+    /** 전체 유저 목록 — 관리자 전용 (SecurityConfig) */
     @GetMapping
-    public List<User> getAllUsers() {
-        return userService.findAll();
+    public List<MeResponse> getAllUsers() {
+        return userService.findAll().stream().map(MeResponse::from).toList();
     }
 
     @DeleteMapping("/me")

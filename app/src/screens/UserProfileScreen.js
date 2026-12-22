@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getExploreBooks } from '../api/bookApi';
 import { getUserProfile } from '../api/userApi';
 import BookTile from '../components/book/BookTile';
+import Avatar from '../components/common/Avatar';
 import StackHeader from '../components/common/StackHeader';
 import { EmptyView, ErrorView, LoadingView } from '../components/common/StateViews';
 import { ROUTES } from '../constants/routes';
@@ -28,9 +29,7 @@ function ProfileSummary({ profile, bookCount }) {
   ];
   return (
     <View style={styles.profile}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{(profile.nickname || '?').charAt(0).toUpperCase()}</Text>
-      </View>
+      <Avatar name={profile.avatar} size={76} style={styles.avatar} />
       <Text style={styles.eyebrow}>AUTHOR</Text>
       <Text style={styles.nickname}>{profile.nickname}</Text>
       <View style={styles.statRow}>
@@ -105,16 +104,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 22,
   },
-  avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  avatarText: { fontSize: 30, fontFamily: fonts.serif, fontWeight: '700', color: colors.textInverse },
+  avatar: { marginBottom: 6 },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.6, color: colors.primary },
   nickname: { fontSize: 24, lineHeight: 34, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
   statRow: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },

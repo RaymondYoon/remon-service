@@ -33,6 +33,12 @@ export const PROTAGONIST_TRAITS = [
 ];
 
 export const MAX_KEYWORDS = 4;
+export const MAX_TONES = 2;
+export const MAX_TRAITS = 3;
+export const MAX_PROTAGONISTS = 3;
+export const MAX_CHARACTERS = 4;
+export const MAX_NAME_LENGTH = 20;
+export const MAX_SYNOPSIS_LENGTH = 100;
 
 export const DEFAULT_GENRE = '일상';
 export const DEFAULT_TONE = 'WARM';

@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getErrorMessage } from '../api/errors';
-import { updateNickname } from '../api/userApi';
+import { updateAvatar, updateNickname } from '../api/userApi';
+import Avatar, { DEFAULT_AVATAR } from '../components/common/Avatar';
+import AvatarPicker from '../components/common/AvatarPicker';
 import Button from '../components/common/Button';
 import { inputStyle } from '../components/common/FormField';
 import TabHeader from '../components/common/TabHeader';
@@ -77,6 +79,21 @@ export default function MyPageScreen() {
   const { user, updateUser, signOut } = useAuth();
   const { lemon } = useLemon();
   const nickname = user?.nickname || '닉네임 없음';
+  const avatar = user?.avatar || DEFAULT_AVATAR;
+  const [savingAvatar, setSavingAvatar] = useState(false);
+
+  const selectAvatar = async (next) => {
+    if (next === avatar || savingAvatar) return;
+    setSavingAvatar(true);
+    try {
+      await updateAvatar(next);
+      await updateUser({ avatar: next });
+    } catch (e) {
+      Alert.alert('오류', getErrorMessage(e, '프로필 캐릭터를 바꾸지 못했습니다.'));
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
 
   const confirmLogout = () => {
     Alert.alert('로그아웃', '로그아웃 하시겠습니까?', [
@@ -95,9 +112,7 @@ export default function MyPageScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.card, styles.profileCard]}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{nickname.charAt(0).toUpperCase()}</Text>
-          </View>
+          <Avatar name={avatar} size={60} />
           <View style={styles.profileText}>
             <Text style={styles.nickname} numberOfLines={1}>{nickname}</Text>
             <Text style={styles.email} numberOfLines={1}>{user?.email ?? ''}</Text>
@@ -115,6 +130,11 @@ export default function MyPageScreen() {
             <Text style={styles.lemonSub}>레몬은 매일 자정에 다시 채워져요.</Text>
           </View>
         )}
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>프로필 캐릭터</Text>
+          <AvatarPicker selected={avatar} onSelect={selectAvatar} disabled={savingAvatar} />
+        </View>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>계정</Text>
@@ -143,15 +163,6 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontSize: 18, lineHeight: 26, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
   profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontSize: 24, fontFamily: fonts.serif, fontWeight: '700', color: colors.textInverse },
   profileText: { flex: 1, gap: 2 },
   nickname: { fontSize: 22, lineHeight: 30, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
   email: { fontSize: 13, color: colors.textMuted },

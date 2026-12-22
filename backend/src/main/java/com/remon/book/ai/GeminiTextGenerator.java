@@ -591,8 +591,8 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                   + "\n- 조연은 이야기에 자연스럽게 등장하되 주인공의 서사를 보조할 것";
 
         String viewpointDesc = "1인칭".equals(viewpoint)
-                ? "1인칭 주인공 시점으로 서술 ('나'가 직접 겪는 방식)"
-                : "3인칭 전지적 시점으로 서술";
+                ? "서술 시점은 반드시 1인칭 주인공 시점이다. 주인공을 처음부터 끝까지 '나'라고 쓰고, 지문에서 주인공을 이름이나 '그', '그녀'로 부르지 말 것 (주인공의 이름은 다른 인물이 부를 때만 나온다). 주인공이 보고 듣고 느낀 것만 쓸 것"
+                : "서술 시점은 3인칭이다. 인물을 이름이나 '그', '그녀'로 쓰고, 지문에 '나'를 쓰지 말 것";
 
         String protagonistTraitLine = (protagonistTraits != null && !protagonistTraits.isEmpty())
                 ? "주인공 성격/특징: " + String.join(", ", protagonistTraits) + " — 이 특징들이 이야기 전반에 자연스럽게 드러나도록 할 것"

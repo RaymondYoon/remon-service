@@ -12,7 +12,8 @@ import Section from '../components/generate/Section';
 import StepCard from '../components/generate/StepCard';
 import {
   DEFAULT_ENDING, DEFAULT_GENRE, DEFAULT_TONE, DEFAULT_VIEWPOINT,
-  ENDINGS, GENRES, MAX_KEYWORDS, PROTAGONIST_TRAITS, TONES, VIEWPOINTS, toOptions,
+  ENDINGS, GENRES, MAX_CHARACTERS, MAX_KEYWORDS, MAX_NAME_LENGTH, MAX_PROTAGONISTS, MAX_SYNOPSIS_LENGTH,
+  MAX_TONES, MAX_TRAITS, PROTAGONIST_TRAITS, TONES, VIEWPOINTS, toOptions,
 } from '../constants/generateOptions';
 import { ROUTES } from '../constants/routes';
 import useBookGeneration from '../hooks/useBookGeneration';
@@ -22,17 +23,19 @@ import { colors, TAB_BAR_SPACE } from '../theme';
 const GENRE_OPTIONS = toOptions(GENRES);
 const TRAIT_OPTIONS = toOptions(PROTAGONIST_TRAITS);
 
-/** 폼 상태 → POST /api/books/generate 요청 본문 (tone·주인공 이름·성격은 배열로 보낸다) */
-function buildPayload({ keywords, genre, tone, ending, viewpoint, trait, protagonistName }) {
-  const name = protagonistName.trim();
+/** 폼 상태 → POST /api/books/generate 요청 본문 (웹 GeneratePage 와 같은 형식 — 비어 있는 선택 항목은 null) */
+function buildPayload({ keywords, genre, tones, ending, viewpoint, traits, protagonistNames, synopsis, characters }) {
+  const orNull = (list) => (list.length > 0 ? list : null);
   return {
     keywords,
     genre,
-    tone: [tone],
+    tone: tones,
     ending,
     viewpoint,
-    protagonistNames: name ? [name] : null,
-    protagonistTrait: trait ? [trait] : null,
+    protagonistNames: orNull(protagonistNames),
+    protagonistTrait: orNull(traits),
+    synopsis: synopsis.trim() || null,
+    characters: orNull(characters),
   };
 }
 
@@ -40,11 +43,13 @@ export default function GenerateScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const [keywords, setKeywords] = useState([]);
   const [genre, setGenre] = useState(DEFAULT_GENRE);
-  const [tone, setTone] = useState(DEFAULT_TONE);
+  const [tones, setTones] = useState([DEFAULT_TONE]);
   const [ending, setEnding] = useState(DEFAULT_ENDING);
   const [viewpoint, setViewpoint] = useState(DEFAULT_VIEWPOINT);
-  const [trait, setTrait] = useState(null);
-  const [protagonistName, setProtagonistName] = useState('');
+  const [traits, setTraits] = useState([]);
+  const [protagonistNames, setProtagonistNames] = useState([]);
+  const [synopsis, setSynopsis] = useState('');
+  const [characters, setCharacters] = useState([]);
 
   const { lemon, reloadLemon } = useLemon();
 
@@ -58,7 +63,7 @@ export default function GenerateScreen({ navigation }) {
     Alert.alert('생성 실패', message);
   }, [reloadLemon]);
 
-  const { generating, step, start } = useBookGeneration({ onDone: handleDone, onFailed: handleFailed });
+  const { generating, step, live, start } = useBookGeneration({ onDone: handleDone, onFailed: handleFailed });
 
   const noLemon = !!lemon && lemon.lemonCount <= 0;
 
@@ -71,7 +76,9 @@ export default function GenerateScreen({ navigation }) {
       Alert.alert('레몬 부족', '레몬이 없습니다. 내일 다시 시도해주세요.');
       return;
     }
-    start(buildPayload({ keywords, genre, tone, ending, viewpoint, trait, protagonistName }));
+    start(buildPayload({
+      keywords, genre, tones, ending, viewpoint, traits, protagonistNames, synopsis, characters,
+    }));
   };
 
   return (
@@ -91,36 +98,67 @@ export default function GenerateScreen({ navigation }) {
         <StepCard step="01" title="이야기의 씨앗">
           <KeywordInput keywords={keywords} onChange={setKeywords} max={MAX_KEYWORDS} />
           <OptionGroup label="장르" options={GENRE_OPTIONS} selected={genre} onSelect={setGenre} />
+          <Section label="한 줄 시놉시스" hint={`선택 · ${synopsis.length}/${MAX_SYNOPSIS_LENGTH}`}>
+            <TextInput
+              style={[styles.input, styles.textarea]}
+              value={synopsis}
+              onChangeText={setSynopsis}
+              placeholder="예: 기억을 잃은 형사가 자신이 범인임을 깨닫는 이야기"
+              placeholderTextColor={colors.tabInactive}
+              maxLength={MAX_SYNOPSIS_LENGTH}
+              multiline
+              textAlignVertical="top"
+            />
+          </Section>
         </StepCard>
 
         <StepCard step="02" title="분위기와 결말">
-          <OptionGroup label="분위기" options={TONES} selected={tone} onSelect={setTone} />
+          <OptionGroup
+            label="분위기"
+            hint={`최대 ${MAX_TONES}개`}
+            options={TONES}
+            selected={tones}
+            onSelect={setTones}
+            multiple
+            max={MAX_TONES}
+            min={1}
+          />
           <OptionGroup label="결말" options={ENDINGS} selected={ending} onSelect={setEnding} />
         </StepCard>
 
         <StepCard step="03" title="등장인물">
           <OptionGroup label="서술 시점" options={VIEWPOINTS} selected={viewpoint} onSelect={setViewpoint} />
-          <Section label="주인공 이름" hint="선택">
-            <TextInput
-              style={styles.input}
-              value={protagonistName}
-              onChangeText={setProtagonistName}
-              placeholder="비워두면 AI가 정해요"
-              placeholderTextColor={colors.tabInactive}
-            />
-          </Section>
+          <KeywordInput
+            label="주인공 이름"
+            keywords={protagonistNames}
+            onChange={setProtagonistNames}
+            max={MAX_PROTAGONISTS}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder="비워두면 AI가 정해요"
+            fullPlaceholder="주인공을 모두 채웠어요"
+          />
           <OptionGroup
             label="주인공 성격"
-            hint="선택"
+            hint={`선택 · 최대 ${MAX_TRAITS}개`}
             options={TRAIT_OPTIONS}
-            selected={trait}
-            onSelect={setTrait}
-            allowClear
+            selected={traits}
+            onSelect={setTraits}
+            multiple
+            max={MAX_TRAITS}
+          />
+          <KeywordInput
+            label="조연"
+            keywords={characters}
+            onChange={setCharacters}
+            max={MAX_CHARACTERS}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder="예: 박사 김현우"
+            fullPlaceholder="조연을 모두 채웠어요"
           />
         </StepCard>
 
         {generating ? (
-          <GeneratingPanel step={step} />
+          <GeneratingPanel step={step} live={live} />
         ) : (
           <View style={styles.submit}>
             <Button
@@ -148,6 +186,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   input: { ...inputStyle, backgroundColor: colors.background },
+  textarea: { height: 84, paddingTop: 12, paddingBottom: 12 },
   submit: { gap: 10, marginTop: 4 },
   submitHint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
 });

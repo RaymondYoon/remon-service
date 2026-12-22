@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setSessionExpiredHandler } from '../api/axiosInstance';
 import * as authApi from '../api/authApi';
+import { getMe } from '../api/userApi';
 import { clearAuth, getToken, getUser, saveAuth, saveUser } from '../utils/auth';
 
 export const AUTH_STATUS = {
@@ -47,7 +48,9 @@ export function AuthProvider({ children }) {
 
   const signIn = useCallback(async (email, password) => {
     const { data } = await authApi.login(email, password);
-    const nextUser = { id: data.id, email: data.email, nickname: data.nickname, role: data.role };
+    const nextUser = {
+      id: data.id, email: data.email, nickname: data.nickname, role: data.role, avatar: data.avatar ?? null,
+    };
     await saveAuth({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: nextUser });
     setUser(nextUser);
     setStatus(AUTH_STATUS.SIGNED_IN);
@@ -68,6 +71,15 @@ export function AuthProvider({ children }) {
     await saveUser(nextUser);
     setUser(nextUser);
   }, []);
+
+  // 프로필 캐릭터가 저장돼 있지 않은 예전 세션은 서버에서 한 번 받아 온다
+  const needsAvatar = status === AUTH_STATUS.SIGNED_IN && !!user && user.avatar === undefined;
+  useEffect(() => {
+    if (!needsAvatar) return;
+    getMe()
+      .then(({ data }) => updateUser({ avatar: data?.avatar ?? null }))
+      .catch(() => {});
+  }, [needsAvatar, updateUser]);
 
   const value = useMemo(
     () => ({ status, user, signIn, signOut, updateUser }),

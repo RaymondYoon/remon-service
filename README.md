@@ -19,6 +19,10 @@
 
 ![홈 화면](docs/screenshots/web-home.png)
 
+| 책 읽기 (웹) | 모바일 웹 | 앱 — 써지는 과정 | 앱 — 프로필 캐릭터 |
+|---|---|---|---|
+| ![책 읽기](docs/screenshots/web-read.png) | ![모바일 웹](docs/screenshots/web-mobile.png) | ![앱 집필 화면](docs/screenshots/app-writing.png) | ![앱 마이페이지](docs/screenshots/app-mypage.png) |
+
 ---
 
 ## 무엇을 하는 서비스인가

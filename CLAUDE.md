@@ -110,7 +110,7 @@ remon-service/
 - **본문**: Gemini 3.5 Flash-Lite, 6000자 내외 — 장면 1~3 / 4~5 / 6~7 세 번에 나누어 써서 이어 붙임(`gemini.parts`), 짧으면 한 번 보강, 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
 - **표지**: OpenAI 이미지 모델(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 장르별 색 + 제목 기본 표지(`DefaultCover`) / 관리자 일괄 생성 API
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
-- **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 폴링만)
+- **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 만들기 화면 안에서 같은 스트림을 표시)
 
 ### 레몬
 - 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불, 관리자(ADMIN)는 무제한
@@ -129,7 +129,7 @@ remon-service/
 ### 계정 · 보안
 - 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식), JWT Access 15분 / Refresh 7일, 401 시 자동 재발급
 - 닉네임 주 2회 변경 제한, 이메일·닉네임 중복 방지
-- 프로필 캐릭터: 기본 레몬 + 10종 중 선택 (웹 마이페이지, 앱은 아직 미적용)
+- 프로필 캐릭터: 기본 레몬 + 10종 중 선택 (웹·앱 마이페이지)
 - IP 기준 Rate Limit (인증 10회/분, 그 외 60회/분), 책 직접 등록·관리자 API 는 ADMIN 전용
 - 관리자 계정 비밀번호는 `ADMIN_PASSWORD` 환경변수로만 주입 (없으면 계정 미생성)
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
@@ -183,18 +183,19 @@ npx expo start --clear    # 캐시 초기화 후 실행
 
 ## 앞으로 할 작업
 - [x] 운영에 `ADMIN_PASSWORD` 환경변수 설정 (Railway 설정 완료)
-- [x] 책 생성 스트리밍(SSE) — 웹 완료 / [ ] 앱 스트리밍
+- [x] 책 생성 스트리밍(SSE) — 웹·앱 완료 (앱은 만들기 화면 안에서 표시, 실기기 확인 필요)
 - [ ] DB·Redis 기반 작업 큐 / 시리즈(이어쓰기) / 토큰 httpOnly 쿠키 전환
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)
 - [ ] 앱 팔로우/알림 기능 연동 (BOOK_GENERATED, REVIEW, FOLLOW)
-- [ ] 앱 GenerateScreen 시놉시스·조연·주인공 여러 명 UI 추가 (웹과 동기화)
+- [x] 앱 GenerateScreen 시놉시스·조연·주인공 여러 명·분위기/성격 다중 선택 (웹과 동기화)
+- [ ] 앱 다크 모드 (모든 화면의 StyleSheet 를 테마 훅으로 바꿔야 함)
 - [ ] CD (main 머지 시 자동 배포) — CI 는 구축됨
 - [ ] Elasticsearch 도입 (키워드 검색 고도화)
 - [ ] 광고 보고 레몬 추가 획득
-- [ ] 서비스 스크린샷 촬영 및 README 갱신 (`docs/screenshots/`)
-- [ ] 앱에 프로필 캐릭터 적용 (웹은 완료 — 그림은 SVG 라 앱은 `react-native-svg` 필요)
+- [x] 서비스 스크린샷 촬영 및 README 갱신 (`docs/screenshots/`)
+- [x] 앱에 프로필 캐릭터 적용 (`react-native-svg`)
 - [ ] 프로필 사진 업로드 기능 (아바타 이미지 → Cloudinary)
 - [x] 테스트 코드 작성 (백엔드 JUnit 99개 — 생성 파이프라인·레몬·도메인 서비스·보안)
 - [x] 프론트엔드 Jest (유틸 22개, CI 실행) / [ ] 컴포넌트·훅 테스트

@@ -110,8 +110,9 @@ com.remon/
 ### 유저 (`/api/users`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| GET | `/api/users` | 전체 유저 목록 | 불필요 |
-| GET | `/api/users/{email}` | 이메일로 유저 조회 | 불필요 |
+| GET | `/api/users` | 전체 유저 목록 (`MeResponse` 목록) | 필요 (ADMIN) |
+| GET | `/api/users/me` | 내 계정 정보 `{ id, email, nickname, avatar, role }` | 필요 |
+| GET | `/api/users/{email}` | 예전 클라이언트 호환용 — 본인 이메일만 조회 가능(다른 이메일은 403), 응답은 `/me` 와 같음 | 필요 |
 | GET | `/api/users/{userId}/profile` | 유저 프로필 + 팔로우 상태 | 선택 |
 | GET | `/api/users/me/lemon` | 내 레몬 잔량 + 오늘 사용 횟수 | 필요 |
 | PATCH | `/api/users/me/nickname` | 닉네임 변경 | 필요 |
@@ -244,6 +245,7 @@ Authorization: Bearer <token>
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
+- 유저 엔티티는 응답으로 그대로 내보내지 않는다 (비밀번호 해시 포함) — 계정 정보는 `MeResponse`, 공개 프로필은 `UserProfileResponse`
 - **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
 
 ---
