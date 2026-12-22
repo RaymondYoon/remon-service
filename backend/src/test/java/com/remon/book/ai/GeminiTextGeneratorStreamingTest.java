@@ -194,4 +194,71 @@ class GeminiTextGeneratorStreamingTest {
         assertThat(story.content()).isEqualTo("짧은 원고.");
         assertThat(revises.get()).isZero();
     }
+
+    // ── 두 번에 나누어 쓰기 ────────────────────────────────────────────────
+
+    /** 첫 호출은 전반부, 두 번째 호출은 second 응답을 돌려주는 스트리밍 엔드포인트 */
+    private void firstHalfThen(int secondStatus, String second) {
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            int call = streamCalls.incrementAndGet();
+            streamBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if (call == 1) {
+                respond(exchange, 200, "text/event-stream",
+                        event("[TITLE] 두 번의 밤\n[CONTENT]\n전반부 첫 문단.\n\n") + event("위기의 순간.") + finish("STOP"));
+            } else {
+                respond(exchange, secondStatus, "text/event-stream", second);
+            }
+        });
+        server.start();
+    }
+
+    @Test
+    @DisplayName("두 번에 나누어 쓰면 전반부 뒤에 후반부를 이어 붙이고, 화면에도 끊김 없이 전달한다")
+    void 두_번에_나누어_쓰기() {
+        ReflectionTestUtils.setField(generator, "twoPart", true);
+        firstHalfThen(200, event("\n\n후반부 반전. ") + event("결말 문장.") + finish("STOP"));
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(2);
+        assertThat(story.title()).isEqualTo("두 번의 밤");
+        assertThat(story.content()).isEqualTo("전반부 첫 문단.\n\n위기의 순간.\n\n후반부 반전. 결말 문장.");
+        assertThat(streamed.toString()).isEqualTo(story.content());
+        assertThat(titles).containsExactly("두 번의 밤");
+        assertThat(resets.get()).isZero();
+        // 첫 요청은 전반부만 쓰라고 지시하고, 두 번째 요청은 앞선 대화(전반부)를 포함해 후반부를 요청한다
+        assertThat(streamBodies.get(0)).contains("장면 1~4만");
+        assertThat(streamBodies.get(1)).contains("\"role\":\"model\"").contains("위기의 순간.").contains("장면 5~7");
+    }
+
+    @Test
+    @DisplayName("후반부 응답에 [CONTENT] 표시가 붙어 와도 저장되는 본문에는 넣지 않는다")
+    void 후반부_표시_제거() {
+        ReflectionTestUtils.setField(generator, "twoPart", true);
+        firstHalfThen(200, event("[TITLE] 두 번의 밤\n[CONTENT]\n후반부 본문.") + finish("STOP"));
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(story.content()).isEqualTo("전반부 첫 문단.\n\n위기의 순간.\n\n후반부 본문.");
+    }
+
+    @Test
+    @DisplayName("후반부 호출이 실패하면 미리보기를 초기화하고 한 번에 쓰는 일반 호출로 대체한다")
+    void 후반부_실패_시_일반_호출() {
+        ReflectionTestUtils.setField(generator, "twoPart", true);
+        server.createContext("/v1beta/models/test:generateContent", exchange -> {
+            plainCalls.incrementAndGet();
+            respond(exchange, 200, "application/json",
+                    "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"[TITLE] 대체 제목\\n[CONTENT]\\n처음부터 끝까지 쓴 본문.\"}]}}]}");
+        });
+        firstHalfThen(500, "{\"error\":\"boom\"}");
+
+        GeneratedStory story = generator.generate(PROMPT, listener);
+
+        assertThat(streamCalls.get()).isEqualTo(2);
+        assertThat(plainCalls.get()).isEqualTo(1);
+        assertThat(resets.get()).isEqualTo(1);
+        assertThat(story.title()).isEqualTo("대체 제목");
+        assertThat(streamed.toString()).isEqualTo("처음부터 끝까지 쓴 본문.");
+    }
 }

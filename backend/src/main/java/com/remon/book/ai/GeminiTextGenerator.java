@@ -17,6 +17,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -45,6 +46,14 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     @Value("${gemini.min-content-length:4500}")
     private int minContentLength;
+
+    /**
+     * 본문을 전반부·후반부 두 번에 나누어 쓴다 (false 면 한 번에 전부 요청).
+     * gemini-2.5-flash 는 "6000자"를 요구해도 응답 한 번에 3000자 안팎에서 끝내는 경향이 있어,
+     * 한 번의 응답이 감당하는 분량에 맞춰 이야기를 둘로 나눈다.
+     */
+    @Value("${gemini.two-part:true}")
+    private boolean twoPart;
 
     private static final int CONNECT_TIMEOUT_MS = 10_000;
 
@@ -77,9 +86,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         List<String> tone = storyPrompt.tones();
         String ending = storyPrompt.ending();
         List<String> protagonistNames = storyPrompt.protagonistNames();
-        String prompt = buildPrompt(keywords, genre, tone, ending, protagonistNames,
-                storyPrompt.protagonistTraits(), storyPrompt.viewpoint(),
-                storyPrompt.synopsis(), storyPrompt.characters());
+        String prompt = buildPrompt(storyPrompt, LENGTH_SINGLE);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -138,7 +145,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     public GeneratedStory generate(StoryPrompt storyPrompt, StoryStreamListener listener) {
         GeneratedStory story;
         try {
-            story = generateStreaming(storyPrompt, listener);
+            story = twoPart ? generateInTwoParts(storyPrompt, listener) : generateStreaming(storyPrompt, listener);
         } catch (Exception e) {
             log.warn("Gemini 스트리밍 생성 실패 — 일반 호출로 대체. message: {}", e.getMessage());
             listener.onReset();
@@ -150,26 +157,81 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     }
 
     private GeneratedStory generateStreaming(StoryPrompt storyPrompt, StoryStreamListener listener) {
-        String prompt = buildPrompt(storyPrompt.keywords(), storyPrompt.genre(), storyPrompt.tones(),
-                storyPrompt.ending(), storyPrompt.protagonistNames(), storyPrompt.protagonistTraits(),
-                storyPrompt.viewpoint(), storyPrompt.synopsis(), storyPrompt.characters());
+        String prompt = buildPrompt(storyPrompt, LENGTH_SINGLE);
         log.info("Gemini 스트리밍 요청 시작 - url: {}", streamUrl());
-        StreamResult result = stream(prompt, listener);
+        StreamResult result = streamStory(List.of(userTurn(prompt)), listener);
         log.info("Gemini 스트리밍 응답 완료 - 텍스트 길이: {}, finishReason: {}",
                 result.raw().length(), result.finishReason());
         return parseDelimited(result.raw());
     }
 
+    // ── 두 번에 나누어 쓰기 ────────────────────────────────────────────────
+
+    /**
+     * 전반부(장면 1~4)를 쓰게 한 뒤, 같은 대화에 이어서 후반부(장면 5~7)를 쓰게 한다.
+     * 후반부 조각은 전반부 뒤에 그대로 이어 붙여 listener 로 전달하므로 화면에서는 한 편이 끊김 없이 써진다.
+     * 어느 단계든 실패하면 예외를 던지고, 호출한 쪽에서 미리보기를 초기화한 뒤 한 번에 쓰는 방식으로 대체한다.
+     */
+    private GeneratedStory generateInTwoParts(StoryPrompt storyPrompt, StoryStreamListener listener) {
+        String firstPrompt = buildPrompt(storyPrompt, LENGTH_FIRST_HALF);
+        log.info("Gemini 스트리밍 요청 시작 (전반부) - url: {}", streamUrl());
+        StreamResult first = streamStory(List.of(userTurn(firstPrompt)), listener);
+        GeneratedStory firstHalf = parseDelimited(first.raw());
+        log.info("전반부 완료 - {}자, finishReason: {}", firstHalf.content().length(), first.finishReason());
+
+        List<Map<String, Object>> contents = List.of(
+                userTurn(firstPrompt),
+                Map.of("role", "model", "parts", List.of(Map.of("text", first.raw()))),
+                userTurn(buildSecondHalfPrompt(storyPrompt)));
+
+        listener.onContentDelta(PART_SEPARATOR);
+        // 후반부 맨 앞의 공백·줄바꿈은 버린다 (전반부와의 사이는 PART_SEPARATOR 하나로 통일)
+        boolean[] started = {false};
+        StreamResult second = stream(contents, chunk -> {
+            String text = started[0] ? chunk : chunk.stripLeading();
+            if (text.isEmpty()) return;
+            started[0] = true;
+            listener.onContentDelta(text);
+        });
+        String secondHalf = stripMarkers(second.raw());
+        log.info("후반부 완료 - {}자, finishReason: {}", secondHalf.length(), second.finishReason());
+        if (secondHalf.isBlank()) {
+            throw new IllegalStateException("후반부 응답이 비어 있습니다.");
+        }
+        return new GeneratedStory(firstHalf.title(), firstHalf.content() + PART_SEPARATOR + secondHalf);
+    }
+
+    private static final String PART_SEPARATOR = "\n\n";
+
+    /** 후반부 응답에 모델이 [TITLE]/[CONTENT] 표시를 다시 붙인 경우 본문만 남긴다 */
+    private static String stripMarkers(String raw) {
+        String text = raw.strip();
+        int contentAt = text.toUpperCase().indexOf("[CONTENT]");
+        if (contentAt >= 0) text = text.substring(contentAt + "[CONTENT]".length()).strip();
+        return text;
+    }
+
+    private static Map<String, Object> userTurn(String text) {
+        return Map.of("role", "user", "parts", List.of(Map.of("text", text)));
+    }
+
+    /** "[TITLE] 제목 [CONTENT] 본문" 형식 응답을 스트리밍으로 받으며 제목·본문 조각을 listener 로 전달한다 */
+    private StreamResult streamStory(List<Map<String, Object>> contents, StoryStreamListener listener) {
+        StoryStreamParser parser = new StoryStreamParser(listener);
+        return stream(contents, parser::feed);
+    }
+
     /** 스트리밍 호출 결과 — 원문 전체와 종료 사유(STOP / MAX_TOKENS 등, 응답에 없으면 null) */
     private record StreamResult(String raw, String finishReason) { }
 
-    private StreamResult stream(String prompt, StoryStreamListener listener) {
+    /** 스트리밍 호출 — 사고 과정을 뺀 텍스트 조각을 onText 로 넘기고, 전체를 모아 돌려준다 */
+    private StreamResult stream(List<Map<String, Object>> contents, Consumer<String> onText) {
         Map<String, Object> body = Map.of(
-                "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                "contents", contents,
                 "generationConfig", Map.of("maxOutputTokens", MAX_OUTPUT_TOKENS)
         );
 
-        StoryStreamParser parser = new StoryStreamParser(listener);
+        StringBuilder collected = new StringBuilder();
         String[] finishReason = {null};
         restTemplate.execute(streamUrl(), HttpMethod.POST,
                 request -> {
@@ -185,7 +247,11 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                             if (!line.startsWith("data:")) continue;
                             JsonNode event = readStreamEvent(line.substring(5).strip());
                             if (event == null) continue;
-                            parser.feed(extractStreamText(event));
+                            String text = extractStreamText(event);
+                            if (!text.isEmpty()) {
+                                collected.append(text);
+                                onText.accept(text);
+                            }
                             String reason = event.path("candidates").path(0).path("finishReason").asText("");
                             if (!reason.isEmpty()) finishReason[0] = reason;
                         }
@@ -193,7 +259,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                     return null;
                 });
 
-        String raw = parser.raw().strip();
+        String raw = collected.toString().strip();
         if (raw.isEmpty()) {
             throw new RuntimeException("Gemini 스트리밍 응답이 비어 있습니다.");
         }
@@ -240,7 +306,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         log.info("본문이 짧아 보강 요청 - 길이: {}자 (최소 {}자)", length, minContentLength);
         listener.onRevise();
         try {
-            StreamResult result = stream(buildExpandPrompt(story), listener);
+            StreamResult result = streamStory(List.of(userTurn(buildExpandPrompt(story))), listener);
             if (result.finishReason() != null && !"STOP".equals(result.finishReason())) {
                 throw new IllegalStateException("보강 응답이 끝까지 생성되지 않음 - finishReason: " + result.finishReason());
             }
@@ -332,9 +398,62 @@ public class GeminiTextGenerator implements StoryTextGenerator {
 
     // ── 프롬프트 ────────────────────────────────────────────────────────────
 
-    private String buildPrompt(List<String> keywords, String genre, List<String> tones, String ending,
-                               List<String> protagonistNames, List<String> protagonistTraits, String viewpoint,
-                               String synopsis, List<String> characters) {
+    /** 한 번에 전부 쓸 때의 분량 지시 */
+    private static final String LENGTH_SINGLE = """
+            분량: 공백 포함 5500자 이상 6500자 이내.
+            글자 수를 맞추기 위해 다음 구성을 반드시 따를 것 —
+            - 본문은 7개의 장면으로 구성하고, 각 장면은 문단 3~4개(약 800~900자)로 충분히 묘사할 것
+            - 장면마다 대화, 인물의 행동과 속마음, 오감 묘사를 넣을 것
+            - 7번째 장면에 이르기 전에는 결말을 내지 말 것
+            - 장면 번호나 소제목은 출력하지 말고, 장면 사이는 빈 줄로만 구분할 것""";
+
+    /** 두 번에 나누어 쓸 때 첫 요청의 분량 지시 — 전반부만 쓰고 결말 없이 멈추게 한다 */
+    private static final String LENGTH_FIRST_HALF = """
+            분량: 이야기 전체는 7개의 장면, 공백 포함 6000자 내외이며 두 번에 나누어 쓴다.
+            먼저 7개 장면 전체의 줄거리와 결말을 머릿속으로 구상한 뒤, 이번 응답에서는 전반부인 장면 1~4만 쓸 것 —
+            - 각 장면은 문단 3~4개(약 800자)로 충분히 묘사하고, 전반부 전체는 3000자 이상이 되게 할 것
+            - 장면마다 대화, 인물의 행동과 속마음, 오감 묘사를 넣을 것
+            - 이번 응답에서는 절대 결말을 내거나 갈등을 해결하지 말 것
+            - 4번째 장면은 위기가 가장 커지는 순간, 다음이 가장 궁금해지는 지점에서 끊을 것 (마무리하는 문장이나 교훈으로 끝내지 말 것)
+            - 반전과 클라이맥스와 결말(장면 5~7)은 다음 요청에서 이어 쓴다
+            - 장면 번호나 소제목은 출력하지 말고, 장면 사이는 빈 줄로만 구분할 것""";
+
+    private static String endingDesc(String ending) {
+        return switch (ending != null ? ending.toUpperCase() : "HAPPY") {
+            case "SAD"  -> "새드엔딩 (슬프고 여운이 남는 결말)";
+            case "OPEN" -> "열린결말 (독자가 상상할 여지를 남기는 결말)";
+            default     -> "해피엔딩 (희망적이고 긍정적인 결말)";
+        };
+    }
+
+    /** 두 번에 나누어 쓸 때 두 번째 요청 — 앞선 대화(첫 요청 + 전반부)에 이어서 보낸다 */
+    private static String buildSecondHalfPrompt(StoryPrompt storyPrompt) {
+        return """
+                좋다. 이제 같은 소설의 후반부인 장면 5~7을 이어서 써라.
+
+                - 전반부의 마지막 문장 바로 다음부터 이어 쓸 것. 전반부 내용을 요약하거나 다시 쓰지 말 것
+                - 장면 5: 전반부에서 한 선택의 결과로 독자의 예상을 뒤집는 반전이 드러난다
+                - 장면 6: 클라이맥스. 가장 큰 장애물과 정면으로 부딪히는 장면을 대화와 행동으로 길게 보여 줄 것
+                - 장면 7: 결말 — %s. 전반부에 나온 사물이나 대사나 버릇을 다시 꺼내 여운이 남게 마무리할 것
+                - 각 장면은 문단 3~4개(약 800~900자)로 충분히 묘사하고, 후반부 전체는 3000자 이상이 되게 할 것
+                - 서술 시점, 인물의 이름과 말투, 분위기, "문장과 흐름" 규칙을 전반부와 똑같이 유지할 것
+                - 새로운 주요 인물을 추가하지 말 것
+                - 마크다운, 장면 번호, 소제목, 장식 구분선 사용 금지. 문단 구분은 빈 줄로만
+                - [TITLE], [CONTENT] 같은 표시나 제목 없이 이어지는 본문만 출력할 것
+                """.formatted(endingDesc(storyPrompt.ending()));
+    }
+
+    private String buildPrompt(StoryPrompt storyPrompt, String lengthBlock) {
+        List<String> keywords = storyPrompt.keywords();
+        String genre = storyPrompt.genre();
+        List<String> tones = storyPrompt.tones();
+        String ending = storyPrompt.ending();
+        List<String> protagonistNames = storyPrompt.protagonistNames();
+        List<String> protagonistTraits = storyPrompt.protagonistTraits();
+        String viewpoint = storyPrompt.viewpoint();
+        String synopsis = storyPrompt.synopsis();
+        List<String> characters = storyPrompt.characters();
+
         String toneDesc = (tones != null && !tones.isEmpty())
                 ? tones.stream()
                         .map(t -> switch (t != null ? t.toUpperCase() : "WARM") {
@@ -352,11 +471,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                         .collect(Collectors.joining(", "))
                 : "따뜻하고 감동적으로";
 
-        String endingDesc = switch (ending != null ? ending.toUpperCase() : "HAPPY") {
-            case "SAD"  -> "새드엔딩 (슬프고 여운이 남는 결말)";
-            case "OPEN" -> "열린결말 (독자가 상상할 여지를 남기는 결말)";
-            default     -> "해피엔딩 (희망적이고 긍정적인 결말)";
-        };
+        String endingDesc = endingDesc(ending);
 
         List<String> validProtagonists = (protagonistNames != null)
                 ? protagonistNames.stream().filter(n -> n != null && !n.isBlank()).collect(Collectors.toList())
@@ -449,12 +564,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 === 생성 조건 ===
                 장르: %s
                 톤: %s
-                분량: 공백 포함 5500자 이상 6500자 이내.
-                글자 수를 맞추기 위해 다음 구성을 반드시 따를 것 —
-                - 본문은 7개의 장면으로 구성하고, 각 장면은 문단 3~4개(약 800~900자)로 충분히 묘사할 것
-                - 장면마다 대화, 인물의 행동과 속마음, 오감 묘사를 넣을 것
-                - 7번째 장면에 이르기 전에는 결말을 내지 말 것
-                - 장면 번호나 소제목은 출력하지 말고, 장면 사이는 빈 줄로만 구분할 것
+                %s
                 결말: %s
                 %s
                 %s
@@ -467,6 +577,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 PROSE_RULES,
                 genre != null ? genre : "일상",
                 toneDesc,
+                lengthBlock,
                 endingDesc,
                 protagonistLine,
                 protagonistTraitLine,

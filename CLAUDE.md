@@ -107,7 +107,7 @@ remon-service/
 
 ### 책 생성
 - **입력 옵션**: 키워드(최대 4) · 장르 9종 · 분위기 10종(최대 2) · 결말(해피/새드/열린) · 주인공(최대 3명) · 성격 17종(최대 3) · 서술 시점(1/3인칭) · 한 줄 시놉시스 · 조연(최대 4명)
-- **본문**: Gemini 2.5 Flash, 6000자 내외(프롬프트 지침 5500~6500자), 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
+- **본문**: Gemini 2.5 Flash, 6000자 내외 — 전반부(장면 1~4)·후반부(장면 5~7) 두 번에 나누어 써서 이어 붙임(`gemini.two-part`), 짧으면 한 번 보강, 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
 - **표지**: OpenAI 이미지 모델(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 장르별 색 + 제목 기본 표지(`DefaultCover`) / 관리자 일괄 생성 API
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
 - **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 폴링만)
