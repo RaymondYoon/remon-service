@@ -82,7 +82,7 @@ com.remon/
 
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
-| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable) | email UNIQUE |
+| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬) | email UNIQUE |
 | `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
@@ -115,6 +115,7 @@ com.remon/
 | GET | `/api/users/{userId}/profile` | 유저 프로필 + 팔로우 상태 | 선택 |
 | GET | `/api/users/me/lemon` | 내 레몬 잔량 + 오늘 사용 횟수 | 필요 |
 | PATCH | `/api/users/me/nickname` | 닉네임 변경 | 필요 |
+| PATCH | `/api/users/me/avatar` | 프로필 캐릭터 변경 `{ "avatar": "cat" }` — `user.entity.Avatar` 의 키만 허용 (웹 `components/Avatar.jsx` 와 같은 키) | 필요 |
 | DELETE | `/api/users/me` | 계정 삭제 | 필요 |
 
 ### 책 (`/api/books`)

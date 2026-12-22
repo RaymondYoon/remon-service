@@ -5,6 +5,7 @@ import BookCard from "../components/BookCard";
 import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
 import PageHeader from "../components/ui/PageHeader";
 import BentoCard from "../components/ui/BentoCard";
+import Avatar from "../components/Avatar";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
 import { getFeedBooks } from "../api/bookApi";
@@ -31,6 +32,7 @@ const FeedPage = () => {
       map.set(book.publishedBy, {
         id: book.publishedBy,
         nickname: book.authorNickname || book.author || "?",
+        avatar: book.authorAvatar,
         count: (prev?.count ?? 0) + 1,
       });
     });
@@ -61,7 +63,7 @@ const FeedPage = () => {
             <div className="feed-author-list">
               {authors.map((author) => (
                 <Link to={`/profile/${author.id}`} key={author.id} className="feed-author">
-                  <span className="avatar avatar--lg">{author.nickname.charAt(0)}</span>
+                  <Avatar name={author.avatar} size="lg" />
                   <span className="feed-author-name">{author.nickname}</span>
                   <span className="feed-author-count">책 {author.count}권</span>
                 </Link>

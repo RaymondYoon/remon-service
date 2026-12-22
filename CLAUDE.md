@@ -129,12 +129,13 @@ remon-service/
 ### 계정 · 보안
 - 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식), JWT Access 15분 / Refresh 7일, 401 시 자동 재발급
 - 닉네임 주 2회 변경 제한, 이메일·닉네임 중복 방지
+- 프로필 캐릭터: 기본 레몬 + 10종 중 선택 (웹 마이페이지, 앱은 아직 미적용)
 - IP 기준 Rate Limit (인증 10회/분, 그 외 60회/분), 책 직접 등록·관리자 API 는 ADMIN 전용
 - 관리자 계정 비밀번호는 `ADMIN_PASSWORD` 환경변수로만 주입 (없으면 계정 미생성)
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V6) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V7) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
@@ -193,6 +194,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [ ] Elasticsearch 도입 (키워드 검색 고도화)
 - [ ] 광고 보고 레몬 추가 획득
 - [ ] 서비스 스크린샷 촬영 및 README 갱신 (`docs/screenshots/`)
+- [ ] 앱에 프로필 캐릭터 적용 (웹은 완료 — 그림은 SVG 라 앱은 `react-native-svg` 필요)
 - [ ] 프로필 사진 업로드 기능 (아바타 이미지 → Cloudinary)
 - [x] 테스트 코드 작성 (백엔드 JUnit 99개 — 생성 파이프라인·레몬·도메인 서비스·보안)
 - [x] 프론트엔드 Jest (유틸 22개, CI 실행) / [ ] 컴포넌트·훅 테스트

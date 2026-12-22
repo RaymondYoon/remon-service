@@ -12,6 +12,7 @@ public class ReviewResponse {
     private Long bookId;
     private Long userId;
     private String nickname;
+    private String avatar;
     private int rating;
     private String content;
     private String createdAt;

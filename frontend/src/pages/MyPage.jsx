@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { getUser, clearAuth, saveAuth } from "../utils/auth";
-import { getLemonInfo, updateNickname, getUserByEmail } from "../api/userApi";
+import { clearAuth, updateStoredUser } from "../utils/auth";
+import { getLemonInfo, updateNickname, updateAvatar, getUserByEmail } from "../api/userApi";
+import useCurrentUser from "../hooks/useCurrentUser";
+import Avatar, { AVATARS, DEFAULT_AVATAR } from "../components/Avatar";
 import { deleteAccount } from "../api/bookApi";
 import { getFollowers, getFollowing } from "../api/followApi";
 import { useToast } from "../hooks/useToast";
@@ -13,7 +15,8 @@ import "./MyPage.css";
 
 const MyPage = () => {
   const navigate = useNavigate();
-  const user = getUser();
+  const user = useCurrentUser();
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [lemonInfo, setLemonInfo] = useState({ lemonCount: 0, maxDaily: 3, usedToday: 0 });
   const [loading, setLoading] = useState(true);
   const showToast = useToast();
@@ -34,6 +37,8 @@ const MyPage = () => {
         .then((res) => {
           const userId = res.data?.id;
           if (!userId) return;
+          // 다른 기기에서 바꾼 프로필 캐릭터도 여기서 맞춘다
+          updateStoredUser({ id: user.id || userId, avatar: res.data.avatar || DEFAULT_AVATAR });
           getFollowers(userId)
             .then((r) => setFollowers(Array.isArray(r.data) ? r.data : []))
             .catch(() => {});
@@ -63,11 +68,27 @@ const MyPage = () => {
     if (!trimmed) return;
     try {
       await updateNickname(trimmed);
-      saveAuth({ ...user, nickname: trimmed });
+      updateStoredUser({ nickname: trimmed });
       showToast("닉네임이 변경되었어요!", "success");
     } catch (e) {
       const msg = e.response?.data?.error || "변경에 실패했습니다.";
       showToast(msg, "error");
+    }
+  };
+
+  const currentAvatar = user?.avatar || DEFAULT_AVATAR;
+
+  const handleAvatarSelect = async (key) => {
+    if (key === currentAvatar || savingAvatar) return;
+    setSavingAvatar(true);
+    try {
+      await updateAvatar(key);
+      updateStoredUser({ avatar: key });
+      showToast("프로필 캐릭터를 바꿨어요!", "success");
+    } catch (e) {
+      showToast(e.response?.data?.error || "변경에 실패했습니다.", "error");
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -101,7 +122,7 @@ const MyPage = () => {
       <section className="mypage-bento">
         {/* 프로필 */}
         <BentoCard className="mp-profile rise" tilt={false}>
-          <span className="avatar avatar--xl">{user?.nickname ? user.nickname.charAt(0) : "?"}</span>
+          <Avatar name={currentAvatar} size="xl" />
           <div className="mp-profile-info">
             <p className="eyebrow">My Page</p>
             <h1 className="page-title mp-name">{user?.nickname ?? "사용자"}</h1>
@@ -157,6 +178,24 @@ const MyPage = () => {
         {/* 계정 설정 */}
         <BentoCard className="mp-account rise" tilt={false} style={{ "--rise-delay": "180ms" }}>
           <p className="bento-label"><Settings size={14} /> 계정 설정</p>
+          <div className="mp-avatar">
+            <p className="field-label">프로필 캐릭터</p>
+            <div className="avatar-picker" role="group" aria-label="프로필 캐릭터 고르기">
+              {AVATARS.map((a) => (
+                <button
+                  key={a.key}
+                  type="button"
+                  className="avatar-option"
+                  aria-pressed={a.key === currentAvatar}
+                  disabled={savingAvatar}
+                  onClick={() => handleAvatarSelect(a.key)}
+                >
+                  <Avatar name={a.key} />
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <form className="mp-nickname" onSubmit={handleNicknameUpdate}>
             <label className="field-label" htmlFor="mp-nickname-input">
               닉네임 변경 <span className="field-hint">주 2회까지</span>
@@ -211,7 +250,7 @@ const MyPage = () => {
               ) : (
                 list.map((u) => (
                   <Link key={u.userId} to={`/profile/${u.userId}`} className="mp-modal-user" onClick={() => setFollowModal(false)}>
-                    <span className="avatar">{(u.nickname || "?").charAt(0)}</span>
+                    <Avatar name={u.avatar} />
                     <span className="mp-modal-nickname">{u.nickname}</span>
                     <ChevronRight size={16} className="mp-link-arrow" />
                   </Link>

@@ -10,5 +10,6 @@ import lombok.Getter;
 public class FollowUserResponse {
     private Long userId;
     private String nickname;
+    private String avatar;
     private boolean following;
 }

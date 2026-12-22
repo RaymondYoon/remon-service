@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import DefaultCover from "../components/DefaultCover";
 import BentoCard from "../components/ui/BentoCard";
+import Avatar from "../components/Avatar";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
 import { TONES } from "../components/generate/generateOptions";
@@ -324,7 +325,7 @@ const BookDetail = () => {
           <BentoCard className="bd-author-card">
             <p className="bento-label">작가</p>
             <div className="bd-author-row">
-              <span className="avatar avatar--lg">{authorName?.charAt(0) || "?"}</span>
+              <Avatar name={book.authorAvatar} size="lg" />
               <div className="bd-author-info">
                 <p className="bd-author-name">{authorName}</p>
                 <p className="bd-author-desc">{book.isAiGenerated ? "Remon AI와 함께 쓴 이야기" : "직접 등록한 책"}</p>
@@ -396,7 +397,7 @@ const BookDetail = () => {
             {reviews.map((review, i) => (
               <Reveal as="li" key={review.id} className="card review-item" delay={(i % 4) * 60}>
                 <div className="review-item-head">
-                  <span className="avatar">{review.nickname?.charAt(0) || "?"}</span>
+                  <Avatar name={review.avatar} />
                   <div className="review-item-who">
                     <span className="review-item-nickname">{review.nickname}</span>
                     <span className="review-item-date">{review.createdAt}</span>

@@ -4,7 +4,9 @@ import {
   Bell, Moon, Sun, Sparkles, User, LogIn, House, Compass, Rss, Library, BookOpen,
   MessageSquareText, UserPlus, BookCheck,
 } from "lucide-react";
-import { isLoggedIn, getUser } from "../utils/auth";
+import { isLoggedIn } from "../utils/auth";
+import useCurrentUser from "../hooks/useCurrentUser";
+import Avatar from "./Avatar";
 import { getLemonInfo } from "../api/userApi";
 import { getNotifications, getUnreadCount, markAsRead, markAllAsRead } from "../api/notificationApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
@@ -109,7 +111,8 @@ const Header = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [lemonCount, setLemonCount] = useState(null);
   const notiRef = useRef(null);
-  const user = loggedIn ? getUser() : null;
+  const currentUser = useCurrentUser();
+  const user = loggedIn ? currentUser : null;
 
   // navigation마다 로그인 상태 재계산 (navigate 후 stale 방지)
   useEffect(() => {
@@ -288,7 +291,7 @@ const Header = () => {
                   <Sparkles size={16} /> 책 만들기
                 </Link>
                 <Link to="/mypage" className="header-avatar" aria-label="마이페이지">
-                  <span className="avatar">{user?.nickname?.charAt(0) || <User size={18} />}</span>
+                  <Avatar name={user?.avatar} />
                 </Link>
               </>
             ) : (

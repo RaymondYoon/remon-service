@@ -19,6 +19,7 @@ import com.remon.lemon.service.LemonService;
 import com.remon.library.repository.UserBookRepository;
 import com.remon.notification.repository.NotificationRepository;
 import com.remon.review.repository.ReviewRepository;
+import com.remon.user.entity.Avatar;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
 import org.springframework.cache.annotation.CacheEvict;
@@ -228,7 +229,11 @@ public class BookService {
             bookRepository.incrementViewCount(id);
         }
         Double avgRating = reviewRepository.findAverageRatingByBookId(id);
-        return buildResponse(book, avgRating);
+        String authorAvatar = book.getPublishedBy() == null ? null
+                : userRepository.findById(book.getPublishedBy())
+                        .map(author -> Avatar.orDefault(author.getAvatar()))
+                        .orElse(null);
+        return buildResponse(book, avgRating, authorAvatar);
     }
 
     @Transactional(readOnly = true)
@@ -287,23 +292,23 @@ public class BookService {
     /** 평점(배치 조회)과 필요 시 작가 닉네임을 붙여 목록용 응답으로 변환 */
     private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname) {
         Map<Long, Double> ratingCache = buildRatingCache(books);
-        Map<Long, String> nicknameCache = withNickname ? buildNicknameCache(books) : Map.of();
+        Map<Long, User> authorCache = withNickname ? buildAuthorCache(books) : Map.of();
         return books.stream()
                 // Map.of().get(null) 은 NPE — 작가 없는 책(관리자 직접 등록)이 하나라도 있으면 목록 전체가 500 이 됐다
                 .map(b -> buildSummary(b,
-                        b.getPublishedBy() == null ? null : nicknameCache.get(b.getPublishedBy()),
+                        b.getPublishedBy() == null ? null : authorCache.get(b.getPublishedBy()),
                         ratingCache.get(b.getId())))
                 .collect(Collectors.toList());
     }
 
-    private Map<Long, String> buildNicknameCache(List<Book> books) {
+    private Map<Long, User> buildAuthorCache(List<Book> books) {
         List<Long> userIds = books.stream()
                 .map(Book::getPublishedBy)
                 .filter(id -> id != null)
                 .distinct()
                 .collect(Collectors.toList());
         return userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u.getNickname() != null ? u.getNickname() : ""));
+                .collect(Collectors.toMap(User::getId, u -> u));
     }
 
     private Map<Long, Double> buildRatingCache(List<Book> books) {
@@ -319,7 +324,7 @@ public class BookService {
         return book.getStatus() != null ? book.getStatus().name() : BookStatus.DONE.name();
     }
 
-    private BookSummaryResponse buildSummary(Book book, String nickname, Double avgRating) {
+    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating) {
         return BookSummaryResponse.builder()
                 .id(book.getId())
                 .title(book.getTitle())
@@ -336,14 +341,20 @@ public class BookService {
                 .status(statusName(book))
                 .isPublic(book.isPublic())
                 .publishedBy(book.getPublishedBy())
-                .authorNickname(nickname)
+                .authorNickname(author == null ? null : (author.getNickname() != null ? author.getNickname() : ""))
+                .authorAvatar(author == null ? null : Avatar.orDefault(author.getAvatar()))
                 .averageRating(avgRating)
                 .viewCount(book.getViewCount())
                 .build();
     }
 
     private BookResponse buildResponse(Book book, Double avgRating) {
+        return buildResponse(book, avgRating, null);
+    }
+
+    private BookResponse buildResponse(Book book, Double avgRating, String authorAvatar) {
         return BookResponse.builder()
+                .authorAvatar(authorAvatar)
                 .id(book.getId())
                 .title(book.getTitle())
                 .author(book.getAuthor())

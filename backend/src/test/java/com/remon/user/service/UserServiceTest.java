@@ -116,4 +116,24 @@ class UserServiceTest {
         // 저장된 비밀번호가 원문이 아닌 BCrypt 해시인지 확인
         assertThat(passwordEncoder.matches("rawPw", result.getPassword())).isTrue();
     }
+
+    // ── 프로필 캐릭터 ────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("프로필 캐릭터 변경 - 목록에 있는 캐릭터는 저장된다")
+    void updateAvatar_valid() {
+        User user = User.builder().email("user@test.com").provider("local").nickname("tester").role(Role.USER).build();
+        when(userRepository.getByEmail("user@test.com")).thenReturn(user);
+
+        userService.updateAvatar("user@test.com", "cat");
+
+        assertThat(user.getAvatar()).isEqualTo("cat");
+    }
+
+    @Test
+    @DisplayName("프로필 캐릭터 변경 - 목록에 없는 값은 거절한다")
+    void updateAvatar_invalid() {
+        assertThatThrownBy(() -> userService.updateAvatar("user@test.com", "dragon"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

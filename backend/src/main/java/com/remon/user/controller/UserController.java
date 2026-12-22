@@ -4,12 +4,14 @@ import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.dto.LemonResponse;
 import com.remon.lemon.service.LemonService;
 import com.remon.security.JwtTokenProvider;
+import com.remon.user.dto.AvatarRequest;
 import com.remon.user.dto.LoginRequest;
 import com.remon.user.dto.LoginResponse;
 import com.remon.user.dto.NicknameRequest;
 import com.remon.user.dto.UserProfileResponse;
 import com.remon.user.dto.UserRequest;
 import com.remon.user.dto.UserResponse;
+import com.remon.user.entity.Avatar;
 import com.remon.user.entity.RefreshToken;
 import com.remon.user.entity.User;
 import com.remon.user.service.RefreshTokenService;
@@ -70,6 +72,7 @@ public class UserController {
                 .id(user.getId())
                 .email(user.getEmail())
                 .nickname(user.getNickname())
+                .avatar(Avatar.orDefault(user.getAvatar()))
                 .role(user.getRole().name())
                 .accessToken(accessToken)
                 .refreshToken(refreshToken.getToken())
@@ -112,6 +115,13 @@ public class UserController {
         userService.updateNickname(authentication.getName(), request.getNickname());
     }
 
+    @PatchMapping("/me/avatar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateAvatar(@Valid @RequestBody AvatarRequest request,
+                             Authentication authentication) {
+        userService.updateAvatar(authentication.getName(), request.getAvatar());
+    }
+
     @GetMapping("/{userId}/profile")
     public UserProfileResponse getUserProfile(@PathVariable Long userId,
                                               Authentication authentication) {
@@ -128,6 +138,7 @@ public class UserController {
         return UserProfileResponse.builder()
                 .id(target.getId())
                 .nickname(target.getNickname())
+                .avatar(Avatar.orDefault(target.getAvatar()))
                 .followerCount(followerCount)
                 .followingCount(followingCount)
                 .following(isFollowing)

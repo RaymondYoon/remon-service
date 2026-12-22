@@ -4,6 +4,7 @@ import { UserPlus, UserCheck, BookOpen, UserX } from "lucide-react";
 import BookCard from "../components/BookCard";
 import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
 import BentoCard from "../components/ui/BentoCard";
+import Avatar from "../components/Avatar";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
 import { getUserProfile, getUserPublicBooks, followUser, unfollowUser } from "../api/followApi";
@@ -76,7 +77,7 @@ const UserProfilePage = () => {
   return (
     <div className="page">
       <BentoCard className="profile-hero rise" tilt={false}>
-        <span className="avatar avatar--xl">{profile.nickname?.charAt(0) || "?"}</span>
+        <Avatar name={profile.avatar} size="xl" />
         <div className="profile-hero-info">
           <p className="eyebrow">Author</p>
           <h1 className="page-title profile-name">{profile.nickname}</h1>

@@ -12,8 +12,25 @@ export const saveAuth = (data) => {
     id: data.id || data.userId || null,
     nickname: data.nickname || data.username || "",
     email: data.email || "",
+    // 프로필 캐릭터 키 — 아직 서버에서 받아 온 적이 없으면 비워 둔다 (useCurrentUser 가 채움)
+    avatar: data.avatar || undefined,
   };
   localStorage.setItem("user", JSON.stringify(user));
+  notifyUserChanged();
+};
+
+// ── 저장된 사용자 정보 일부만 바꾸기 (닉네임·프로필 캐릭터) ─────────────────
+export const USER_CHANGED_EVENT = "remon:user-changed";
+
+const notifyUserChanged = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(USER_CHANGED_EVENT));
+};
+
+export const updateStoredUser = (patch) => {
+  const current = getUser();
+  if (!current) return;
+  localStorage.setItem("user", JSON.stringify({ ...current, ...patch }));
+  notifyUserChanged();
 };
 
 // ── 조회 ──────────────────────────────────────────────────────────────────

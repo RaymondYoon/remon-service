@@ -4,6 +4,7 @@ import com.remon.book.repository.BookRepository;
 import com.remon.library.repository.UserBookRepository;
 import com.remon.logging.MaskingUtil;
 import com.remon.user.entity.Role;
+import com.remon.user.entity.Avatar;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
 import org.slf4j.Logger;
@@ -120,6 +121,13 @@ public class UserService {
         }
 
         bookRepository.updateAuthorByPublishedBy(user.getId(), nickname);
+    }
+
+    public void updateAvatar(String email, String avatar) {
+        if (!Avatar.isValid(avatar)) {
+            throw new IllegalArgumentException("선택할 수 없는 프로필 캐릭터입니다.");
+        }
+        userRepository.getByEmail(email).updateAvatar(avatar);
     }
 
     public void deleteAccount(String email) {

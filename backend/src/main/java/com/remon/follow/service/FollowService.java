@@ -5,6 +5,7 @@ import com.remon.follow.entity.Follow;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.notification.entity.NotificationType;
 import com.remon.notification.service.NotificationService;
+import com.remon.user.entity.Avatar;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -81,6 +82,7 @@ public class FollowService {
                 .map(u -> FollowUserResponse.builder()
                         .userId(u.getId())
                         .nickname(u.getNickname())
+                        .avatar(Avatar.orDefault(u.getAvatar()))
                         .following(myFollowingIds.contains(u.getId()))
                         .build())
                 .toList();

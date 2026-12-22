@@ -11,6 +11,7 @@ import com.remon.review.dto.ReviewRequest;
 import com.remon.review.dto.ReviewResponse;
 import com.remon.review.entity.Review;
 import com.remon.review.repository.ReviewRepository;
+import com.remon.user.entity.Avatar;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -90,6 +91,7 @@ public class ReviewService {
                 .bookId(review.getBook().getId())
                 .userId(review.getUser().getId())
                 .nickname(review.getUser().getNickname())
+                .avatar(Avatar.orDefault(review.getUser().getAvatar()))
                 .rating(review.getRating())
                 .content(review.getContent())
                 .createdAt(review.getCreatedAt() != null

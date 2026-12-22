@@ -16,6 +16,10 @@ export const updateNickname = async (nickname) => {
   return await axiosInstance.patch("/api/users/me/nickname", { nickname });
 };
 
+export const updateAvatar = async (avatar) => {
+  return await axiosInstance.patch("/api/users/me/avatar", { avatar });
+};
+
 export const getUserByEmail = async (email) => {
   return await axiosInstance.get(`/api/users/${encodeURIComponent(email)}`);
 };

@@ -32,6 +32,10 @@ public class User {
 
     private String nickname;
 
+    /** 프로필 캐릭터 키 (null = 기본 레몬) — {@link Avatar} */
+    @Column(length = 20)
+    private String avatar;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -52,6 +56,10 @@ public class User {
         this.nickname = nickname;
         this.nicknameChangedAt = LocalDateTime.now();
         this.nicknameChangeCount = this.nicknameChangeCount + 1;
+    }
+
+    public void updateAvatar(String avatar) {
+        this.avatar = avatar;
     }
 
     public void changePassword(String encodedPassword) {

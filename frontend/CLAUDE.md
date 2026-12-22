@@ -79,6 +79,7 @@ src/
 │   ├── BookList.jsx        — `BookGrid`, `BookGridSkeleton`, `revealDelay` + 기본 `BookList`(로딩/오류/빈 상태 포함)
 │   ├── ui/                 — 공통 UI: Reveal(스크롤 등장), BentoCard(글로우·틸트), SegmentedTabs(알약 탭), PageHeader, EmptyState
 │   ├── auth/AuthLayout.jsx — 로그인·회원가입 공통 레이아웃 (브랜드 카드 + 폼 카드)
+│   ├── Avatar.jsx          — 프로필 캐릭터(SVG 11종, 기본 레몬) + `AVATARS` 목록 — 키는 백엔드 `Avatar` 와 같아야 함. 캐릭터 색은 그림 고유 고정값
 │   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
 │   ├── LemonTree.jsx       — CSS/SVG 레몬 나무 시각화 (레몬 개수별 3단계)
 │   ├── LemonFall.jsx       — 레몬 소모 시 낙하 애니메이션
@@ -96,6 +97,7 @@ src/
 │   ├── useBooks.js         — 책 목록 + 키워드 필터 fetch
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
 │   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태 (글자 크기 바뀌면 재분할)
+│   ├── useCurrentUser.js   — 로그인 사용자 정보(localStorage) 상태 — `updateStoredUser` 로 바꾸면 헤더 등에 바로 반영
 │   ├── useTheme.js         — `ThemeProvider` + `useTheme()` (data-theme + localStorage, 헤더·뷰어가 같은 상태 공유)
 │   └── useToast.js         — 토스트 알림 상태 관리
 ├── pages/
