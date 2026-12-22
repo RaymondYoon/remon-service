@@ -13,6 +13,7 @@ React Native(Expo SDK 54) 기반 모바일 앱.
 - **제스처**: react-native-gesture-handler (PanGestureHandler)
 - **저장소**: @react-native-async-storage/async-storage (토큰/유저 정보)
 - **SafeArea**: react-native-safe-area-context
+- **아이콘**: @expo/vector-icons (Feather, 별점만 FontAwesome) — 이모지 아이콘 대신 사용 (🍋 로고·레몬만 예외)
 - **배포**: Expo Go (개발) / EAS Build (배포 예정)
 
 ---
@@ -21,7 +22,7 @@ React Native(Expo SDK 54) 기반 모바일 앱.
 ```
 app/
 ├── App.js                      — 진입점: GestureHandlerRootView > SafeAreaProvider > AuthProvider > AppNavigator
-├── app.json                    — Expo 설정 (name: Remon, splash: #FFF9E6)
+├── app.json                    — Expo 설정 (name: Remon, splash: #FAF9F6)
 ├── .env.example                — EXPO_PUBLIC_API_URL 예시 (복사해서 .env 로 사용)
 ├── babel.config.js / metro.config.js
 ├── assets/                     — 아이콘, 스플래시 이미지
@@ -46,10 +47,11 @@ app/
     │   ├── useReadingProgress.js — 읽는 중 처리, 페이지 디바운스 저장, 완독 처리
     │   └── useToast.js / useDebouncedValue.js / useIsMounted.js
     ├── components/
-    │   ├── common/             — Button, Chip, FilterChips, FormField, AuthLayout, TabHeader, StackHeader,
-    │   │                         StateViews(LoadingView/ErrorView/EmptyView), Toast
-    │   ├── book/               — BookCard(홈·서재·프로필 공용), BookCover, StarRating/StarPicker, ReviewList, ReviewForm
-    │   ├── generate/           — Section, OptionGroup, KeywordInput, GeneratingPanel
+    │   ├── common/             — PressableScale(눌림 효과), Button, IconButton, Chip, FilterChips, FormField, LemonBadge,
+    │   │                         AuthLayout, TabHeader, StackHeader, StateViews(LoadingView/ErrorView/EmptyView), Toast
+    │   ├── book/               — BookTile(2열 그리드: 홈·프로필), BookCard(가로형: 서재), BookCover(장르색 기본 표지),
+    │   │                         StarRating/StarPicker, ReviewList, ReviewForm
+    │   ├── generate/           — StepCard(01~03 단계 카드), Section, OptionGroup, KeywordInput, GeneratingPanel
     │   └── read/               — BookReader(뷰어 본체), PageView
     ├── constants/
     │   ├── config.js           — API_BASE_URL(EXPO_PUBLIC_API_URL), WEB_BASE_URL, 타임아웃
@@ -58,21 +60,22 @@ app/
     │   └── routes.js           — 라우트 이름 (ROUTES)
     ├── navigation/
     │   ├── AppNavigator.js     — 인증 상태에 따라 로그인 스택 / 메인 스택 전환
-    │   └── MainTabs.js         — 하단 4탭 (홈 | 만들기 FAB | 서재 | 마이)
+    │   └── MainTabs.js         — 떠 있는 알약 하단 탭바 (홈 | 만들기 강조 | 서재 | 마이) — 커스텀 tabBar
     ├── screens/                — 화면은 훅·컴포넌트를 조립만 한다 (9개)
     │   ├── LoginScreen.js / SignupScreen.js
-    │   ├── HomeScreen.js       — 책 목록 (검색, 장르 필터, 무한 스크롤, 작가명 → 프로필)
-    │   ├── BookDetailScreen.js — 책 상세 (표지, 별점, 읽기/공유/서재담기, 리뷰)
+    │   ├── HomeScreen.js       — 소개 카드 + 2열 책 그리드 (검색, 장르 필터, 무한 스크롤, 작가명 → 프로필)
+    │   ├── BookDetailScreen.js — 책 상세 (표지, 평점·읽는 시간·조회수, 읽기/서재담기/공유, 첫 장 미리보기, 리뷰)
     │   ├── GenerateScreen.js   — AI 책 생성 폼
     │   ├── ReadScreen.js       — 책 로드 후 BookReader 렌더 (params: bookId, initialPage?)
-    │   ├── LibraryScreen.js    — 내 서재 (독서 상태 필터, 마지막 읽은 페이지부터 이어 읽기)
+    │   ├── LibraryScreen.js    — 내 서재 (요약 통계·완독률, 독서 상태 필터, 마지막 읽은 페이지부터 이어 읽기)
     │   ├── MyPageScreen.js     — 프로필, 레몬, 닉네임 변경, 로그아웃
     │   └── UserProfileScreen.js — 작가 프로필 (팔로워/팔로잉 수, 공개 책 목록)
     ├── utils/
     │   ├── auth.js             — AsyncStorage 토큰/유저 저장소 (AuthContext·axiosInstance 전용)
-    │   ├── paginate.js         — 본문 페이지 분할 (순수 함수)
-    │   └── book.js             — getAuthorName, formatRating
-    └── theme.js                — colors, spacing, radius, shadow(level), HIT_SLOP
+    │   ├── paginate.js         — 본문 페이지 분할 (순수 함수), readerLayout(글자 크기별 레이아웃)
+    │   ├── readerPrefs.js      — 뷰어 글자 크기 저장 (AsyncStorage)
+    │   └── book.js             — getAuthorName, formatRating, formatCount, readingMinutes
+    └── theme.js                — colors, coverColors, fonts, spacing, radius, shadow(level), TAB_BAR, HIT_SLOP
 ```
 
 ---
@@ -84,6 +87,14 @@ app/
 - 색·그림자는 `theme.js` 토큰 사용 (hex 하드코딩 금지), 라우트 이름은 `ROUTES`
 - 선택 옵션(장르·분위기 등)은 `constants/generateOptions.js` — 웹과 값이 같아야 한다
 
+## 디자인 (웹과 같은 톤)
+- 종이색 바탕 `#FAF9F6` + 차콜 글씨 `#18181B`, 포인트 색은 세이지 그린 `colors.primary` 하나. 레몬 옐로우는 레몬 관련 화면에만
+- 제목·책 제목·본문은 명조(`fonts.serif` — 기기 내장 글꼴: iOS AppleMyungjo / Android serif), 나머지는 시스템 글꼴
+- 카드는 흰 바탕 + 1px 테두리 + `radius.xl`, 버튼·칩은 알약 모양. 선택된 칩은 차콜로 채움
+- 누를 수 있는 요소는 `PressableScale`(또는 그걸 쓰는 Button/IconButton/Chip)로 만들어 눌림 효과를 통일
+- 하단 탭바가 화면 위에 떠 있으므로 탭 화면의 스크롤 영역은 `paddingBottom: insets.bottom + TAB_BAR_SPACE`
+- 다크 모드는 아직 없음 (`userInterfaceStyle: light`)
+
 ---
 
 ## 네비게이션 구조
@@ -94,7 +105,7 @@ NavigationContainer
         Login → Signup
     ▸ 로그인 (status = signedIn):
         Main (BottomTab)
-          홈(🏠) | 만들기(🍋 FAB) | 서재(📚) | 마이(👤)  ← 4탭
+          홈 | 만들기(강조) | 서재 | 마이  ← 4탭 (떠 있는 탭바)
         Read        (책 읽기)
         BookDetail  (책 상세)
         UserProfile (작가 프로필)
@@ -114,7 +125,8 @@ NavigationContainer
 ## 주요 화면 동작
 
 ### ReadScreen / BookReader (책 읽기)
-- 본문을 화면 크기 기준으로 페이지 분할 (`utils/paginate.js`) — 화면 크기가 바뀌면 다시 분할
+- 본문을 화면 크기·글자 크기 기준으로 페이지 분할 (`utils/paginate.js`) — 바뀌면 다시 분할
+- 글자 크기 6단계(14~20, 헤더 오른쪽 − / +) — 기기에 저장, 바꿔도 읽던 위치(진행률) 유지
 - 페이지 전환: `Animated.spring` 슬라이드 (`usePageTurn`, `useNativeDriver: true`)
 - 제스처: PanGestureHandler 스와이프 + 좌우 20% 탭
 - 읽은 위치: 1.5초 디바운스 저장, 화면을 떠날 때 미저장분 즉시 저장, 마지막 페이지에서 완독 처리 (`useReadingProgress`)
@@ -140,6 +152,7 @@ NavigationContainer
 - [ ] 팔로우/언팔로우 기능 앱에 연동 (followApi 추가)
 - [ ] 알림 기능 앱에 연동 (BOOK_GENERATED, REVIEW, FOLLOW)
 - [ ] 카카오 OAuth 앱 지원 (딥링크 설정)
+- [ ] 다크 모드 (theme.js 색을 테마별로 분리 필요)
 - [ ] GenerateScreen 시놉시스·조연·주인공 여러 명 UI 추가 (웹 GeneratePage와 동기화)
 
 ---

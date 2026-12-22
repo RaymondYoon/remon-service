@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { colors, radius } from '../../theme';
+import { inputStyle } from '../common/FormField';
+import IconButton from '../common/IconButton';
+import PressableScale from '../common/PressableScale';
 import Section from './Section';
 
 /** 키워드 입력 + 태그 목록 (태그를 누르면 삭제) */
@@ -18,37 +22,41 @@ export default function KeywordInput({ keywords, onChange, max }) {
   const remove = (keyword) => onChange(keywords.filter((k) => k !== keyword));
 
   return (
-    <Section label={`키워드 (최대 ${max}개)`}>
+    <Section label="키워드" hint={`${keywords.length}/${max}`}>
       <View style={styles.inputRow}>
         <TextInput
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder="키워드 입력 후 추가"
-          placeholderTextColor={colors.textMuted}
+          placeholder={full ? '키워드를 모두 채웠어요' : '예: 우체부, 유언, 반송'}
+          placeholderTextColor={colors.tabInactive}
           onSubmitEditing={add}
           returnKeyType="done"
           blurOnSubmit={false}
+          editable={!full}
         />
-        <TouchableOpacity
-          style={[styles.addBtn, full && styles.addBtnDisabled]}
+        <IconButton
+          icon="plus"
+          label="키워드 추가"
+          size={46}
+          color={colors.textInverse}
+          style={styles.addBtn}
           onPress={add}
-          disabled={full}
-        >
-          <Text style={styles.addBtnText}>추가</Text>
-        </TouchableOpacity>
+          disabled={full || !input.trim()}
+        />
       </View>
       {keywords.length > 0 && (
         <View style={styles.tagRow}>
           {keywords.map((keyword) => (
-            <TouchableOpacity
+            <PressableScale
               key={keyword}
               style={styles.tag}
               onPress={() => remove(keyword)}
               accessibilityLabel={`${keyword} 삭제`}
             >
-              <Text style={styles.tagText}>{keyword} ✕</Text>
-            </TouchableOpacity>
+              <Text style={styles.tagText}>{keyword}</Text>
+              <Feather name="x" size={13} color={colors.textInverse} />
+            </PressableScale>
           ))}
         </View>
       )}
@@ -57,34 +65,19 @@ export default function KeywordInput({ keywords, onChange, max }) {
 }
 
 const styles = StyleSheet.create({
-  inputRow: { flexDirection: 'row', gap: 8 },
-  input: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.text,
-  },
-  addBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  addBtnDisabled: { backgroundColor: colors.border },
-  addBtnText: { color: colors.white, fontWeight: '700', fontSize: 14 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  inputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  input: { ...inputStyle, flex: 1, backgroundColor: colors.background },
+  addBtn: { backgroundColor: colors.text },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: colors.primarySoftBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.text,
+    borderRadius: radius.pill,
+    paddingLeft: 14,
+    paddingRight: 10,
+    height: 34,
   },
-  tagText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  tagText: { color: colors.textInverse, fontSize: 13, fontWeight: '600' },
 });

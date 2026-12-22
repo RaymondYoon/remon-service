@@ -1,7 +1,7 @@
 import { colors } from '../theme';
 
 export const READING_STATUS = {
-  SAVED: { label: '저장됨', color: colors.textMuted },
+  SAVED: { label: '읽고 싶어요', color: colors.tabInactive },
   READING: { label: '읽는 중', color: colors.primary },
   DONE: { label: '완독', color: colors.accent },
 };
@@ -13,5 +13,5 @@ export const LIBRARY_FILTERS = [
   { value: ALL_FILTER, label: '전체' },
   { value: 'READING', label: '읽는 중' },
   { value: 'DONE', label: '완독' },
-  { value: 'SAVED', label: '저장됨' },
+  { value: 'SAVED', label: '읽고 싶어요' },
 ];

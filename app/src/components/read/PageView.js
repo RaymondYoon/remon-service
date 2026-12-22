@@ -1,12 +1,12 @@
 import React from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 import { READER_LAYOUT, splitParagraphs } from '../../utils/paginate';
 
 const PARAGRAPH_INDENT = '  ';
 
 /** 책 한 페이지 (문단별 들여쓰기 + 문단 간격). style 로 슬라이드 transform 을 받는다. */
-function PageView({ text, style }) {
+function PageView({ text, fontSize = READER_LAYOUT.fontSize, lineHeight = READER_LAYOUT.lineHeight, style }) {
   const paragraphs = splitParagraphs(text);
   return (
     <Animated.View style={[styles.page, style]}>
@@ -15,7 +15,7 @@ function PageView({ text, style }) {
           <Text
             // 한 페이지 안에서 문단 순서는 바뀌지 않는다
             key={index}
-            style={[styles.text, index < paragraphs.length - 1 && styles.paragraphGap]}
+            style={[styles.text, { fontSize, lineHeight }, index < paragraphs.length - 1 && styles.paragraphGap]}
           >
             {PARAGRAPH_INDENT}{paragraph}
           </Text>
@@ -32,14 +32,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     paddingHorizontal: READER_LAYOUT.horizontalPadding,
-    paddingTop: 24,
+    paddingTop: 20,
     paddingBottom: 8,
   },
-  text: {
-    fontSize: READER_LAYOUT.fontSize,
-    lineHeight: READER_LAYOUT.lineHeight,
-    color: colors.text,
-    letterSpacing: 0.2,
-  },
-  paragraphGap: { marginBottom: 16 },
+  text: { fontFamily: fonts.serif, color: colors.text, letterSpacing: 0.1 },
+  paragraphGap: { marginBottom: 14 },
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius } from '../../theme';
 import Button from '../common/Button';
+import { inputStyle } from '../common/FormField';
 import { StarPicker } from './StarRating';
 
 const DEFAULT_RATING = 5;
@@ -29,41 +30,30 @@ export default function ReviewForm({ onSubmit }) {
 
   return (
     <View style={styles.form}>
-      <Text style={styles.title}>리뷰 작성</Text>
+      <Text style={styles.title}>이 책은 어땠나요?</Text>
       <StarPicker value={rating} onChange={setRating} />
       <TextInput
         style={styles.input}
         placeholder="한 줄 리뷰를 남겨보세요"
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={colors.tabInactive}
         value={content}
         onChangeText={setContent}
         maxLength={MAX_LENGTH}
       />
-      <Button title="리뷰 등록" onPress={handleSubmit} loading={submitting} size="sm" style={styles.submit} />
+      <Button title="리뷰 등록" onPress={handleSubmit} loading={submitting} variant="dark" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   form: {
-    marginTop: 8,
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.card,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: radius.xl,
+    padding: 18,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  title: { fontSize: 16, fontWeight: '800', color: colors.text },
-  input: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.text,
-  },
-  submit: { paddingVertical: 12 },
+  title: { fontSize: 14, fontWeight: '700', color: colors.text },
+  input: { ...inputStyle, backgroundColor: colors.background },
 });

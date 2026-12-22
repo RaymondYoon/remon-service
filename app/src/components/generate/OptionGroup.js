@@ -8,9 +8,9 @@ import Section from './Section';
  * @param options     [{ value, label }]
  * @param allowClear  true 면 선택된 칩을 다시 눌러 해제할 수 있다 (onSelect(null))
  */
-export default function OptionGroup({ label, options, selected, onSelect, allowClear = false }) {
+export default function OptionGroup({ label, hint, options, selected, onSelect, allowClear = false }) {
   return (
-    <Section label={label}>
+    <Section label={label} hint={hint}>
       <View style={styles.row}>
         {options.map((option) => {
           const active = selected === option.value;

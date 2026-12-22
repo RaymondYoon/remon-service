@@ -30,7 +30,11 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <AuthLayout title="Remon" subtitle="AI가 만드는 나만의 전자책">
+    <AuthLayout
+      eyebrow="WELCOME BACK"
+      title={'다시 만나서\n반가워요'}
+      subtitle="키워드 몇 개로 나만의 단편 소설을 만들어 보세요."
+    >
       <FormField
         label="이메일"
         value={email}
@@ -49,7 +53,7 @@ export default function LoginScreen({ navigation }) {
         onSubmitEditing={handleLogin}
         returnKeyType="done"
       />
-      <Button title="로그인" onPress={handleLogin} loading={loading} style={styles.submit} />
+      <Button title="로그인" onPress={handleLogin} loading={loading} size="lg" style={styles.submit} />
       <TouchableOpacity style={styles.link} onPress={() => navigation.navigate(ROUTES.SIGNUP)}>
         <Text style={styles.linkText}>
           계정이 없으신가요? <Text style={styles.linkBold}>회원가입</Text>
@@ -60,7 +64,7 @@ export default function LoginScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  submit: { marginTop: 4, paddingVertical: 16 },
+  submit: { marginTop: 4 },
   link: { alignItems: 'center' },
   linkText: { fontSize: 14, color: colors.textMuted },
   linkBold: { color: colors.primary, fontWeight: '700' },

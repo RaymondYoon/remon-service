@@ -2,17 +2,22 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
 
-/** 생성 폼의 한 구역 (라벨 + 내용) */
-export default function Section({ label, children }) {
+/** 생성 폼의 한 항목 (라벨 + 안내 + 내용) */
+export default function Section({ label, hint, children }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.head}>
+        <Text style={styles.label}>{label}</Text>
+        {!!hint && <Text style={styles.hint}>{hint}</Text>}
+      </View>
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 20 },
-  label: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 10 },
+  section: { gap: 10 },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  label: { fontSize: 14, fontWeight: '700', color: colors.text },
+  hint: { fontSize: 12, color: colors.textMuted },
 });

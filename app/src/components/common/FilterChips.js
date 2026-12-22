@@ -27,6 +27,6 @@ export default function FilterChips({ options, selected, onSelect, style }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 0 },
-  content: { paddingHorizontal: 16, paddingVertical: 10, gap: 8, alignItems: 'center' },
+  scroll: { flexGrow: 0, flexShrink: 0, minHeight: 56 },
+  content: { paddingHorizontal: 20, paddingVertical: 10, gap: 8, alignItems: 'center' },
 });

@@ -11,7 +11,7 @@ const MIN_PASSWORD_LENGTH = 8;
 const MAX_NICKNAME_LENGTH = 20;
 
 function passwordHint(password) {
-  if (password.length >= MIN_PASSWORD_LENGTH) return { text: '✓ 사용 가능한 비밀번호입니다', tone: 'ok' };
+  if (password.length >= MIN_PASSWORD_LENGTH) return { text: '사용 가능한 비밀번호입니다', tone: 'ok' };
   return {
     text: `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다`,
     tone: password.length > 0 ? 'warn' : 'muted',
@@ -49,7 +49,11 @@ export default function SignupScreen({ navigation }) {
   const hint = passwordHint(password);
 
   return (
-    <AuthLayout title="회원가입" subtitle="Remon과 함께 나만의 전자책을 만들어보세요" compact>
+    <AuthLayout
+      eyebrow="JOIN REMON"
+      title={'첫 번째 이야기를\n시작해 볼까요'}
+      subtitle="가입하면 매일 레몬 2개로 소설을 만들 수 있어요."
+    >
       <FormField
         label="이메일"
         value={email}
@@ -75,7 +79,7 @@ export default function SignupScreen({ navigation }) {
         placeholder={`닉네임 입력 (최대 ${MAX_NICKNAME_LENGTH}자)`}
         maxLength={MAX_NICKNAME_LENGTH}
       />
-      <Button title="가입하기" onPress={handleSignup} loading={loading} style={styles.submit} />
+      <Button title="가입하기" onPress={handleSignup} loading={loading} size="lg" style={styles.submit} />
       <TouchableOpacity style={styles.link} onPress={() => navigation.goBack()}>
         <Text style={styles.linkText}>
           이미 계정이 있으신가요? <Text style={styles.linkBold}>로그인</Text>
@@ -86,7 +90,7 @@ export default function SignupScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  submit: { marginTop: 4, paddingVertical: 16 },
+  submit: { marginTop: 4 },
   link: { alignItems: 'center' },
   linkText: { fontSize: 14, color: colors.textMuted },
   linkBold: { color: colors.primary, fontWeight: '700' },

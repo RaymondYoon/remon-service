@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getErrorMessage } from '../api/errors';
 import { updateNickname } from '../api/userApi';
 import Button from '../components/common/Button';
+import { inputStyle } from '../components/common/FormField';
 import TabHeader from '../components/common/TabHeader';
 import { useAuth } from '../context/AuthContext';
 import useLemon from '../hooks/useLemon';
-import { colors, radius } from '../theme';
+import { colors, fonts, radius, TAB_BAR_SPACE } from '../theme';
 
 const MAX_NICKNAME_LENGTH = 20;
 
@@ -40,26 +41,33 @@ function NicknameEditor({ nickname, onSaved }) {
     }
   };
 
+  if (!editing) {
+    return <Button title="닉네임 변경" icon="edit-2" variant="soft" onPress={startEditing} />;
+  }
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>닉네임 변경</Text>
-      {editing ? (
-        <View style={styles.editRow}>
-          <TextInput
-            style={styles.input}
-            value={input}
-            onChangeText={setInput}
-            placeholder="새 닉네임 입력"
-            placeholderTextColor={colors.textMuted}
-            maxLength={MAX_NICKNAME_LENGTH}
-            autoFocus
-          />
-          <Button title="저장" size="sm" onPress={save} loading={saving} />
-          <Button title="취소" size="sm" variant="outline" onPress={() => setEditing(false)} disabled={saving} />
-        </View>
-      ) : (
-        <Button title="닉네임 변경하기" variant="soft" size="sm" onPress={startEditing} style={styles.editBtn} />
-      )}
+    <View style={styles.editBox}>
+      <TextInput
+        style={styles.input}
+        value={input}
+        onChangeText={setInput}
+        placeholder="새 닉네임 입력"
+        placeholderTextColor={colors.tabInactive}
+        maxLength={MAX_NICKNAME_LENGTH}
+        autoFocus
+      />
+      <View style={styles.editRow}>
+        <Button title="취소" size="sm" variant="outline" onPress={() => setEditing(false)} disabled={saving} style={styles.flex} />
+        <Button title="저장" size="sm" variant="dark" onPress={save} loading={saving} style={styles.flex} />
+      </View>
+    </View>
+  );
+}
+
+function LemonStat({ label, value }) {
+  return (
+    <View style={styles.lemonStat}>
+      <Text style={styles.lemonStatValue}>{value}</Text>
+      <Text style={styles.lemonStatLabel}>{label}</Text>
     </View>
   );
 }
@@ -68,6 +76,7 @@ export default function MyPageScreen() {
   const insets = useSafeAreaInsets();
   const { user, updateUser, signOut } = useAuth();
   const { lemon } = useLemon();
+  const nickname = user?.nickname || '닉네임 없음';
 
   const confirmLogout = () => {
     Alert.alert('로그아웃', '로그아웃 하시겠습니까?', [
@@ -78,34 +87,43 @@ export default function MyPageScreen() {
 
   return (
     <View style={styles.container}>
-      <TabHeader title="마이페이지" />
+      <TabHeader eyebrow="MY PAGE" title="마이페이지" />
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + TAB_BAR_SPACE }]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <View style={[styles.card, styles.profileCard]}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarEmoji}>👤</Text>
+            <Text style={styles.avatarText}>{nickname.charAt(0).toUpperCase()}</Text>
           </View>
-          <Text style={styles.nickname}>{user?.nickname || '닉네임 없음'}</Text>
-          <Text style={styles.email}>{user?.email ?? ''}</Text>
+          <View style={styles.profileText}>
+            <Text style={styles.nickname} numberOfLines={1}>{nickname}</Text>
+            <Text style={styles.email} numberOfLines={1}>{user?.email ?? ''}</Text>
+          </View>
         </View>
 
         {lemon && (
           <View style={styles.lemonCard}>
-            <Text style={styles.lemonLabel}>🍋 보유 레몬</Text>
-            <Text style={styles.lemonCount}>{lemon.lemonCount}개</Text>
-            <Text style={styles.lemonSub}>오늘 {lemon.usedToday}/{lemon.maxDaily}회 사용</Text>
+            <Text style={styles.lemonLabel}>🍋 오늘의 레몬</Text>
+            <View style={styles.lemonStats}>
+              <LemonStat label="남은 레몬" value={lemon.lemonCount} />
+              <LemonStat label="오늘 사용" value={lemon.usedToday} />
+              <LemonStat label="하루 한도" value={lemon.maxDaily} />
+            </View>
+            <Text style={styles.lemonSub}>레몬은 매일 자정에 다시 채워져요.</Text>
           </View>
         )}
 
-        <NicknameEditor
-          nickname={user?.nickname}
-          onSaved={(nickname) => updateUser({ nickname })}
-        />
-
-        <Button title="로그아웃" variant="danger" onPress={confirmLogout} style={styles.logout} />
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>계정</Text>
+          <NicknameEditor
+            nickname={user?.nickname}
+            onSaved={(next) => updateUser({ nickname: next })}
+          />
+          <Button title="로그아웃" icon="log-out" variant="danger" onPress={confirmLogout} />
+        </View>
       </ScrollView>
     </View>
   );
@@ -113,53 +131,45 @@ export default function MyPageScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: 20, gap: 16 },
+  flex: { flex: 1 },
+  scroll: { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 20,
+    padding: 18,
     gap: 12,
   },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  profileCard: { alignItems: 'center', padding: 28, gap: 8 },
+  cardTitle: { fontSize: 18, lineHeight: 26, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
+  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primarySoft,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
   },
-  avatarEmoji: { fontSize: 36 },
-  nickname: { fontSize: 20, fontWeight: '800', color: colors.text },
+  avatarText: { fontSize: 24, fontFamily: fonts.serif, fontWeight: '700', color: colors.textInverse },
+  profileText: { flex: 1, gap: 2 },
+  nickname: { fontSize: 22, lineHeight: 30, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
   email: { fontSize: 13, color: colors.textMuted },
   lemonCard: {
     backgroundColor: colors.lemonSoft,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.lemonBorder,
-    padding: 20,
-    alignItems: 'center',
-    gap: 4,
+    padding: 18,
+    gap: 14,
   },
-  lemonLabel: { fontSize: 14, fontWeight: '700', color: colors.lemonText },
-  lemonCount: { fontSize: 32, fontWeight: '900', color: colors.lemonText },
+  lemonLabel: { fontSize: 13, fontWeight: '700', color: colors.lemonText },
+  lemonStats: { flexDirection: 'row' },
+  lemonStat: { flex: 1, gap: 2 },
+  lemonStatValue: { fontSize: 28, lineHeight: 36, fontFamily: fonts.serif, fontWeight: '700', color: colors.lemonText },
+  lemonStatLabel: { fontSize: 12, color: colors.lemonTextSub, fontWeight: '500' },
   lemonSub: { fontSize: 12, color: colors.lemonTextSub },
-  editRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  input: {
-    flex: 1,
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.text,
-  },
-  editBtn: { paddingVertical: 12 },
-  logout: { marginTop: 8, paddingVertical: 16, borderRadius: 14 },
+  editBox: { gap: 10 },
+  editRow: { flexDirection: 'row', gap: 8 },
+  input: { ...inputStyle, backgroundColor: colors.background },
 });

@@ -1,7 +1,16 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../theme';
+import { Feather } from '@expo/vector-icons';
+import { colors, fonts, radius } from '../../theme';
 import Button from './Button';
+
+function IconBox({ icon }) {
+  return (
+    <View style={styles.iconBox}>
+      <Feather name={icon} size={24} color={colors.textSecondary} />
+    </View>
+  );
+}
 
 /** 화면 전체 로딩 */
 export function LoadingView({ message, style }) {
@@ -17,20 +26,21 @@ export function LoadingView({ message, style }) {
 export function ErrorView({ message, actionLabel = '다시 시도', onAction, style }) {
   return (
     <View style={[styles.centered, style]}>
-      <Text style={styles.emoji}>😥</Text>
-      <Text style={styles.errorText}>{message}</Text>
-      {!!onAction && <Button title={actionLabel} onPress={onAction} size="sm" style={styles.action} />}
+      <IconBox icon="alert-circle" />
+      <Text style={styles.title}>{message}</Text>
+      {!!onAction && <Button title={actionLabel} onPress={onAction} size="sm" variant="dark" style={styles.action} />}
     </View>
   );
 }
 
-/** 빈 목록 안내 */
-export function EmptyView({ emoji, title, hint, style }) {
+/** 빈 목록 안내 (icon 은 Feather 아이콘 이름) */
+export function EmptyView({ icon = 'inbox', title, hint, actionLabel, onAction, style }) {
   return (
     <View style={[styles.empty, style]}>
-      {!!emoji && <Text style={styles.emoji}>{emoji}</Text>}
-      <Text style={styles.emptyTitle}>{title}</Text>
+      <IconBox icon={icon} />
+      <Text style={styles.title}>{title}</Text>
       {!!hint && <Text style={styles.hint}>{hint}</Text>}
+      {!!onAction && <Button title={actionLabel} onPress={onAction} size="sm" style={styles.action} />}
     </View>
   );
 }
@@ -44,10 +54,19 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 12,
   },
-  empty: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 8 },
-  emoji: { fontSize: 44 },
-  emptyTitle: { fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center' },
-  hint: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
-  errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
-  action: { marginTop: 4, paddingHorizontal: 24 },
+  empty: { alignItems: 'center', paddingTop: 64, paddingHorizontal: 24, gap: 10 },
+  iconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: radius.lg,
+    backgroundColor: colors.backgroundSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  title: { fontSize: 18, lineHeight: 26, fontFamily: fonts.serif, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  hint: { fontSize: 13, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
+  action: { marginTop: 8 },
 });

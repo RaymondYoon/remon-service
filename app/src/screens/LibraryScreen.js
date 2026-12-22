@@ -8,17 +8,51 @@ import { EmptyView, ErrorView, LoadingView } from '../components/common/StateVie
 import TabHeader from '../components/common/TabHeader';
 import { ALL_FILTER, LIBRARY_FILTERS, READING_STATUS } from '../constants/library';
 import { ROUTES } from '../constants/routes';
+import { useAuth } from '../context/AuthContext';
 import useAsyncData from '../hooks/useAsyncData';
 import useRefreshOnFocus from '../hooks/useRefreshOnFocus';
-import { colors } from '../theme';
+import { colors, fonts, radius, TAB_BAR_SPACE } from '../theme';
 
 const fetchLibrary = async () => {
   const { data } = await getMyLibrary();
   return Array.isArray(data) ? data : [];
 };
 
+const countBy = (library, status) => library.filter((item) => item.status === status).length;
+
+/** 서재 요약: 담은 책 / 읽는 중 / 완독 / 완독률 */
+function LibraryStats({ library }) {
+  const total = library.length;
+  const done = countBy(library, 'DONE');
+  const rate = total > 0 ? Math.round((done / total) * 100) : 0;
+  const stats = [
+    { label: '담은 책', value: total },
+    { label: '읽는 중', value: countBy(library, 'READING') },
+    { label: '완독', value: done },
+  ];
+  return (
+    <View style={styles.stats}>
+      <View style={styles.statRow}>
+        {stats.map((stat) => (
+          <View key={stat.label} style={styles.stat}>
+            <Text style={styles.statValue}>{stat.value}</Text>
+            <Text style={styles.statLabel}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.rateRow}>
+        <View style={styles.rateTrack}>
+          <View style={[styles.rateFill, { width: `${rate}%` }]} />
+        </View>
+        <Text style={styles.rateText}>완독률 {rate}%</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function LibraryScreen({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [filter, setFilter] = useState(ALL_FILTER);
   const { data, loading, error, refreshing, refresh, reload } = useAsyncData(
     fetchLibrary, [], { errorMessage: '서재를 불러오지 못했습니다.' },
@@ -40,9 +74,10 @@ export default function LibraryScreen({ navigation }) {
       <BookCard
         title={item.title}
         coverImageUrl={item.coverImageUrl}
+        genre={item.genre}
         badge={status}
-        subtitle={`✍️ ${item.author || '익명'}`}
-        caption={item.lastReadPage > 0 ? `마지막 ${item.lastReadPage + 1}페이지` : null}
+        subtitle={item.author || '익명'}
+        caption={item.lastReadPage > 0 ? `${item.lastReadPage + 1}쪽부터 이어 읽기` : null}
         onPress={() => navigation.navigate(ROUTES.READ, {
           bookId: item.bookId,
           initialPage: item.lastReadPage,
@@ -59,10 +94,18 @@ export default function LibraryScreen({ navigation }) {
         data={visibleItems}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16 }]}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + TAB_BAR_SPACE }]}
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+        ListHeaderComponent={library.length > 0 ? <LibraryStats library={library} /> : null}
         ListEmptyComponent={(
-          <EmptyView emoji="📭" title="서재가 비어있어요" hint="책을 읽으면 자동으로 추가됩니다" />
+          <EmptyView
+            icon="book-open"
+            title={library.length === 0 ? '아직 담은 책이 없어요' : '이 상태의 책이 없어요'}
+            hint={library.length === 0 ? '책을 읽기 시작하면 여기에 모여요.' : undefined}
+            actionLabel="책 둘러보기"
+            onAction={library.length === 0 ? () => navigation.navigate(ROUTES.HOME) : undefined}
+          />
         )}
       />
     );
@@ -71,16 +114,11 @@ export default function LibraryScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <TabHeader
-        emoji="📚"
-        title="내 서재"
-        right={<Text style={styles.count}>{library.length}권</Text>}
+        eyebrow="MY LIBRARY"
+        title={user?.nickname ? `${user.nickname}님의 서재` : '내 서재'}
+        sub="담아 둔 책과 읽던 책을 한곳에서"
       />
-      <FilterChips
-        options={LIBRARY_FILTERS}
-        selected={filter}
-        onSelect={setFilter}
-        style={styles.filters}
-      />
+      <FilterChips options={LIBRARY_FILTERS} selected={filter} onSelect={setFilter} />
       {renderBody()}
     </View>
   );
@@ -88,7 +126,22 @@ export default function LibraryScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  count: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-  filters: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  list: { flexGrow: 1, padding: 16, gap: 12 },
+  list: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 4, gap: 12 },
+  stats: {
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 18,
+    gap: 16,
+    marginBottom: 4,
+  },
+  statRow: { flexDirection: 'row' },
+  stat: { flex: 1, gap: 2 },
+  statValue: { fontSize: 26, lineHeight: 34, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
+  statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '500' },
+  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rateTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.backgroundSubtle, overflow: 'hidden' },
+  rateFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  rateText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
 });

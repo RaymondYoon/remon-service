@@ -9,6 +9,13 @@ export const READER_LAYOUT = {
   minCharsPerPage: 200,
 };
 
+/** 글자 크기에 맞춘 뷰어 레이아웃 (줄 간격은 글자 크기의 1.75배) */
+export const readerLayout = (fontSize = READER_LAYOUT.fontSize) => ({
+  ...READER_LAYOUT,
+  fontSize,
+  lineHeight: Math.round(fontSize * 1.75),
+});
+
 export function estimateCharsPerPage(pageWidth, pageHeight, layout = READER_LAYOUT) {
   const contentWidth = pageWidth - layout.horizontalPadding * 2;
   const charsPerLine = Math.floor(contentWidth / (layout.fontSize * layout.charWidthRatio));

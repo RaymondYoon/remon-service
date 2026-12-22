@@ -1,20 +1,15 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, HIT_SLOP, shadow } from '../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme';
+import IconButton from './IconButton';
 
 /** 스택 화면 상단 헤더 (뒤로가기 + 제목, 오른쪽 슬롯). 상단 SafeArea 는 화면 컨테이너에서 처리한다. */
-export default function StackHeader({ title, onBack, right, align = 'center' }) {
+export default function StackHeader({ title, onBack, right, align = 'center', transparent = false }) {
   return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={onBack}
-        hitSlop={HIT_SLOP}
-        style={styles.side}
-        accessibilityRole="button"
-        accessibilityLabel="뒤로 가기"
-      >
-        <Text style={styles.backArrow}>←</Text>
-      </TouchableOpacity>
+    <View style={[styles.header, transparent && styles.transparent]}>
+      <View style={styles.side}>
+        <IconButton icon="arrow-left" onPress={onBack} label="뒤로 가기" outline />
+      </View>
       <Text style={[styles.title, { textAlign: align }]} numberOfLines={1}>{title}</Text>
       <View style={[styles.side, styles.right]}>{right}</View>
     </View>
@@ -23,18 +18,15 @@ export default function StackHeader({ title, onBack, right, align = 'center' }) 
 
 const styles = StyleSheet.create({
   header: {
-    height: 52,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    gap: 12,
     backgroundColor: colors.background,
-    ...shadow(1),
   },
-  side: { minWidth: 32 },
+  transparent: { backgroundColor: 'transparent' },
+  side: { minWidth: 40 },
   right: { alignItems: 'flex-end' },
-  backArrow: { fontSize: 22, color: colors.primary, fontWeight: '700' },
-  title: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
+  title: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
 });
