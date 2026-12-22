@@ -46,8 +46,9 @@ function setRealVh() {
  * @param {boolean} options.ready       본문 로딩이 끝났는지 (false 면 분할하지 않음)
  * @param {string}  options.storageKey  마지막 페이지가 저장된 localStorage 키
  * @param {number|null} options.initialPage  라우터 state 로 받은 시작 페이지
+ * @param {number}  [options.fontSize]  본문 글자 크기 — 바뀌면 다시 나눈다 (읽던 위치는 진행률로 유지)
  */
-export default function usePagination({ content, ready, storageKey, initialPage }) {
+export default function usePagination({ content, ready, storageKey, initialPage, fontSize }) {
   const [pages, setPages] = useState([]);
   const [pagesReady, setPagesReady] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
@@ -126,7 +127,7 @@ export default function usePagination({ content, ready, storageKey, initialPage 
     return () => {
       cancelled = true;
     };
-  }, [content, dim, ready, storageKey, initialPage]);
+  }, [content, dim, ready, storageKey, initialPage, fontSize]);
 
   // 모바일 주소창 높이 변화 대응 (--real-vh)
   useEffect(() => {

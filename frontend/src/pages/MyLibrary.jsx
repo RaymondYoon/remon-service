@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useMemo } from "react";
-import DefaultCover from "../components/DefaultCover";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { BookOpen, Library, Trash2, BookMarked, BookCheck, Compass, CloudOff } from "lucide-react";
+import BookCard from "../components/BookCard";
+import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
+import PageHeader from "../components/ui/PageHeader";
+import BentoCard from "../components/ui/BentoCard";
+import SegmentedTabs from "../components/ui/SegmentedTabs";
+import Reveal from "../components/ui/Reveal";
+import EmptyState from "../components/ui/EmptyState";
 import { getMyLibrary, updateBookStatus, deleteFromLibrary } from "../api/bookApi";
 import { getUser } from "../utils/auth";
 import "./MyLibrary.css";
@@ -42,7 +49,7 @@ const MyLibrary = () => {
           libraryId: item.id,
           title: item.title,
           author: item.author,
-          coverImage: item.coverImageUrl,
+          coverImageUrl: item.coverImageUrl,
           genre: item.genre,
           status: item.status,
           lastReadPage: item.lastReadPage ?? 0,
@@ -90,126 +97,103 @@ const MyLibrary = () => {
     [books, activeTab]
   );
 
-  return (
-    <div className="library-container">
-      <div className="library-header">
-        <h2 className="library-title">
-          {user?.nickname ? `${user.nickname}님의 서재` : "내 서재"}
-        </h2>
-        <p className="library-sub">담아둔 책들을 모아 볼 수 있어요</p>
-      </div>
+  const countOf = (key) => (key === "ALL" ? books.length : books.filter((b) => b.status === key).length);
+  const doneCount = countOf("DONE");
+  const donePct = books.length ? Math.round((doneCount / books.length) * 100) : 0;
 
-      <div className="library-stats">
-        <div className="stat-card">
-          <span className="stat-num">{books.length}</span>
-          <span className="stat-label">전체</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-num">{books.filter(b => b.status === "READING").length}</span>
-          <span className="stat-label">읽는 중</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-num">{books.filter(b => b.status === "DONE").length}</span>
-          <span className="stat-label">완독</span>
-        </div>
-      </div>
+  const STATS = [
+    { key: "ALL", label: "담은 책", icon: Library },
+    { key: "READING", label: "읽는 중", icon: BookOpen },
+    { key: "DONE", label: "완독", icon: BookCheck },
+  ];
 
-      <div className="library-tabs">
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            className={`library-tab${activeTab === tab.key ? " library-tab--active" : ""}`}
-            onClick={() => setActiveTab(tab.key)}
-          >
-            {tab.label}
-            {tab.key !== "ALL" && (
-              <span className="library-tab-count">
-                {books.filter(b => b.status === tab.key).length}
-              </span>
-            )}
-          </button>
+  const footer = (book) => (
+    <>
+      <select
+        className="select"
+        value={book.status}
+        disabled={statusUpdating.has(book.id)}
+        onChange={(e) => handleStatusChange(book.id, e.target.value)}
+        aria-label={`${book.title} 독서 상태`}
+      >
+        {STATUS_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
+      </select>
+      <button
+        type="button"
+        className="icon-btn icon-btn--sm"
+        onClick={() => handleDelete(book.id)}
+        aria-label={`${book.title} 서재에서 삭제`}
+        title="서재에서 삭제"
+      >
+        <Trash2 size={15} />
+      </button>
+    </>
+  );
+
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="My Library"
+        title={user?.nickname ? `${user.nickname}님의 서재` : "내 서재"}
+        sub="담아 둔 책과 읽던 책을 한곳에서"
+      />
+
+      <section className="library-stats">
+        {STATS.map(({ key, label, icon: Icon }, i) => (
+          <BentoCard key={key} className="library-stat rise" style={{ "--rise-delay": `${i * 60}ms` }}>
+            <span className="library-stat-label"><Icon size={14} /> {label}</span>
+            <span className="library-stat-num">{loading ? "–" : countOf(key)}</span>
+          </BentoCard>
+        ))}
+        <BentoCard className="library-stat library-stat--progress rise" style={{ "--rise-delay": "180ms" }}>
+          <span className="library-stat-label"><BookMarked size={14} /> 완독률</span>
+          <span className="library-stat-num">{loading ? "–" : `${donePct}%`}</span>
+          <span className="library-progress" aria-hidden="true">
+            <span className="library-progress-fill" style={{ width: `${donePct}%` }} />
+          </span>
+        </BentoCard>
+      </section>
+
+      <div className="library-toolbar">
+        <SegmentedTabs
+          ariaLabel="독서 상태"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={TABS.map((t) => ({ value: t.key, label: t.label, count: t.key === "ALL" ? null : countOf(t.key) }))}
+        />
       </div>
 
-      <section className="library-section">
-        {loading && (
-          <div className="library-state">
-            <div className="library-spinner" />
-            <p>불러오는 중...</p>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="library-state library-error">
-            <p>😥 {error}</p>
-          </div>
-        )}
-
-        {!loading && !error && filteredBooks.length === 0 && (
-          <div className="library-state">
-            <p className="library-empty-msg">
-              {activeTab === "ALL"
-                ? "아직 담은 책이 없어요."
-                : `${TABS.find(t => t.key === activeTab)?.label} 책이 없어요.`}
-            </p>
-            {activeTab === "ALL" && (
-              <div className="library-empty-action">
-                <button className="library-browse-btn" onClick={() => navigate("/")}>
-                  책 둘러보기
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {!loading && !error && filteredBooks.length > 0 && (
-          <div className="lib-grid">
-            {filteredBooks.map((book) => (
-              <div key={book.id} className="lib-card">
-                <div
-                  className="lib-cover"
-                  style={book.coverImage ? { backgroundImage: `url(${book.coverImage})` } : {}}
-                >
-                  {!book.coverImage && <DefaultCover title={book.title} genre={book.genre} />}
-                  <button
-                    className="lib-delete-btn"
-                    onClick={() => handleDelete(book.id)}
-                    title="서재에서 삭제"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="lib-info">
-                  <h3 className="lib-title">{book.title}</h3>
-                  <p className="lib-author">{book.author}</p>
-                </div>
-
-                <div className="lib-status-row">
-                  <select
-                    className="status-select"
-                    value={book.status}
-                    disabled={statusUpdating.has(book.id)}
-                    onChange={(e) => handleStatusChange(book.id, e.target.value)}
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <Link
-                  to={`/book/${book.id}/read`}
-                  state={{ from: location.pathname, lastReadPage: book.lastReadPage }}
-                  className="lib-detail-btn"
-                >
-                  이어서 보기
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {loading ? (
+        <BookGridSkeleton count={5} />
+      ) : error ? (
+        <EmptyState icon={CloudOff} title={error} />
+      ) : filteredBooks.length === 0 ? (
+        <EmptyState
+          icon={Library}
+          title={activeTab === "ALL" ? "아직 담은 책이 없어요" : `${TABS.find((t) => t.key === activeTab)?.label} 책이 없어요`}
+          desc={activeTab === "ALL" ? "마음에 드는 책을 서재에 담거나 읽기 시작하면 여기에 모여요." : undefined}
+          action={activeTab === "ALL" && (
+            <button type="button" className="btn btn--primary" onClick={() => navigate("/explore")}>
+              <Compass size={16} /> 책 둘러보기
+            </button>
+          )}
+        />
+      ) : (
+        <BookGrid>
+          {filteredBooks.map((book, i) => (
+            <Reveal key={book.id} delay={revealDelay(i)}>
+              <BookCard
+                book={book}
+                to={`/book/${book.id}/read`}
+                linkState={{ from: location.pathname, lastReadPage: book.lastReadPage }}
+                footer={footer(book)}
+              />
+            </Reveal>
+          ))}
+        </BookGrid>
+      )}
     </div>
   );
 };

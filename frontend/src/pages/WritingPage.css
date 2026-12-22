@@ -1,20 +1,22 @@
 .writing-container {
-  max-width: 720px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 24px 20px 120px;
+  padding: 20px 20px 120px;
 }
 
 /* ─── 상단 진행 상태 (스크롤해도 따라온다) ─── */
 .writing-status {
   position: sticky;
-  top: 72px;
+  top: calc(var(--header-h) + 10px);
   z-index: 5;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+  background: var(--color-glass-strong);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--color-glass-border);
   border-radius: var(--radius-lg);
   padding: 16px 20px;
   margin-bottom: 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-md);
   transition: background-color 0.3s, border-color 0.3s;
 }
 
@@ -44,18 +46,18 @@
 }
 
 .writing-bar {
-  height: 6px;
+  height: 4px;
   margin-top: 12px;
-  background: var(--color-border);
-  border-radius: 3px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
 .writing-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #f0c75e, #e0ad3c);
-  border-radius: 3px;
-  transition: width 0.2s ease;
+  background: var(--color-primary);
+  border-radius: inherit;
+  transition: width 0.4s var(--ease-out);
 }
 
 .writing-status-foot {
@@ -67,6 +69,9 @@
 }
 
 .writing-minimize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
   padding: 6px 14px;
   border: 1px solid var(--color-border-input);
@@ -91,23 +96,25 @@
 }
 
 .writing-cta {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
   margin-top: 14px;
   padding: 13px 0;
   border: none;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, #f0c75e, #e0ad3c);
-  color: #3a2c05;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 6px 18px -8px var(--color-primary);
 }
 
 .writing-cta:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(224, 173, 60, 0.35);
+  background: var(--color-primary-dark);
 }
 
 .writing-cta--retry {
@@ -125,18 +132,19 @@
 .writing-paper {
   background: var(--color-read-page);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 48px 44px 56px;
+  border-radius: var(--radius-xl);
+  padding: 56px clamp(24px, 6vw, 64px) 64px;
   min-height: 50vh;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-md);
   transition: background-color 0.3s, border-color 0.3s;
 }
 
 .writing-title {
   margin: 0 0 36px;
-  font-family: 'Nanum Myeongjo', Georgia, serif;
-  font-size: 28px;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 3.4vw, 34px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
   line-height: 1.4;
   color: var(--color-read-title);
   text-align: center;
@@ -145,8 +153,8 @@
 }
 
 .writing-para {
-  margin: 0 0 1.4em;
-  font-family: 'Nanum Myeongjo', Georgia, serif;
+  margin: 0 0 1em;
+  font-family: var(--font-serif);
   font-size: 17px;
   line-height: 1.95;
   color: var(--color-read-text);
@@ -166,7 +174,7 @@
 .writing-fin {
   margin: 32px 0 0;
   text-align: center;
-  font-family: 'Nanum Myeongjo', Georgia, serif;
+  font-family: var(--font-serif);
   color: var(--color-read-page-num);
   letter-spacing: 0.2em;
 }
@@ -178,7 +186,7 @@
   height: 1.1em;
   margin-left: 2px;
   vertical-align: text-bottom;
-  background: #e0ad3c;
+  background: var(--color-primary);
   animation: writing-blink 1s steps(2, start) infinite;
 }
 
@@ -189,9 +197,12 @@
 }
 
 .writing-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 6;
   padding: 10px 18px;
@@ -202,7 +213,7 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-lg);
 }
 
 @keyframes writing-blink {
@@ -227,7 +238,7 @@
 
 @media (max-width: 640px) {
   .writing-container { padding: 16px 12px 100px; }
-  .writing-status { top: 64px; padding: 14px 16px; }
+  .writing-status { top: calc(var(--header-h) + 6px); padding: 14px 16px; }
   .writing-paper { padding: 32px 22px 40px; }
   .writing-title { font-size: 23px; margin-bottom: 28px; }
   .writing-para { font-size: 16px; line-height: 1.9; }

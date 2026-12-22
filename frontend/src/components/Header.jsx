@@ -1,34 +1,124 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { clearAuth, isLoggedIn } from "../utils/auth";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import {
+  Bell, Moon, Sun, Sparkles, User, LogIn, House, Compass, Rss, Library, BookOpen,
+  MessageSquareText, UserPlus, BookCheck,
+} from "lucide-react";
+import { isLoggedIn, getUser } from "../utils/auth";
 import { getLemonInfo } from "../api/userApi";
 import { getNotifications, getUnreadCount, markAsRead, markAllAsRead } from "../api/notificationApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
+import { useTheme } from "../hooks/useTheme";
 import "./Header.css";
 
-const Header = ({ theme, toggleTheme }) => {
+// 데스크톱 상단 탭 / 모바일 하단 탭 — 로그인 여부에 따라 노출
+const NAV_ITEMS = [
+  { to: "/", label: "홈", icon: House, end: true },
+  { to: "/explore", label: "둘러보기", icon: Compass },
+  { to: "/feed", label: "피드", icon: Rss, auth: true },
+  { to: "/library", label: "서재", icon: Library, auth: true },
+  { to: "/my-books", label: "내 책", icon: BookOpen, auth: true },
+];
+
+// 책 뷰어·집필 화면은 화면을 넓게 써야 해서 하단 탭을 숨긴다
+const HIDE_BOTTOM_NAV = [/^\/book\/[^/]+\/read/, /^\/writing\//];
+
+const NOTI_ICON = { REVIEW: MessageSquareText, FOLLOW: UserPlus, BOOK_GENERATED: BookCheck };
+
+const isActivePath = (pathname, item) =>
+  item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`);
+
+/** 데스크톱 상단 탭 — 현재 위치를 pill 인디케이터가 따라간다 */
+const DesktopNav = ({ items, pathname }) => {
+  const refs = useRef({});
+  const [indicator, setIndicator] = useState(null);
+  const active = items.find((item) => isActivePath(pathname, item));
+
+  useLayoutEffect(() => {
+    const el = active && refs.current[active.to];
+    setIndicator(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+  }, [active, items.length]);
+
+  return (
+    <nav className="topnav" aria-label="주요 메뉴">
+      {indicator && (
+        <span
+          className="topnav-indicator"
+          style={{ width: indicator.w, transform: `translateX(${indicator.x}px)` }}
+          aria-hidden="true"
+        />
+      )}
+      {items.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          ref={(el) => { refs.current[item.to] = el; }}
+          state={item.to === "/" ? { refresh: true } : undefined}
+          className={({ isActive }) => `topnav-link${isActive ? " topnav-link--active" : ""}`}
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+};
+
+/** 모바일 하단 플로팅 탭 바 */
+const BottomNav = ({ loggedIn, pathname, onGenerateClick }) => {
+  const items = loggedIn
+    ? [NAV_ITEMS[0], NAV_ITEMS[1], { to: "/generate", label: "만들기", icon: Sparkles, primary: true }, NAV_ITEMS[3], { to: "/mypage", label: "마이", icon: User }]
+    : [NAV_ITEMS[0], NAV_ITEMS[1], { to: "/login", label: "로그인", icon: LogIn }];
+
+  return (
+    <nav className="bottomnav" aria-label="하단 메뉴">
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = isActivePath(pathname, item);
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            state={item.to === "/" ? { refresh: true } : undefined}
+            onClick={item.primary ? onGenerateClick : undefined}
+            className={`bottomnav-link${active ? " bottomnav-link--active" : ""}${item.primary ? " bottomnav-link--primary" : ""}`}
+            aria-current={active ? "page" : undefined}
+          >
+            <span className="bottomnav-icon">
+              <Icon size={item.primary ? 22 : 21} strokeWidth={active || item.primary ? 2.3 : 1.9} />
+            </span>
+            <span className="bottomnav-label">{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+};
+
+const Header = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { theme, toggleTheme } = useTheme();
   const [loggedIn, setLoggedIn] = useState(() => isLoggedIn());
   const { status, restore } = useBookGeneration();
   const showToast = useToast();
 
-  // navigation마다 로그인 상태 재계산 (navigate 후 stale 방지)
-  useEffect(() => {
-    setLoggedIn(isLoggedIn());
-  }, [pathname]);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [notiOpen, setNotiOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [lemonCount, setLemonCount] = useState(null);
   const notiRef = useRef(null);
+  const user = loggedIn ? getUser() : null;
 
-  const closeMenu = () => setMenuOpen(false);
+  // navigation마다 로그인 상태 재계산 (navigate 후 stale 방지)
+  useEffect(() => {
+    setLoggedIn(isLoggedIn());
+    setNotiOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
-    if (!loggedIn) return;
+    if (!loggedIn) return undefined;
     const fetchUnread = () => {
       getUnreadCount().then(setUnreadCount).catch(() => {});
     };
@@ -38,7 +128,7 @@ const Header = ({ theme, toggleTheme }) => {
   }, [loggedIn]);
 
   useEffect(() => {
-    if (!loggedIn) return;
+    if (!loggedIn) return undefined;
     const fetchLemon = () => {
       getLemonInfo()
         .then((res) => setLemonCount(res.data.lemonCount))
@@ -47,18 +137,21 @@ const Header = ({ theme, toggleTheme }) => {
     fetchLemon();
     const interval = setInterval(fetchLemon, 60000);
     return () => clearInterval(interval);
-  }, [loggedIn]);
+    // 책 생성 상태가 바뀌면(시작·실패 환불) 레몬 수를 바로 다시 읽는다
+  }, [loggedIn, status]);
 
   useEffect(() => {
+    if (!notiOpen) return undefined;
     const handleClickOutside = (e) => {
-      if (notiRef.current && !notiRef.current.contains(e.target)) {
-        setNotiOpen(false);
-      }
+      if (notiRef.current && !notiRef.current.contains(e.target)) setNotiOpen(false);
     };
-    if (notiOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const handleKey = (e) => e.key === "Escape" && setNotiOpen(false);
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [notiOpen]);
 
   const handleNotiOpen = async () => {
@@ -74,9 +167,7 @@ const Header = ({ theme, toggleTheme }) => {
   const handleMarkAsRead = async (id) => {
     try {
       await markAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch {}
   };
@@ -90,148 +181,128 @@ const Header = ({ theme, toggleTheme }) => {
   };
 
   const handleNotiClick = async (noti) => {
-    if (!noti.isRead) {
-      await handleMarkAsRead(noti.id);
-    }
+    if (!noti.isRead) await handleMarkAsRead(noti.id);
     setNotiOpen(false);
-    if (noti.type === "FOLLOW") {
-      navigate(`/profile/${noti.senderId}`);
-    } else if (noti.type === "REVIEW") {
-      navigate("/my-books");
-    }
+    if (noti.type === "FOLLOW") navigate(`/profile/${noti.senderId}`);
+    else if (noti.type === "REVIEW") navigate("/my-books");
+    else if (noti.type === "BOOK_GENERATED" && noti.bookId) navigate(`/book/${noti.bookId}`);
   };
 
-  const handleLogout = () => {
-    clearAuth();
-    closeMenu();
-    navigate("/login");
-  };
-
+  // 이미 만드는 중이면 생성 페이지 대신 진행 상황을 띄운다
   const handleGenerateClick = (e) => {
     if (status === "generating") {
       e.preventDefault();
       restore();
       showToast("현재 책을 만들고 있어요! 잠시만 기다려주세요.", "info");
-      closeMenu();
-    } else {
-      closeMenu();
     }
   };
+
+  const navItems = NAV_ITEMS.filter((item) => !item.auth || loggedIn);
+  const showBottomNav = !HIDE_BOTTOM_NAV.some((re) => re.test(pathname));
 
   return (
     <>
       <header className="header">
-        <Link to="/" className="logo" onClick={closeMenu}>
-          🍋 Remon
-        </Link>
+        <div className="header-bar">
+          <Link to="/" state={{ refresh: true }} className="logo" aria-label="Remon 홈">
+            <span className="logo-mark" aria-hidden="true">🍋</span>
+            <span className="logo-text">Remon</span>
+          </Link>
 
-        <div className="header-actions">
-          {loggedIn && lemonCount !== null && (
-            <span className="header-lemon-badge" title="오늘 남은 레몬">
-              🍋 {lemonCount}
-            </span>
-          )}
+          <DesktopNav items={navItems} pathname={pathname} />
 
-          <button
-            className="theme-toggle-btn"
-            onClick={toggleTheme}
-            aria-label="테마 전환"
-          >
-            {theme === "light" ? "🌙" : "☀️"}
-          </button>
+          <div className="header-actions">
+            {loggedIn && lemonCount !== null && (
+              <Link to="/mypage" className="header-lemon" title="오늘 남은 레몬">
+                <span aria-hidden="true">🍋</span>
+                <span className="header-lemon-num">{lemonCount}</span>
+              </Link>
+            )}
 
-          {loggedIn && (
-            <div className="noti-wrapper" ref={notiRef}>
-              <button
-                className="noti-btn"
-                onClick={handleNotiOpen}
-                aria-label="알림"
-              >
-                🔔
-                {unreadCount > 0 && (
-                  <span className="noti-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleTheme}
+              aria-label={theme === "light" ? "다크 모드로 전환" : "라이트 모드로 전환"}
+            >
+              {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
+            </button>
+
+            {loggedIn && (
+              <div className="noti-wrapper" ref={notiRef}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleNotiOpen}
+                  aria-label={unreadCount > 0 ? `알림 ${unreadCount}개` : "알림"}
+                  aria-expanded={notiOpen}
+                >
+                  <Bell size={19} />
+                  {unreadCount > 0 && (
+                    <span className="noti-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+                  )}
+                </button>
+
+                {notiOpen && (
+                  <div className="noti-dropdown">
+                    <div className="noti-header">
+                      <span className="noti-title">알림</span>
+                      {notifications.some((n) => !n.isRead) && (
+                        <button type="button" className="noti-read-all-btn" onClick={handleMarkAllAsRead}>
+                          모두 읽음
+                        </button>
+                      )}
+                    </div>
+                    <div className="noti-list">
+                      {notifications.length === 0 ? (
+                        <p className="noti-empty">새 알림이 없어요.</p>
+                      ) : (
+                        notifications.map((noti) => {
+                          const Icon = NOTI_ICON[noti.type] || Bell;
+                          return (
+                            <button
+                              type="button"
+                              key={noti.id}
+                              className={`noti-item${noti.isRead ? "" : " noti-item--unread"}`}
+                              onClick={() => handleNotiClick(noti)}
+                            >
+                              <span className="noti-icon"><Icon size={16} /></span>
+                              <span className="noti-content">
+                                <span className="noti-message">{noti.message}</span>
+                                <span className="noti-date">{noti.createdAt}</span>
+                              </span>
+                              {!noti.isRead && <span className="noti-dot" aria-hidden="true" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
                 )}
-              </button>
+              </div>
+            )}
 
-              {notiOpen && (
-                <div className="noti-dropdown">
-                  <div className="noti-header">
-                    <span className="noti-title">알림</span>
-                    {notifications.some((n) => !n.isRead) && (
-                      <button className="noti-read-all-btn" onClick={handleMarkAllAsRead}>
-                        전체 읽음
-                      </button>
-                    )}
-                  </div>
-                  <div className="noti-list">
-                    {notifications.length === 0 ? (
-                      <p className="noti-empty">알림이 없습니다.</p>
-                    ) : (
-                      notifications.map((noti) => (
-                        <div
-                          key={noti.id}
-                          className={`noti-item${noti.isRead ? "" : " noti-item--unread"}`}
-                          onClick={() => handleNotiClick(noti)}
-                        >
-                          <span className="noti-icon">
-                            {noti.type === "REVIEW" ? "📝" : noti.type === "FOLLOW" ? "👤" : "❤️"}
-                          </span>
-                          <div className="noti-content">
-                            <p className="noti-message">{noti.message}</p>
-                            <p className="noti-date">{noti.createdAt}</p>
-                          </div>
-                          {!noti.isRead && <span className="noti-dot" />}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <button
-            className="hamburger-btn"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="메뉴 열기"
-          >
-            ☰
-          </button>
+            {loggedIn ? (
+              <>
+                <Link to="/generate" className="btn btn--primary btn--sm header-create" onClick={handleGenerateClick}>
+                  <Sparkles size={16} /> 책 만들기
+                </Link>
+                <Link to="/mypage" className="header-avatar" aria-label="마이페이지">
+                  <span className="avatar">{user?.nickname?.charAt(0) || <User size={18} />}</span>
+                </Link>
+              </>
+            ) : (
+              <Link to="/login" className="btn btn--dark btn--sm header-login">
+                로그인
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* 오버레이 */}
-      {menuOpen && (
-        <div className="drawer-overlay" onClick={closeMenu} />
+      {showBottomNav && (
+        <BottomNav loggedIn={loggedIn} pathname={pathname} onGenerateClick={handleGenerateClick} />
       )}
-
-      {/* 슬라이드 드로어 */}
-      <nav className={`drawer ${menuOpen ? "drawer--open" : ""}`}>
-        <button className="drawer-close-btn" onClick={closeMenu} aria-label="메뉴 닫기">
-          ✕
-        </button>
-
-        <div className="drawer-links">
-          {loggedIn && (
-            <Link to="/generate" className="drawer-link drawer-link--generate" onClick={handleGenerateClick}>✨ 책 만들기</Link>
-          )}
-          <Link to="/" className="drawer-link" state={{ refresh: true }} onClick={closeMenu}>홈</Link>
-
-          {loggedIn ? (
-            <>
-              <Link to="/feed" className="drawer-link" onClick={closeMenu}>피드</Link>
-              <Link to="/my-books" className="drawer-link" onClick={closeMenu}>내 책</Link>
-              <Link to="/library" className="drawer-link" onClick={closeMenu}>내 서재</Link>
-              <Link to="/mypage" className="drawer-link" onClick={closeMenu}>🍋 마이페이지</Link>
-              <button className="logout-btn" onClick={handleLogout}>로그아웃</button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="drawer-link" onClick={closeMenu}>로그인</Link>
-            </>
-          )}
-        </div>
-      </nav>
     </>
   );
 };

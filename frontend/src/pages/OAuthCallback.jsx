@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { saveAuth } from "../utils/auth";
 import { exchangeOAuthCode } from "../api/userApi";
-import "./OAuthCallback.css";
+import { CircleAlert } from "lucide-react";
+import EmptyState from "../components/ui/EmptyState";
 
 /**
  * 카카오 OAuth 콜백 페이지 (단기 코드 교환 방식)
@@ -50,19 +51,19 @@ const OAuthCallback = () => {
 
   if (error) {
     return (
-      <div className="oauth-container">
-        <p className="oauth-error">{error}</p>
-        <button className="oauth-retry-btn" onClick={() => navigate("/login")}>
-          로그인 페이지로
-        </button>
+      <div className="page">
+        <EmptyState
+          icon={CircleAlert}
+          title={error}
+          action={<button type="button" className="btn btn--primary" onClick={() => navigate("/login")}>로그인 페이지로</button>}
+        />
       </div>
     );
   }
 
   return (
-    <div className="oauth-container">
-      <div className="oauth-spinner" />
-      <p>카카오 로그인 처리 중...</p>
+    <div className="page">
+      <EmptyState loading title="카카오 로그인 처리 중..." />
     </div>
   );
 };

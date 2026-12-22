@@ -1,35 +1,99 @@
+/* ─────────────────────────────────────────────────────────────
+   Remon 디자인 토큰
+   - 에디토리얼 톤: 라이트 #FAF9F6 미색 + #18181B 차콜 / 다크 #0C0C0E 먹색
+   - 포인트 컬러는 세이지 그린(--color-primary) 하나만 쓴다. 레몬색(--color-accent)은 레몬 경제 표시에만
+   - 새 색은 반드시 여기에 먼저 추가한다
+   ───────────────────────────────────────────────────────────── */
 :root {
-  --color-primary: #5b7e5a;
-  --color-primary-dark: #4a6a49;
+  color-scheme: light;
+
+  /* 포인트 (단 하나) */
+  --color-primary: #4f6f4e;
+  --color-primary-dark: #3e5a3d;
   --color-primary-light: #7fa87e;
-  --color-primary-bg: #f0f7ef;
-  --color-primary-border: #c8e0c6;
+  --color-primary-bg: #eef3ec;
+  --color-primary-border: #c9dac6;
+  --color-on-primary: #ffffff;
+  --color-glow: rgba(79, 111, 78, 0.16);
 
+  /* 레몬 경제 전용 */
   --color-accent: #f5c842;
+  --color-accent-bg: #fdf6dc;
+  --color-accent-ink: #6b5410;
 
-  --color-bg: #fafaf7;
+  /* 바탕 · 면 */
+  --color-bg: #faf9f6;
+  --color-bg-subtle: #f2f0eb;
   --color-card: #ffffff;
-  --color-card-hover: #f4f4f0;
-  --color-input-bg: #fafaf7;
-  --color-bg-subtle: #f0f0ec;
+  --color-card-hover: #f6f5f1;
+  --color-input-bg: #ffffff;
 
-  --color-text: #2c2c2c;
-  --color-text-secondary: #6b6b6b;
-  --color-text-muted: #8a8a8a;
+  /* 글자 */
+  --color-text: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-muted: #71717a;
+  --color-text-inverse: #faf9f6;
 
-  --color-border: #ebebeb;
-  --color-border-input: #d9d9d4;
-  --color-divider: #e4e4df;
+  /* 선 */
+  --color-border: #e7e5df;
+  --color-border-strong: #d6d3cb;
+  --color-border-input: #d6d3cb;
+  --color-divider: #ecebe5;
 
-  --color-error: #c0392b;
-  --color-error-bg: #fdf0f0;
-  --color-error-border: #e8c8c8;
+  /* 상태 */
+  --color-error: #b42318;
+  --color-error-bg: #fef3f2;
+  --color-error-border: #fecdca;
+  --color-success: #3e7b4f;
 
-  --color-header-bg: #ffffff;
-  --color-drawer-bg: #ffffff;
-  --color-overlay: rgba(0, 0, 0, 0.35);
+  /* 유리(글래스) 내비게이션 */
+  --color-glass: rgba(250, 249, 246, 0.72);
+  --color-glass-strong: rgba(255, 255, 255, 0.86);
+  --color-glass-border: rgba(24, 24, 27, 0.08);
 
-  --color-spinner-track: #e4e4df;
+  --color-header-bg: var(--color-glass);
+  --color-drawer-bg: var(--color-card);
+  --color-overlay: rgba(12, 12, 14, 0.4);
+  --color-spinner-track: #e7e5df;
+  --color-skeleton: #eeece6;
+  --color-skeleton-shine: #f7f6f2;
+  --color-cover-scrim: rgba(12, 12, 14, 0.55);
+
+  /* 그림자 */
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-md: 0 4px 16px -4px rgba(24, 24, 27, 0.08), 0 2px 4px rgba(24, 24, 27, 0.04);
+  --shadow-lg: 0 24px 48px -16px rgba(24, 24, 27, 0.18), 0 4px 12px rgba(24, 24, 27, 0.05);
+  --shadow-cover: 0 18px 36px -14px rgba(24, 24, 27, 0.35), 0 2px 6px rgba(24, 24, 27, 0.08);
+
+  /* 글꼴 */
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --font-serif: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+
+  /* 여백 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --page-max: 1200px;
+  --header-h: 60px;
+  --bottom-nav-h: 64px;
+
+  /* 모서리 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* 움직임 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.18s;
+  --dur: 0.35s;
 
   /* 독서 페이지 전용 */
   --color-read-bg: #dccfb8;
@@ -56,39 +120,56 @@
   --cover-thriller-a: #1f2a30; --cover-thriller-b: #3d5560; --cover-thriller-ink: #dfeaee;
   --cover-drama-a: #f6ecdf;    --cover-drama-b: #dcc0a0;    --cover-drama-ink: #523a22;
   --cover-noir-a: #18181b;     --cover-noir-b: #3f3f46;     --cover-noir-ink: #e4e4e7;
-
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-pill: 30px;
 }
 
 [data-theme="dark"] {
-  --color-primary-bg: #1e2e1e;
-  --color-primary-border: #2e4e2e;
+  color-scheme: dark;
 
-  --color-error-bg: #2d1a1a;
-  --color-error-border: #5a3030;
+  --color-primary: #9cc498;
+  --color-primary-dark: #b7d8b3;
+  --color-primary-light: #7fa87e;
+  --color-primary-bg: #16201a;
+  --color-primary-border: #2a3d2c;
+  --color-on-primary: #0c0c0e;
+  --color-glow: rgba(156, 196, 152, 0.14);
 
-  --color-bg: #121212;
-  --color-card: #1e1e1e;
-  --color-card-hover: #2a2a2a;
-  --color-input-bg: #2a2a2a;
-  --color-bg-subtle: #2d2d2d;
+  --color-accent-bg: #2a2412;
+  --color-accent-ink: #f5d76e;
 
-  --color-text: #e8e8e8;
-  --color-text-secondary: #aaaaaa;
-  --color-text-muted: #777777;
+  --color-bg: #0c0c0e;
+  --color-bg-subtle: #141417;
+  --color-card: #131316;
+  --color-card-hover: #1a1a1e;
+  --color-input-bg: #18181b;
 
-  --color-border: #333333;
-  --color-border-input: #444444;
-  --color-divider: #333333;
+  --color-text: #f4f4f5;
+  --color-text-secondary: #a1a1aa;
+  --color-text-muted: #8b8b94;
+  --color-text-inverse: #0c0c0e;
 
-  --color-header-bg: #1a1a1a;
-  --color-drawer-bg: #1a1a1a;
-  --color-overlay: rgba(0, 0, 0, 0.65);
+  --color-border: #232328;
+  --color-border-strong: #34343b;
+  --color-border-input: #34343b;
+  --color-divider: #1f1f24;
 
-  --color-spinner-track: #3a3a3a;
+  --color-error: #f97066;
+  --color-error-bg: #2a1515;
+  --color-error-border: #55201c;
+  --color-success: #8fd19e;
+
+  --color-glass: rgba(12, 12, 14, 0.7);
+  --color-glass-strong: rgba(24, 24, 27, 0.86);
+  --color-glass-border: rgba(255, 255, 255, 0.08);
+
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-spinner-track: #2a2a30;
+  --color-skeleton: #18181c;
+  --color-skeleton-shine: #222228;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px -4px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.7);
+  --shadow-cover: 0 18px 36px -14px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.4);
 
   /* 독서 페이지 전용 */
   --color-read-bg: #1c1614;

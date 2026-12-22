@@ -1,221 +1,51 @@
-.feed-page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 40px 20px;
-}
-
-.feed-header {
-  margin-bottom: 28px;
-}
-
-.feed-title {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--color-text);
-  margin: 0 0 8px;
-}
-
-.feed-subtitle {
-  font-size: 15px;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-.feed-loading {
-  text-align: center;
-  padding: 80px 20px;
-  color: var(--color-text-muted);
-  font-size: 15px;
-}
-
-/* 빈 상태 */
-.feed-empty {
-  text-align: center;
-  padding: 80px 20px;
-  color: var(--color-text-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.feed-empty-icon {
-  font-size: 48px;
-  margin-bottom: 4px;
-}
-
-.feed-empty-text {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.feed-empty-hint {
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-.feed-empty-btn {
-  margin-top: 8px;
-  padding: 10px 24px;
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-pill);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.feed-empty-btn:hover {
-  background: var(--color-primary-dark);
-}
-
-/* 팔로잉 작가 아바타 */
 .feed-authors {
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  padding-bottom: 16px;
-  margin-bottom: 24px;
-  scrollbar-width: none;
+  margin-bottom: var(--space-7);
 }
 
-.feed-authors::-webkit-scrollbar {
+.feed-author-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -8px;
+  padding: 4px 8px;
+}
+
+.feed-author-list::-webkit-scrollbar {
   display: none;
 }
 
-.feed-author-item {
+.feed-author {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  text-decoration: none;
+  width: 92px;
+  padding: 10px 4px;
+  border-radius: var(--radius-lg);
   flex-shrink: 0;
+  transition: background-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring);
 }
 
-.feed-author-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--color-primary-border);
-  transition: border-color 0.2s;
+.feed-author:hover {
+  background: var(--color-bg-subtle);
 }
 
-.feed-author-item:hover .feed-author-avatar {
-  border-color: var(--color-primary);
+.feed-author:active {
+  transform: scale(0.95);
 }
 
 .feed-author-name {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  max-width: 56px;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 책 그리드 */
-.feed-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 20px;
-}
-
-.feed-card {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: box-shadow 0.2s, border-color 0.2s;
-}
-
-.feed-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  border-color: var(--color-primary-border);
-}
-
-.feed-card-link {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  text-decoration: none;
-  color: inherit;
-}
-
-.feed-card-cover {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  background: #FFF9E6;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.feed-card-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.feed-card-emoji {
-  font-size: 40px;
-}
-
-.feed-card-body {
-  padding: 10px 12px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.feed-card-genre {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  width: fit-content;
-}
-
-.feed-card-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
-  margin: 0;
-  line-height: 1.4;
-}
-
-.feed-card-footer {
-  padding: 8px 12px 12px;
-  border-top: 1px solid var(--color-divider);
-}
-
-.feed-card-author {
+  max-width: 100%;
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  transition: color 0.2s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.feed-card-author:hover {
-  color: var(--color-primary);
+.feed-author-count {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: -4px;
 }

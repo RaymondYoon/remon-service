@@ -1,34 +1,121 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Search, Sparkles, ArrowRight, Flame, TrendingUp, Hash, PenLine, ImageIcon, Star, Eye, CloudOff, X,
+} from "lucide-react";
 import BookList from "../components/BookList";
+import BentoCard from "../components/ui/BentoCard";
+import SegmentedTabs from "../components/ui/SegmentedTabs";
+import Reveal from "../components/ui/Reveal";
+import EmptyState from "../components/ui/EmptyState";
+import DefaultCover, { GENRE_KEYS } from "../components/DefaultCover";
 import useInfiniteBooks from "../hooks/useInfiniteBooks";
-import { getMyReadingBookIds } from "../api/bookApi";
+import { getMyReadingBookIds, getBooksCursor } from "../api/bookApi";
+import { getLemonInfo } from "../api/userApi";
+import { GENRES } from "../components/generate/generateOptions";
 import { isLoggedIn } from "../utils/auth";
+import { formatCount } from "../utils/format";
 import "./Home.css";
 
-const GENRES = ["전체", "SF", "판타지", "로맨스", "일상", "공포"];
+const ALL = "전체";
 const SORT_OPTIONS = [
-  { value: "latest", label: "최신순", title: "전체 전자책" },
+  { value: "latest", label: "최신순", title: "새로 나온 이야기" },
   { value: "rating", label: "평점순", title: "평점 높은 책 TOP 12" },
-  { value: "views",  label: "조회수순", title: "많이 읽힌 책 TOP 12" },
+  { value: "views", label: "조회수순", title: "많이 읽힌 책 TOP 12" },
 ];
+
+const STEPS = [
+  { icon: Hash, title: "키워드와 장르 고르기", desc: "최대 4개 키워드, 분위기·결말까지" },
+  { icon: PenLine, title: "실시간으로 써지는 이야기", desc: "한 글자씩 써 내려가는 걸 지켜봐요" },
+  { icon: ImageIcon, title: "표지까지 자동 완성", desc: "다 쓰면 표지 그림을 그려 줘요" },
+];
+
+const Cover = ({ book, className }) => (
+  <div className={className}>
+    {book.coverImageUrl ? (
+      <img src={book.coverImageUrl} alt="" loading="lazy" />
+    ) : (
+      <DefaultCover title={book.title} genre={book.genre} />
+    )}
+  </div>
+);
+
+/** 많이 읽힌 책 — 항목에 올리면(탭하면) 표지와 정보가 스르륵 펼쳐지는 목차형 리스트 */
+const PopularList = ({ books }) => {
+  const [active, setActive] = useState(0);
+  if (books.length === 0) return <p className="hb-muted">아직 집계된 책이 없어요.</p>;
+
+  return (
+    <ol className="toc">
+      {books.map((book, i) => {
+        const open = i === active;
+        return (
+          <li key={book.id} className={`toc-item${open ? " toc-item--open" : ""}`}>
+            <Link
+              to={`/book/${book.id}`}
+              state={{ from: "/" }}
+              className="toc-link"
+              onMouseEnter={() => setActive(i)}
+              onFocus={() => setActive(i)}
+            >
+              <span className="toc-num">{String(i + 1).padStart(2, "0")}</span>
+              <span className="toc-main">
+                <span className="toc-title">{book.title}</span>
+                <span className="toc-author">{book.authorNickname || book.author}</span>
+              </span>
+              <ArrowRight className="toc-arrow" size={16} aria-hidden="true" />
+            </Link>
+            <div className="toc-panel" aria-hidden={!open}>
+              <div className="toc-panel-inner">
+                <Cover book={book} className="toc-thumb" />
+                <div className="toc-detail">
+                  {book.genre && <span className="badge">{book.genre}</span>}
+                  <span className="toc-stats">
+                    {book.averageRating != null && (
+                      <span><Star size={12} className="book-meta-star" /> {book.averageRating.toFixed(1)}</span>
+                    )}
+                    <span><Eye size={12} /> {formatCount(book.viewCount)}회 읽힘</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
 
 const Home = () => {
   const location = useLocation();
+  const loggedIn = isLoggedIn();
   const [query, setQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [genre, setGenre] = useState("전체");
+  const [genre, setGenre] = useState(ALL);
   const [sort, setSort] = useState("latest");
   const [libraryIds, setLibraryIds] = useState(new Set());
+  const [featured, setFeatured] = useState(null);
+  const [popular, setPopular] = useState([]);
+  const [lemon, setLemon] = useState(null);
   const sentinelRef = useRef(null);
+  const listRef = useRef(null);
   const isFirstMount = useRef(true);
 
   useEffect(() => {
-    if (!isLoggedIn()) return;
+    getBooksCursor({ sort: "rating", size: 1 })
+      .then((res) => setFeatured(res.data.books?.[0] ?? null))
+      .catch(() => {});
+    getBooksCursor({ sort: "views", size: 5 })
+      .then((res) => setPopular(res.data.books ?? []))
+      .catch(() => {});
+    if (!loggedIn) return;
     getMyReadingBookIds()
       .then((res) => setLibraryIds(new Set(res.data)))
       .catch(() => {});
-  }, []);
+    getLemonInfo()
+      .then((res) => setLemon(res.data))
+      .catch(() => {});
+  }, [loggedIn]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchTerm(query.trim()), 300);
@@ -43,14 +130,13 @@ const Home = () => {
   const { books, loading, error, hasMore, loadMore, retry } = useInfiniteBooks(params);
 
   const filteredBooks = useMemo(
-    () => (genre === "전체" ? books : books.filter((b) => b.genre === genre)),
+    () => (genre === ALL ? books : books.filter((b) => b.genre === genre)),
     [books, genre]
   );
 
   // 로그인 직후 / 홈 링크 클릭 시 책 목록 재조회
   useEffect(() => {
     if (isFirstMount.current) {
-      // 최초 마운트: justLoggedIn일 때만 재조회
       isFirstMount.current = false;
       if (location.state?.justLoggedIn) {
         window.history.replaceState({}, document.title);
@@ -58,7 +144,6 @@ const Home = () => {
       }
       return;
     }
-    // 이후 내비게이션: refresh 또는 justLoggedIn 상태면 재조회
     if (location.state?.refresh || location.state?.justLoggedIn) {
       window.history.replaceState({}, document.title);
       retry();
@@ -70,7 +155,7 @@ const Home = () => {
   // 큰 화면에서 첫 페이지 뒤에도 sentinel 이 계속 보이는 경우(교차 상태 변화 없음)에도 다음 페이지를 불러온다
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || loading || !hasMore) return;
+    if (!el || loading || !hasMore) return undefined;
     const observer = new IntersectionObserver(
       (entries) => { if (entries[0].isIntersecting) loadMore(); },
       { rootMargin: "200px" }
@@ -79,81 +164,199 @@ const Home = () => {
     return () => observer.disconnect();
   }, [loadMore, loading, hasMore]);
 
-  return (
-    <div className="home-container">
-      <section className="home-hero">
-        <h1 className="home-hero-title">당신의 책 한 권,<br />지금 시작해요</h1>
-        <p className="home-hero-sub">Remon에서 좋은 책을 만나보세요</p>
+  const scrollToList = () => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-        <div className="home-search">
-          <input
-            type="text"
-            placeholder="책 제목 또는 저자 검색"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="home-search-input"
-          />
-          <select
-            value={genre}
-            onChange={(e) => setGenre(e.target.value)}
-            className="home-genre-select"
+  const pickGenre = (g) => {
+    setGenre(g);
+    scrollToList();
+  };
+
+  const listTitle = searchTerm
+    ? `"${searchTerm}" 검색 결과`
+    : SORT_OPTIONS.find((o) => o.value === sort)?.title;
+
+  return (
+    <div className="page home">
+      {/* ── 벤토 그리드 ── */}
+      <section className="bento home-bento" aria-label="Remon 소개">
+        <BentoCard className="hb-hero rise" tilt={false}>
+          <p className="eyebrow">AI Short Fiction</p>
+          <h1 className="hb-hero-title">
+            키워드 네 개면<br />
+            <em>한 편의 소설</em>이 됩니다
+          </h1>
+          <p className="hb-hero-sub">
+            Remon AI가 6,000자 단편을 실시간으로 써 내려가요. 표지 그림까지요.
+          </p>
+          <div className="hb-hero-actions">
+            <Link to="/generate" className="btn btn--primary btn--lg">
+              <Sparkles size={18} /> 책 만들기
+            </Link>
+            <Link to="/explore" className="btn btn--ghost btn--lg">
+              둘러보기 <ArrowRight size={18} />
+            </Link>
+          </div>
+          <form
+            className="hb-search"
+            role="search"
+            onSubmit={(e) => { e.preventDefault(); scrollToList(); }}
           >
-            {GENRES.map((g) => (
-              <option key={g} value={g}>{g}</option>
+            <Search size={18} className="hb-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="input hb-search-input"
+              placeholder="책 제목 또는 작가 검색"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="책 검색"
+            />
+            {query && (
+              <button type="button" className="icon-btn icon-btn--sm hb-search-clear" onClick={() => setQuery("")} aria-label="검색어 지우기">
+                <X size={16} />
+              </button>
+            )}
+          </form>
+          <span className="hb-hero-quote" aria-hidden="true">“</span>
+        </BentoCard>
+
+        {featured ? (
+          <BentoCard as={Link} to={`/book/${featured.id}`} state={{ from: "/" }} className="hb-featured rise" style={{ "--rise-delay": "80ms" }}>
+            <p className="bento-label"><Flame size={14} /> 평점 1위</p>
+            <Cover book={featured} className="hb-featured-cover" />
+            <div className="hb-featured-info">
+              <h2 className="hb-featured-title">{featured.title}</h2>
+              <p className="hb-featured-meta">
+                {featured.authorNickname || featured.author}
+                {featured.averageRating != null && (
+                  <span><Star size={13} className="book-meta-star" /> {featured.averageRating.toFixed(1)}</span>
+                )}
+              </p>
+            </div>
+          </BentoCard>
+        ) : (
+          <BentoCard as={Link} to="/explore" className="hb-featured hb-featured--empty rise" style={{ "--rise-delay": "80ms" }}>
+            <p className="bento-label"><Flame size={14} /> 평점 1위</p>
+            <p className="hb-muted">첫 별점을 기다리는 중이에요. 둘러보고 별점을 남겨 보세요.</p>
+          </BentoCard>
+        )}
+
+        <BentoCard className="hb-lemon rise" style={{ "--rise-delay": "140ms" }}>
+          <p className="bento-label">Today</p>
+          {loggedIn && lemon ? (
+            <>
+              <p className="hb-lemon-num">
+                <span aria-hidden="true">🍋</span> {lemon.lemonCount}
+                <span className="hb-lemon-max">/ {lemon.maxDaily}</span>
+              </p>
+              <p className="hb-muted">
+                {lemon.lemonCount > 0 ? "오늘 만들 수 있는 책" : "내일 자정에 다시 충전돼요"}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="hb-lemon-num"><span aria-hidden="true">🍋</span> 2권</p>
+              <p className="hb-muted">하루 두 권, 무료로 만들어요</p>
+              {!loggedIn && (
+                <Link to="/login" className="btn btn--secondary btn--sm hb-lemon-btn">로그인하고 시작</Link>
+              )}
+            </>
+          )}
+        </BentoCard>
+
+        <BentoCard className="hb-steps rise" style={{ "--rise-delay": "200ms" }}>
+          <p className="bento-label">How it works</p>
+          <ol className="hb-step-list">
+            {STEPS.map(({ icon: Icon, title, desc }) => (
+              <li key={title} className="hb-step">
+                <span className="hb-step-icon"><Icon size={16} /></span>
+                <span>
+                  <span className="hb-step-title">{title}</span>
+                  <span className="hb-step-desc">{desc}</span>
+                </span>
+              </li>
             ))}
-          </select>
-        </div>
+          </ol>
+        </BentoCard>
+
+        <Reveal className="hb-popular-wrap">
+          <BentoCard className="hb-popular" tilt={false}>
+            <p className="bento-label"><TrendingUp size={14} /> 많이 읽힌 책</p>
+            <PopularList books={popular} />
+          </BentoCard>
+        </Reveal>
+
+        <Reveal className="hb-genres-wrap" delay={80}>
+          <BentoCard className="hb-genres" tilt={false}>
+            <p className="bento-label">장르로 찾기</p>
+            <div className="hb-genre-grid">
+              {GENRES.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className="hb-genre"
+                  style={{ "--g-a": `var(--cover-${GENRE_KEYS[g]}-a)`, "--g-b": `var(--cover-${GENRE_KEYS[g]}-b)` }}
+                  onClick={() => pickGenre(g)}
+                >
+                  <span className="hb-genre-dot" aria-hidden="true" />
+                  {g}
+                </button>
+              ))}
+            </div>
+            <p className="hb-genres-hint">장르를 고르면 아래 목록이 그 장르만 보여 줘요.</p>
+          </BentoCard>
+        </Reveal>
       </section>
 
-      <section className="home-section">
-        <div className="home-section-header">
-          <h2 className="home-section-title">
-            {searchTerm
-              ? `"${searchTerm}" 검색 결과`
-              : SORT_OPTIONS.find((o) => o.value === sort)?.title}
-          </h2>
-          <div className="sort-tabs">
-            {SORT_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                className={`sort-tab${sort === opt.value ? " sort-tab--active" : ""}`}
-                onClick={() => setSort(opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
+      {/* ── 전체 목록 ── */}
+      <section ref={listRef} className="home-list" aria-labelledby="home-list-title">
+        <div className="home-list-head">
+          <div>
+            <p className="eyebrow">Library</p>
+            <h2 id="home-list-title" className="section-title">{listTitle}</h2>
           </div>
+          <SegmentedTabs options={SORT_OPTIONS} value={sort} onChange={setSort} ariaLabel="정렬" />
+        </div>
+
+        <div className="chip-row chip-row--scroll chip-row--filter" role="group" aria-label="장르 필터">
+          {[ALL, ...GENRES].map((g) => (
+            <button
+              key={g}
+              type="button"
+              className={`chip${genre === g ? " chip--active" : ""}`}
+              onClick={() => setGenre(g)}
+              aria-pressed={genre === g}
+            >
+              {g}
+            </button>
+          ))}
         </div>
 
         {error ? (
-          <div className="home-server-down">
-            <div className="home-server-down-icon">🍋</div>
-            <p className="home-server-down-title">지금 서버가 잠시 쉬고 있어요</p>
-            <p className="home-server-down-sub">곧 돌아올게요. 잠깐 기다렸다가 다시 시도해주세요.</p>
-            <button className="home-retry-btn" onClick={retry}>다시 시도</button>
-          </div>
+          <EmptyState
+            icon={CloudOff}
+            title="지금 서버가 잠시 쉬고 있어요"
+            desc="곧 돌아올게요. 잠깐 기다렸다가 다시 시도해 주세요."
+            action={<button type="button" className="btn btn--secondary" onClick={retry}>다시 시도</button>}
+          />
         ) : (
           <>
             <BookList
               books={filteredBooks}
               loading={loading && books.length === 0}
               error={null}
-              emptyMessage={searchTerm || genre !== "전체" ? "검색 결과가 없습니다." : "아직 등록된 책이 없습니다."}
+              emptyMessage={searchTerm || genre !== ALL ? "조건에 맞는 책이 없어요." : "아직 등록된 책이 없어요."}
               libraryIds={libraryIds}
             />
 
             {/* 무한 스크롤 sentinel */}
             <div ref={sentinelRef} className="home-sentinel" />
 
-            {/* 추가 로딩 스피너 */}
             {loading && books.length > 0 && (
-              <div className="home-load-more">
-                <div className="home-load-spinner" />
-              </div>
+              <div className="home-load-more"><div className="spinner" /></div>
             )}
 
             {!hasMore && books.length > 0 && (
-              <p className="home-end-msg">모든 책을 불러왔습니다 📚</p>
+              <p className="home-end-msg">모든 책을 불러왔어요</p>
             )}
           </>
         )}

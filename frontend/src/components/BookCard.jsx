@@ -1,11 +1,29 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Check, Eye, Star, Loader, CircleAlert } from "lucide-react";
 import DefaultCover from "./DefaultCover";
+import { formatCount } from "../utils/format";
 import "./BookCard.css";
 
-const BookCard = React.memo(({ book, isInLibrary }) => {
+const STATUS_LABEL = {
+  PENDING: { text: "만드는 중", icon: Loader },
+  GENERATING: { text: "만드는 중", icon: Loader },
+  FAILED: { text: "생성 실패", icon: CircleAlert },
+};
+
+/**
+ * 책 카드 — 표지 + 제목 + 작가 + 평점/조회수.
+ * @param book        { id, title, author, authorNickname, coverImageUrl, genre, averageRating, viewCount, publishedBy, status }
+ * @param isInLibrary 읽기 시작한 책이면 ✓ 배지
+ * @param footer      카드 아래 버튼 영역 (팔로우, 삭제 등) — 링크 밖에 렌더된다
+ * @param to          링크 주소 (기본: 책 상세)
+ * @param linkState   링크 state (기본: { from: 현재 경로 })
+ */
+const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAuthor = true }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const status = STATUS_LABEL[book.status];
+  const authorName = book.authorNickname || book.author;
 
   // 카드 전체가 링크라서 작가 링크를 <a> 로 두면 a 안에 a 가 중첩된다 → span + 직접 이동
   const openAuthor = (e) => {
@@ -15,49 +33,77 @@ const BookCard = React.memo(({ book, isInLibrary }) => {
   };
 
   return (
-    <Link
-      to={`/book/${book.id}`}
-      state={{ from: location.pathname }}
-      className="book-card"
-    >
-      <div className="book-cover">
-        {book.coverImageUrl ? (
-          <img
-            src={book.coverImageUrl}
-            alt={book.title}
-            className="book-cover-img"
-            loading="lazy"
-            width="160"
-            height="190"
-          />
-        ) : (
-          <DefaultCover title={book.title} genre={book.genre} />
-        )}
-        {book.genre && <span className="book-genre-badge">{book.genre}</span>}
-        {isInLibrary && <span className="book-library-badge">✓</span>}
-      </div>
+    <article className="book-card">
+      <Link
+        to={to ?? `/book/${book.id}`}
+        state={linkState ?? { from: location.pathname }}
+        className="book-card-link"
+      >
+        <div className="book-cover">
+          {book.coverImageUrl ? (
+            <img
+              src={book.coverImageUrl}
+              alt=""
+              className="book-cover-img"
+              loading="lazy"
+              width="200"
+              height="300"
+            />
+          ) : (
+            <DefaultCover title={book.title} genre={book.genre} />
+          )}
+          <span className="book-cover-shine" aria-hidden="true" />
+          {book.genre && <span className="book-genre-badge">{book.genre}</span>}
+          {isInLibrary && (
+            <span className="book-library-badge" title="읽기 시작한 책">
+              <Check size={13} strokeWidth={3} />
+            </span>
+          )}
+          {status && (
+            <span className={`book-status book-status--${book.status.toLowerCase()}`}>
+              <status.icon size={14} /> {status.text}
+            </span>
+          )}
+        </div>
 
-      <div className="book-info">
-        <h3 className="book-title">{book.title}</h3>
-        {book.publishedBy ? (
-          <span
-            role="link"
-            tabIndex={0}
-            className="book-author-link"
-            onClick={openAuthor}
-            onKeyDown={(e) => e.key === "Enter" && openAuthor(e)}
-          >
-            {book.author}
-          </span>
-        ) : (
-          <p className="book-author">{book.author}</p>
-        )}
-        {book.averageRating != null && (
-          <p className="book-rating">⭐ {book.averageRating.toFixed(1)}</p>
-        )}
-      </div>
-    </Link>
+        <div className="book-info">
+          <h3 className="book-title">{book.title}</h3>
+          {showAuthor && authorName && (
+            book.publishedBy ? (
+              <span
+                role="link"
+                tabIndex={0}
+                className="book-author book-author--link"
+                onClick={openAuthor}
+                onKeyDown={(e) => e.key === "Enter" && openAuthor(e)}
+              >
+                {authorName}
+              </span>
+            ) : (
+              <span className="book-author">{authorName}</span>
+            )
+          )}
+          {(book.averageRating != null || book.viewCount > 0) && (
+            <div className="book-meta">
+              {book.averageRating != null && (
+                <span className="book-meta-item">
+                  <Star size={12} className="book-meta-star" /> {book.averageRating.toFixed(1)}
+                </span>
+              )}
+              {book.viewCount > 0 && (
+                <span className="book-meta-item">
+                  <Eye size={12} /> {formatCount(book.viewCount)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </Link>
+      {footer && <div className="book-card-footer">{footer}</div>}
+    </article>
   );
 });
+
+BookCard.displayName = "BookCard";
 
 export default BookCard;

@@ -1,17 +1,23 @@
 import React, { useState, useEffect } from "react";
-import DefaultCover from "../components/DefaultCover";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { Sparkles, Trash2, PenLine, CloudOff } from "lucide-react";
+import BookCard from "../components/BookCard";
+import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
+import PageHeader from "../components/ui/PageHeader";
+import Reveal from "../components/ui/Reveal";
+import EmptyState from "../components/ui/EmptyState";
 import { getMyBooks, deleteMyBook } from "../api/bookApi";
-import "./MyBooks.css";
+import { useToast } from "../hooks/useToast";
 
 const MyBooks = () => {
   const navigate = useNavigate();
+  const showToast = useToast();
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchBooks = async () => {
       setLoading(true);
       setError(null);
       try {
@@ -23,86 +29,67 @@ const MyBooks = () => {
         setLoading(false);
       }
     };
-    fetch();
+    fetchBooks();
   }, []);
 
-  const handleDelete = async (bookId) => {
-    if (!window.confirm("이 책을 삭제할까요? 되돌릴 수 없습니다.")) return;
+  const handleDelete = async (book) => {
+    if (!window.confirm(`"${book.title}"을(를) 삭제할까요? 되돌릴 수 없습니다.`)) return;
     try {
-      await deleteMyBook(bookId);
-      setBooks((prev) => prev.filter((b) => b.id !== bookId));
+      await deleteMyBook(book.id);
+      setBooks((prev) => prev.filter((b) => b.id !== book.id));
+      showToast("책을 삭제했어요.", "success");
     } catch {
-      alert("삭제에 실패했습니다. 다시 시도해주세요.");
+      showToast("삭제에 실패했습니다. 다시 시도해주세요.", "error");
     }
   };
 
+  const createButton = (
+    <button type="button" className="btn btn--primary" onClick={() => navigate("/generate")}>
+      <Sparkles size={16} /> 새 책 만들기
+    </button>
+  );
+
   return (
-    <div className="mybooks-container">
-      <div className="mybooks-header">
-        <h2 className="mybooks-title">내가 만든 책</h2>
-        <p className="mybooks-sub">AI로 생성한 나의 작품들이에요</p>
-      </div>
+    <div className="page">
+      <PageHeader
+        eyebrow="My Works"
+        title="내가 만든 책"
+        sub={books.length > 0 ? `지금까지 ${books.length}권의 이야기를 썼어요` : "AI와 함께 쓴 나의 작품들"}
+        actions={books.length > 0 && createButton}
+      />
 
-      {loading && (
-        <div className="mybooks-state">
-          <div className="mybooks-spinner" />
-          <p>불러오는 중...</p>
-        </div>
-      )}
-
-      {!loading && error && (
-        <div className="mybooks-state mybooks-error">
-          <p>😥 {error}</p>
-        </div>
-      )}
-
-      {!loading && !error && books.length === 0 && (
-        <div className="mybooks-state">
-          <p className="mybooks-empty-msg">아직 만든 책이 없어요.</p>
-          <button className="mybooks-generate-btn" onClick={() => navigate("/generate")}>
-            ✨ 책 만들러 가기
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && books.length > 0 && (
-        <div className="mybooks-grid">
-          {books.map((book) => (
-            <div key={book.id} className="mybooks-card">
-              <div
-                className="mybooks-cover"
-                style={book.coverImageUrl ? { backgroundImage: `url(${book.coverImageUrl})` } : {}}
-              >
-                {!book.coverImageUrl && <DefaultCover title={book.title} genre={book.genre} />}
-                {book.genre && <span className="mybooks-genre-badge">{book.genre}</span>}
-              </div>
-
-              <div className="mybooks-info">
-                <h3 className="mybooks-book-title">{book.title}</h3>
-                <p className="mybooks-book-author">{book.author}</p>
-                {book.description && (
-                  <p className="mybooks-book-desc">{book.description}</p>
-                )}
-              </div>
-
-              <div className="mybooks-actions">
-                <Link
-                  to={`/book/${book.id}`}
-                  state={{ from: "/my-books" }}
-                  className="mybooks-detail-btn"
-                >
-                  자세히 보기
-                </Link>
-                <button
-                  className="mybooks-delete-btn"
-                  onClick={() => handleDelete(book.id)}
-                >
-                  삭제
-                </button>
-              </div>
-            </div>
+      {loading ? (
+        <BookGridSkeleton count={5} />
+      ) : error ? (
+        <EmptyState icon={CloudOff} title={error} />
+      ) : books.length === 0 ? (
+        <EmptyState
+          icon={PenLine}
+          title="아직 만든 책이 없어요"
+          desc="키워드 몇 개만 고르면 Remon AI가 단편소설을 써 줘요."
+          action={createButton}
+        />
+      ) : (
+        <BookGrid>
+          {books.map((book, i) => (
+            <Reveal key={book.id} delay={revealDelay(i)}>
+              <BookCard
+                book={book}
+                showAuthor={false}
+                linkState={{ from: "/my-books" }}
+                footer={
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm mybooks-delete"
+                    onClick={() => handleDelete(book)}
+                  >
+                    <Trash2 size={14} /> 삭제
+                  </button>
+                }
+              />
+            </Reveal>
           ))}
-        </div>
+        </BookGrid>
       )}
     </div>
   );

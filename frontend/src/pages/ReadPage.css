@@ -22,41 +22,113 @@
   -webkit-backface-visibility: hidden;
 }
 
-/* ─── 상단 헤더 (뒤로가기 + 제목) ─── */
+/* ─── 상단 헤더 (뒤로가기 + 제목 + 툴바) — 높이 32px 유지 (페이지 높이 계산에 포함) ─── */
 .read-header {
   width: 100%;
   max-width: 1100px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 10px;
-  padding: 4px 2px;
+  gap: 10px;
+  margin-bottom: 8px;
+  height: 32px;
 }
 
 .read-back-btn {
-  background: none;
-  border: none;
-  color: var(--color-read-page-num);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
+  border: 1px solid var(--color-read-border-left);
+  border-radius: 50%;
+  background: var(--color-read-page);
+  color: var(--color-read-title);
+  cursor: pointer;
   flex-shrink: 0;
 }
 
 .read-back-btn:hover {
-  color: var(--color-read-title);
+  border-color: var(--color-read-page-num);
 }
 
 .read-title {
-  font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-serif);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--color-read-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 플로팅 글래스 툴바 */
+.read-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-glass-strong);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--color-read-border-left);
+  box-shadow: 0 4px 14px -6px var(--color-read-shadow);
+}
+
+.read-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-read-title);
+  cursor: pointer;
+}
+
+.read-tool:hover:not(:disabled) {
+  background: var(--color-read-progress-track);
+}
+
+.read-tool:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.read-tool-size {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 38px;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-read-page-num);
+}
+
+.read-tool-aa {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-read-title);
+}
+
+.read-tool-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--color-read-border-left);
 }
 
 /* ─── 독서 진행률 바 ─── */
@@ -64,7 +136,7 @@
   width: 100%;
   max-width: 1100px;
   flex-shrink: 0;
-  height: 2px;
+  height: 3px;
   background: var(--color-read-progress-track);
   border-radius: 2px;
   margin-bottom: 12px;
@@ -258,7 +330,7 @@
 /* ─── 본문 단락 ─── */
 .read-para {
   font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
-  font-size: 16px;
+  font-size: var(--read-font-size, 16px);
   line-height: 1.9;
   color: var(--color-read-text);
   margin: 0 0 0.7em;
@@ -282,7 +354,10 @@
 }
 
 .read-nav-btn {
-  padding: 8px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 18px;
   height: 36px;
   box-sizing: border-box;
   background: var(--color-read-page);
@@ -293,23 +368,15 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .read-nav-btn:hover:not(:disabled) {
   border-color: var(--color-read-page-num);
-  transform: translateY(-1px);
 }
 
 .read-nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-
-/* 한/두 페이지 토글 버튼 — 현재 선택된 모드일 때 채워진 스타일 */
-.read-nav-btn--active {
-  background: var(--color-primary);
-  color: #fff;
 }
 
 .read-page-num {
@@ -321,33 +388,6 @@
   text-align: center;
 }
 
-/* ─── 로딩/에러 상태 ─── */
-.read-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 80px 20px;
-  color: var(--color-text-muted);
-  gap: 16px;
-}
-
-.read-error {
-  color: var(--color-error);
-}
-
-.read-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--color-spinner-track);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: read-spin 0.7s linear infinite;
-}
-
-@keyframes read-spin {
-  to { transform: rotate(360deg); }
-}
-
 /* ─── 반응형 ─── */
 @media (max-width: 640px) {
   .read-container {
@@ -355,7 +395,11 @@
   }
 
   .read-header {
-    padding: 4px 6px;
+    padding: 0 4px;
+  }
+
+  .read-title {
+    font-size: 15px;
   }
 
   .flip-page-inner {
@@ -363,12 +407,11 @@
   }
 
   .read-para {
-    font-size: 15.5px;
     line-height: 1.85;
   }
 
   .read-nav-btn {
-    padding: 7px 16px;
+    padding: 7px 14px;
     height: 34px;
     font-size: 13px;
   }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useBookGeneration } from "../context/BookGenerationContext";
+import { Minimize2, BookOpen, RotateCcw, ArrowDown } from "lucide-react";
 import "./WritingPage.css";
 
 // 사용자가 이만큼(px) 이상 위로 올려 보고 있으면 자동 스크롤을 멈춘다
@@ -87,15 +88,15 @@ const WritingPage = () => {
             </p>
             {/* 집필 화면을 접고 홈으로 — 진행 상황은 오른쪽 아래 토스트(GenerationToast)가 이어받는다 */}
             <button type="button" className="writing-minimize" onClick={() => navigate("/")}>
-              간략히 보기 ↘
+              <Minimize2 size={13} /> 간략히 보기
             </button>
           </div>
         )}
         {status === "done" && (
-          <button type="button" className="writing-cta" onClick={goRead}>책으로 읽으러 가기 →</button>
+          <button type="button" className="writing-cta" onClick={goRead}><BookOpen size={17} /> 책으로 읽으러 가기</button>
         )}
         {status === "failed" && (
-          <button type="button" className="writing-cta writing-cta--retry" onClick={retry}>다시 만들기</button>
+          <button type="button" className="writing-cta writing-cta--retry" onClick={retry}><RotateCcw size={16} /> 다시 만들기</button>
         )}
       </div>
 
@@ -131,7 +132,7 @@ const WritingPage = () => {
           className="writing-follow"
           onClick={() => scrollToEnd("smooth")}
         >
-          ↓ 쓰는 곳으로
+          <ArrowDown size={14} /> 쓰는 곳으로
         </button>
       )}
     </div>

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
+import { MessageCircle } from "lucide-react";
+import AuthLayout from "../components/auth/AuthLayout";
 import { loginUser } from "../api/userApi";
 import { saveAuth } from "../utils/auth";
-import "./Login.css";
 
 // 백엔드 수동 카카오 OAuth 진입점
 // 백엔드가 카카오 인증 URL로 redirect → 카카오 → /api/auth/kakao/callback → 프론트 /oauth-callback
@@ -46,46 +47,47 @@ function Login() {
   };
 
   return (
-    <div className="login-container">
-      <h2>로그인</h2>
-
-      <form className="login-form" onSubmit={handleLogin}>
+    <AuthLayout
+      eyebrow="Welcome back"
+      title="로그인"
+      sub="오늘의 레몬으로 새 이야기를 만들어 보세요"
+      footer={<>계정이 없나요?<Link to="/signup">회원가입</Link></>}
+    >
+      <form className="auth-form" onSubmit={handleLogin}>
         <input
+          className="input"
           type="email"
-          placeholder="이메일 입력"
+          placeholder="이메일"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={loading}
+          aria-label="이메일"
         />
         <input
+          className="input"
           type="password"
-          placeholder="비밀번호 입력"
+          placeholder="비밀번호"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           disabled={loading}
+          aria-label="비밀번호"
         />
 
-        {error && <p className="login-error">{error}</p>}
+        {error && <p className="form-error">{error}</p>}
 
-        <button type="submit" className="login-btn" disabled={loading}>
+        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={loading}>
           {loading ? "로그인 중..." : "로그인"}
         </button>
       </form>
 
-      <div className="login-divider">
-        <span>또는</span>
-      </div>
+      <div className="auth-divider">또는</div>
 
-      <button className="kakao-btn" onClick={handleKakaoLogin}>
-        <span className="kakao-icon">💬</span>
-        카카오로 로그인
+      <button type="button" className="btn btn--lg btn--block kakao-btn" onClick={handleKakaoLogin}>
+        <MessageCircle size={18} fill="currentColor" /> 카카오로 시작하기
       </button>
-
-      <p className="login-helper">
-        계정이 없나요?{" "}
-        <Link to="/signup" className="signup-link">회원가입</Link>
-      </p>
-    </div>
+    </AuthLayout>
   );
 }
 

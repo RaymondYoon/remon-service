@@ -1,4 +1,5 @@
 import React from "react";
+import { X } from "lucide-react";
 
 /**
  * 이름 목록 입력 (주인공 / 조연) — 동적 추가·삭제.
@@ -10,7 +11,7 @@ const NameListInput = ({ names, onChange, max, minCount = 0, placeholder, addLab
       <div key={i} className="character-input-row">
         <input
           type="text"
-          className="generate-text-input"
+          className="input"
           placeholder={placeholder}
           value={name}
           onChange={(e) => {
@@ -26,7 +27,7 @@ const NameListInput = ({ names, onChange, max, minCount = 0, placeholder, addLab
             type="button"
             className="character-remove-btn"
             onClick={() => onChange(names.filter((_, j) => j !== i))}
-          >×</button>
+          aria-label="삭제"><X size={16} /></button>
         )}
       </div>
     ))}

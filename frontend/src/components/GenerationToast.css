@@ -3,125 +3,93 @@
   bottom: 24px;
   right: 24px;
   z-index: 1100;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 16px 20px;
-  min-width: 260px;
-  max-width: 320px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+  width: 320px;
+  padding: 16px 18px;
+  background: var(--color-glass-strong);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: gen-toast-in 0.45s var(--ease-spring);
+}
+
+@keyframes gen-toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
 }
 
 .gen-toast-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .gen-toast-msg {
   font-size: 14px;
-  color: var(--color-text);
-  font-weight: 500;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: keep-all;
 }
 
 .gen-toast-close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
   padding: 0;
-  line-height: 1;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
   flex-shrink: 0;
 }
 
 .gen-toast-close:hover {
+  background: var(--color-bg-subtle);
   color: var(--color-text);
 }
 
 .gen-toast-bar-wrap {
-  height: 6px;
-  background: var(--color-border);
-  border-radius: 3px;
+  height: 4px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-pill);
   overflow: hidden;
-  margin-bottom: 6px;
 }
 
 .gen-toast-bar-fill {
   height: 100%;
   background: var(--color-primary);
-  border-radius: 3px;
-  transition: width 0.2s ease;
-}
-
-.gen-toast-pct {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  display: block;
-  margin-top: 4px;
-}
-
-.gen-toast-cta {
-  display: block;
-  width: 100%;
-  padding: 9px 0;
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.gen-toast-cta:hover {
-  opacity: 0.88;
-}
-
-/* ─── 최소화 버블 ─── */
-.gen-toast-bubble {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 1100;
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  border-radius: 24px;
-  padding: 10px 18px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s, box-shadow 0.15s;
-  white-space: nowrap;
-}
-
-.gen-toast-bubble:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  border-radius: inherit;
+  transition: width 0.4s var(--ease-out);
 }
 
 .gen-toast-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 4px;
+  margin-top: 10px;
 }
 
-.gen-toast-footer .gen-toast-pct {
-  margin-top: 0;
+.gen-toast-pct {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .gen-toast-link {
-  background: none;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0;
-  font-size: 12px;
+  border: none;
+  background: none;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-primary);
   cursor: pointer;
@@ -129,4 +97,55 @@
 
 .gen-toast-link:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 최소화 버블 — 진행률 링 ── */
+.gen-toast-bubble {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 7px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+}
+
+.gen-toast-bubble-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 15px;
+  background:
+    radial-gradient(closest-side, var(--color-card) 76%, transparent 78%),
+    conic-gradient(var(--color-primary) var(--pct, 0deg), var(--color-bg-subtle) 0);
+}
+
+@media (max-width: 900px) {
+  .gen-toast,
+  .gen-toast-bubble {
+    bottom: calc(var(--bottom-nav-h) + 22px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+  }
+
+  .gen-toast {
+    left: 12px;
+    width: auto;
+  }
 }

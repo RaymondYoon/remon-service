@@ -1,19 +1,23 @@
-import React, { useEffect, useState } from "react";
-import DefaultCover from "../components/DefaultCover";
-import { Link } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { UserPlus, UserCheck, Compass } from "lucide-react";
+import BookCard from "../components/BookCard";
+import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
+import PageHeader from "../components/ui/PageHeader";
+import Reveal from "../components/ui/Reveal";
+import EmptyState from "../components/ui/EmptyState";
 import { getExploreBooks } from "../api/bookApi";
 import { followUser, unfollowUser } from "../api/followApi";
+import { GENRES } from "../components/generate/generateOptions";
 import { isLoggedIn, getUser } from "../utils/auth";
 import { useToast } from "../hooks/useToast";
-import "./ExplorePage.css";
 
-const GENRES = ['전체', 'SF', '판타지', '로맨스', '일상', '공포', '액션', '스릴러', '드라마', '느와르'];
+const ALL = "전체";
 
 const ExplorePage = () => {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [followingMap, setFollowingMap] = useState({});
-  const [selectedGenre, setSelectedGenre] = useState('전체');
+  const [selectedGenre, setSelectedGenre] = useState(ALL);
   const loggedIn = isLoggedIn();
   const me = getUser();
   const showToast = useToast();
@@ -42,70 +46,61 @@ const ExplorePage = () => {
     }
   };
 
-  const filteredBooks = selectedGenre === '전체' ? books : books.filter(b => b.genre === selectedGenre);
+  const counts = useMemo(() => {
+    const map = { [ALL]: books.length };
+    books.forEach((b) => { if (b.genre) map[b.genre] = (map[b.genre] || 0) + 1; });
+    return map;
+  }, [books]);
 
-  if (loading) return <div className="explore-loading">불러오는 중...</div>;
+  const filteredBooks = selectedGenre === ALL ? books : books.filter((b) => b.genre === selectedGenre);
+
+  const followButton = (book) => {
+    const isMe = me && book.publishedBy === me.id;
+    if (!loggedIn || isMe || !book.publishedBy) return null;
+    const following = followingMap[book.publishedBy];
+    return (
+      <button
+        type="button"
+        className={`btn btn--sm ${following ? "btn--secondary" : "btn--ghost explore-follow"}`}
+        onClick={() => handleFollow(book)}
+      >
+        {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
+        {following ? "팔로잉" : "작가 팔로우"}
+      </button>
+    );
+  };
 
   return (
-    <div className="explore-page">
-      <div className="explore-header">
-        <h1 className="explore-title">둘러보기</h1>
-        <p className="explore-subtitle">모든 사람들의 공개 책을 탐색해보세요</p>
-      </div>
+    <div className="page">
+      <PageHeader eyebrow="Explore" title="둘러보기" sub="모두가 공개한 이야기를 장르별로 찾아보세요" />
 
-      <div className="explore-genre-filter">
-        {GENRES.map(g => (
+      <div className="chip-row chip-row--scroll chip-row--filter" role="group" aria-label="장르 필터">
+        {[ALL, ...GENRES].map((g) => (
           <button
             key={g}
-            className={`explore-genre-chip${selectedGenre === g ? ' active' : ''}`}
+            type="button"
+            className={`chip${selectedGenre === g ? " chip--active" : ""}`}
             onClick={() => setSelectedGenre(g)}
+            aria-pressed={selectedGenre === g}
           >
             {g}
+            {counts[g] > 0 && <span className="chip-count">{counts[g]}</span>}
           </button>
         ))}
       </div>
 
-      {filteredBooks.length === 0 ? (
-        <div className="explore-empty">해당 장르의 공개된 책이 없습니다.</div>
+      {loading ? (
+        <BookGridSkeleton />
+      ) : filteredBooks.length === 0 ? (
+        <EmptyState icon={Compass} title="이 장르의 공개된 책이 아직 없어요" desc="다른 장르를 골라 보거나, 직접 첫 책을 만들어 보세요." />
       ) : (
-        <div className="explore-grid">
-          {filteredBooks.map((book) => {
-            const isMe = me && book.publishedBy === me.id;
-            const isFollowing = followingMap[book.publishedBy];
-            return (
-              <div key={book.id} className="explore-card">
-                <Link to={`/book/${book.id}`} className="explore-card-link">
-                  <div className="explore-card-cover">
-                    {book.coverImageUrl
-                      ? <img src={book.coverImageUrl} alt={book.title} className="explore-card-img" />
-                      : <DefaultCover title={book.title} genre={book.genre} />
-                    }
-                  </div>
-                  <div className="explore-card-body">
-                    <div className="explore-card-genre">{book.genre || "일반"}</div>
-                    <h3 className="explore-card-title">{book.title}</h3>
-                  </div>
-                </Link>
-                <div className="explore-card-footer">
-                  <Link
-                    to={`/profile/${book.publishedBy}`}
-                    className="explore-card-author"
-                  >
-                    ✍️ {book.authorNickname || book.author || "알 수 없음"}
-                  </Link>
-                  {loggedIn && !isMe && book.publishedBy && (
-                    <button
-                      className={`explore-follow-btn ${isFollowing ? "following" : ""}`}
-                      onClick={() => handleFollow(book)}
-                    >
-                      {isFollowing ? "팔로잉" : "팔로우"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <BookGrid>
+          {filteredBooks.map((book, i) => (
+            <Reveal key={book.id} delay={revealDelay(i)}>
+              <BookCard book={book} footer={followButton(book)} />
+            </Reveal>
+          ))}
+        </BookGrid>
       )}
     </div>
   );

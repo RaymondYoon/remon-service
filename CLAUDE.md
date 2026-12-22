@@ -40,7 +40,8 @@ Google Gemini(gemini-2.5-flash)가 6000자 내외의 단편 소설을 생성한�
 - **HTTP**: axios (공통 인스턴스, 401 자동 재발급)
 - **책 뷰어**: react-pageflip 2.0.3
 - **상태관리**: useState / useEffect (전역 라이브러리 없음)
-- **스타일링**: CSS + CSS 변수 (다크/라이트 모드)
+- **스타일링**: CSS + CSS 변수 (다크/라이트 모드), 공통 프리미티브 `global.css`
+- **아이콘·글꼴**: lucide-react, Pretendard + Noto Serif KR
 - **코드 스플리팅**: React.lazy + Suspense
 - **배포**: Vercel
 
@@ -116,7 +117,7 @@ remon-service/
 - 레몬트리 시각화 + 소모 시 낙하 애니메이션
 
 ### 읽기 · 서재
-- 웹 뷰어: react-pageflip, 데스크톱 2쪽 / 모바일 1쪽, 렌더 높이 기반 문장 단위 페이지 분할(`usePagination`), 창 크기 변경 시 재분할, 방향키 지원, 나무 책상/스탠드 불빛 테마
+- 웹 뷰어: react-pageflip, 데스크톱 2쪽 / 모바일 1쪽, 렌더 높이 기반 문장 단위 페이지 분할(`usePagination`), 창 크기 변경 시 재분할, 방향키 지원, 나무 책상/스탠드 불빛 테마, 글자 크기·다크 모드 툴바
 - 앱 뷰어: 스와이프 애니메이션, 화면 크기 기반 분할
 - 서재: SAVED/READING/DONE 상태, 마지막 페이지 저장, 탭 필터, 홈 ✓ 배지(읽기 시작한 책)
 
@@ -136,7 +137,7 @@ remon-service/
 - Flyway(V1~V6) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
-- 다크모드(CSS 변수), 글래스모피즘 UI, React.lazy 코드 스플리팅, SEO 메타 태그
+- 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
 
 ---
 

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
+import { CircleCheck, CircleAlert, Info, X } from "lucide-react";
 import "./Toast.css";
 
-const ICONS = { success: "✓", error: "✕", info: "ℹ" };
+const ICONS = { success: CircleCheck, error: CircleAlert, info: Info };
 
 const Toast = ({ toasts, removeToast }) => (
   <div className="toast-container" aria-live="polite">
@@ -20,11 +21,13 @@ const ToastItem = ({ toast, onRemove }) => {
     return () => { clearTimeout(hide); clearTimeout(remove); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const Icon = ICONS[toast.type] || Info;
+
   return (
-    <div className={`toast toast--${toast.type}${exiting ? " toast--exit" : ""}`}>
-      <span className="toast-icon">{ICONS[toast.type]}</span>
+    <div role={toast.type === "error" ? "alert" : "status"} className={`toast toast--${toast.type}${exiting ? " toast--exit" : ""}`}>
+      <span className="toast-icon"><Icon size={18} /></span>
       <span className="toast-msg">{toast.message}</span>
-      <button className="toast-close" onClick={() => { setExiting(true); setTimeout(onRemove, 300); }}>✕</button>
+      <button type="button" className="toast-close" aria-label="닫기" onClick={() => { setExiting(true); setTimeout(onRemove, 300); }}><X size={14} /></button>
     </div>
   );
 };

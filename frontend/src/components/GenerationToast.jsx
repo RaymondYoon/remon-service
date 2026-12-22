@@ -1,6 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useBookGeneration } from "../context/BookGenerationContext";
+import { X, Minus, ArrowRight, BookOpen } from "lucide-react";
 import "./GenerationToast.css";
 
 const GenerationToast = () => {
@@ -29,8 +30,9 @@ const GenerationToast = () => {
 
   if (minimized) {
     return (
-      <button className="gen-toast-bubble" onClick={restore} aria-label="생성 진행 상황 보기" title="클릭하여 진행 상황 보기">
-        🍋 {pct}%
+      <button type="button" className="gen-toast-bubble" onClick={restore} aria-label="생성 진행 상황 보기" title="클릭하여 진행 상황 보기">
+        <span className="gen-toast-bubble-ring" style={{ "--pct": `${pct * 3.6}deg` }} aria-hidden="true">🍋</span>
+        {pct}%
       </button>
     );
   }
@@ -39,7 +41,9 @@ const GenerationToast = () => {
     <div className="gen-toast">
       <div className="gen-toast-header">
         <span className="gen-toast-msg">{message}</span>
-        <button className="gen-toast-close" onClick={handleClose} aria-label={status === "generating" ? "최소화" : "닫기"}>✕</button>
+        <button type="button" className="gen-toast-close" onClick={handleClose} aria-label={status === "generating" ? "최소화" : "닫기"}>
+          {status === "generating" ? <Minus size={16} /> : <X size={16} />}
+        </button>
       </div>
 
       {status === "generating" && (
@@ -49,16 +53,16 @@ const GenerationToast = () => {
           </div>
           <div className="gen-toast-footer">
             <span className="gen-toast-pct">{pct}%</span>
-            <button className="gen-toast-link" onClick={() => navigate(`/writing/${bookId}`)}>
-              쓰는 모습 보기 →
+            <button type="button" className="gen-toast-link" onClick={() => navigate(`/writing/${bookId}`)}>
+              쓰는 모습 보기 <ArrowRight size={13} />
             </button>
           </div>
         </>
       )}
 
       {status === "done" && (
-        <button className="gen-toast-cta" onClick={handleGoToBook}>
-          읽으러 가기 →
+        <button type="button" className="btn btn--primary btn--sm btn--block" onClick={handleGoToBook}>
+          <BookOpen size={15} /> 읽으러 가기
         </button>
       )}
     </div>

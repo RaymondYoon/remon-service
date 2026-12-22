@@ -1,96 +1,36 @@
 .booklist-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 20px;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-
-.booklist-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 60px 20px;
-  color: var(--color-text-muted);
-}
-
-.booklist-state p {
-  margin: 12px 0 0;
-  font-size: 15px;
-}
-
-.booklist-empty {
-  font-size: 15px;
-  color: var(--color-text-muted);
-}
-
-.booklist-error {
-  color: var(--color-error);
-}
-
-.booklist-spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--color-spinner-track);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 36px 22px;
 }
 
 .skeleton-card {
-  width: auto;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .skeleton-cover {
-  width: 100%;
-  height: 190px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, var(--color-bg-subtle) 25%, var(--color-card-hover) 50%, var(--color-bg-subtle) 75%);
-  background-size: 800px 100%;
-  animation: shimmer 1.4s infinite linear;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md);
 }
 
 .skeleton-line {
-  background: linear-gradient(90deg, var(--color-bg-subtle) 25%, var(--color-card-hover) 50%, var(--color-bg-subtle) 75%);
-  background-size: 800px 100%;
-  animation: shimmer 1.4s infinite linear;
-  border-radius: 6px;
+  height: 14px;
 }
 
 .skeleton-title {
-  height: 14px;
-  width: 90%;
+  width: 80%;
+  height: 16px;
 }
 
 .skeleton-author {
-  height: 12px;
-  width: 60%;
+  width: 45%;
 }
 
-.skeleton-rating {
-  height: 12px;
-  width: 40%;
-}
-
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   .booklist-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 28px 14px;
   }
 }

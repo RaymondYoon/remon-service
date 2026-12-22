@@ -7,7 +7,7 @@ import GenerationToast from "./components/GenerationToast";
 import { ToastContext, useToastState } from "./hooks/useToast";
 import { BookGenerationProvider } from "./context/BookGenerationContext";
 import { migrateOrClearLegacyAuth } from "./utils/auth";
-import { useTheme } from "./hooks/useTheme";
+import { ThemeProvider } from "./hooks/useTheme";
 import "./styles/global.css";
 import "./App.css";
 
@@ -31,7 +31,6 @@ const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
 const MyPage = lazy(() => import("./pages/MyPage"));
 
 function App() {
-  const { theme, toggleTheme } = useTheme();
   const toastState = useToastState();
 
   useEffect(() => {
@@ -41,14 +40,15 @@ function App() {
   }, [toastState.showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
+    <ThemeProvider>
     <BookGenerationProvider>
     <ToastContext.Provider value={toastState}>
     <Router>
-      <Header theme={theme} toggleTheme={toggleTheme} />
+      <Header />
       <GenerationToast />
 
       <main>
-        <Suspense fallback={<div className="page-loading"><div className="page-spinner" /></div>}>
+        <Suspense fallback={<div className="page-loading"><div className="spinner" /></div>}>
           <Routes>
             {/* 공개 라우트 */}
             <Route path="/" element={<Home />} />
@@ -116,6 +116,7 @@ function App() {
     <Toast toasts={toastState.toasts} removeToast={toastState.removeToast} />
     </ToastContext.Provider>
     </BookGenerationProvider>
+    </ThemeProvider>
   );
 }
 

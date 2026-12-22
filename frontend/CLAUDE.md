@@ -16,8 +16,10 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 - React 19, react-router-dom v7
 - axios 1.x (공통 인스턴스: `src/api/axiosInstance.js`)
 - react-pageflip 2.0.3 — 책 넘기기 애니메이션
-- 상태관리: useState / useEffect (전역 상태 라이브러리 없음)
-- CSS: 컴포넌트별 CSS 파일 + `src/styles/variables.css` 공통 변수 (다크/라이트 토큰 포함)
+- lucide-react — 아이콘 (이모지 대신 사용, 🍋 로고·레몬만 예외)
+- 상태관리: useState / useEffect + Context (테마 `ThemeProvider`, 생성 `BookGenerationContext`) — 전역 상태 라이브러리 없음
+- CSS: `styles/variables.css`(토큰) + `styles/global.css`(공통 프리미티브) + 페이지/컴포넌트별 CSS
+- 폰트: Pretendard(본문, jsDelivr) + Noto Serif KR(제목·본문 뷰어, Google Fonts) — `public/index.html` 에서 로드
 - 코드 스플리팅: React.lazy + Suspense (모든 페이지 컴포넌트)
 
 ---
@@ -42,8 +44,8 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 
 ## 라우팅 구조
 ```
-/                → Home.jsx            책 목록 + 검색 + 장르 필터 (debounce 300ms) + 정렬 탭 (최신순/평점순/조회수순)
-/book/:id        → BookDetail.jsx      책 상세 + 서재 담기 + 별점/리뷰
+/                → Home.jsx            벤토 히어로(검색·추천 책·레몬·만드는 법·많이 읽힌 책 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
+/book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
@@ -72,9 +74,11 @@ src/
 │   ├── reviewApi.js        — 리뷰 작성/목록/삭제
 │   └── notificationApi.js  — 알림 목록/읽음 처리/미읽음 수
 ├── components/
-│   ├── Header.jsx          — 로고, 알림 벨(미읽음 뱃지), 🍋 레몬 수, 다크모드 토글, 햄버거 메뉴
-│   ├── BookCard.jsx        — 책 카드 (React.memo, coverImageUrl 표지, 장르 배지, 그리드 레이아웃, hover 효과, ✓ 배지)
-│   ├── BookList.jsx        — BookCard 목록 래퍼 (React.memo)
+│   ├── Header.jsx          — 떠 있는 유리 상단바(데스크톱 메뉴 + 알약 인디케이터, 레몬·테마·알림·책 만들기) + 모바일 하단 탭바
+│   ├── BookCard.jsx        — 책 카드 (React.memo, 표지·장르 배지·✓ 배지·생성 상태, `footer` 슬롯, `to`/`linkState`/`showAuthor`)
+│   ├── BookList.jsx        — `BookGrid`, `BookGridSkeleton`, `revealDelay` + 기본 `BookList`(로딩/오류/빈 상태 포함)
+│   ├── ui/                 — 공통 UI: Reveal(스크롤 등장), BentoCard(글로우·틸트), SegmentedTabs(알약 탭), PageHeader, EmptyState
+│   ├── auth/AuthLayout.jsx — 로그인·회원가입 공통 레이아웃 (브랜드 카드 + 폼 카드)
 │   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
 │   ├── LemonTree.jsx       — CSS/SVG 레몬 나무 시각화 (레몬 개수별 3단계)
 │   ├── LemonFall.jsx       — 레몬 소모 시 낙하 애니메이션
@@ -91,19 +95,20 @@ src/
 ├── hooks/
 │   ├── useBooks.js         — 책 목록 + 키워드 필터 fetch
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
-│   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태
-│   ├── useTheme.js         — 다크/라이트 모드 토글 + localStorage
+│   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태 (글자 크기 바뀌면 재분할)
+│   ├── useTheme.js         — `ThemeProvider` + `useTheme()` (data-theme + localStorage, 헤더·뷰어가 같은 상태 공유)
 │   └── useToast.js         — 토스트 알림 상태 관리
 ├── pages/
 │   ├── Home.jsx, BookDetail.jsx, ReadPage.jsx
 │   ├── GeneratePage.jsx, MyLibrary.jsx, MyBooks.jsx, MyPage.jsx
 │   ├── ExplorePage.jsx, FeedPage.jsx, UserProfilePage.jsx
 │   ├── Login.jsx, Signup.jsx, OAuthCallback.jsx
-│   └── (각 페이지별 동일 이름 CSS 파일 존재)
+│   └── (CSS 는 필요한 페이지만 — Explore·MyBooks·Login·Signup·OAuthCallback 은 공통 클래스만 사용)
 ├── styles/
-│   ├── variables.css       — CSS 변수 (다크/라이트 토큰, 컬러, 폰트)
-│   └── global.css
+│   ├── variables.css       — CSS 변수 (색·폰트·간격·반경·그림자·모션, 다크/라이트)
+│   └── global.css          — 공통 프리미티브 (.page, .btn, .chip, .bento, .seg, .input, .state, .skeleton, .reveal …)
 └── utils/
+    ├── format.js           — formatCount, readingMinutes(500자/분), splitParagraphs
     ├── auth.js             — 토큰/유저 저장·조회, JWT 만료 확인
     ├── sseParser.js        — SSE 텍스트 조각 → 이벤트 파서
     └── paginateContent.js  — 본문을 렌더 높이 기준으로 페이지 분할하는 DOM 유틸
@@ -112,30 +117,33 @@ src/
 ---
 
 ## UI 구조
-- **헤더**: 로고(🍋 Remon) 왼쪽 고정, 🔔 알림 벨(미읽음 뱃지) + 🍋 N개 + 다크모드 토글 + 햄버거(☰) 오른쪽
-- **드로어**: 오른쪽 슬라이드 메뉴 (260px), 오버레이 클릭 또는 ✕ 버튼으로 닫기
-- **다크모드**: 🌙/☀️ 토글 버튼 (헤더 우측), localStorage 저장, 새로고침 유지
-  - `src/hooks/useTheme.js` — `data-theme` attribute + localStorage
-  - CSS variables(`[data-theme="dark"]`)로 전체 색상 전환
+- **헤더 (>900px)**: 떠 있는 유리 알약 바 — 로고 / 메뉴(홈·둘러보기·피드·서재·내 책, 활성 메뉴 아래 미끄러지는 알약) / 🍋 레몬 · 테마 · 알림 벨 · 책 만들기 · 아바타
+- **하단 탭바 (≤900px)**: 홈 · 둘러보기 · 만들기(가운데 강조) · 서재 · 마이. 읽기(`/book/:id/read`)·집필(`/writing/*`) 화면에서는 숨김. 토스트는 탭바 위로 올라감
+- **로그아웃**: 마이페이지 계정 카드 (드로어는 제거됨)
+- **다크모드**: 헤더 달/해 아이콘, 읽기 화면 툴바에서도 전환 — `ThemeProvider` 가 `data-theme` + localStorage 관리
+- **모션**: 섹션·카드는 `Reveal`(IntersectionObserver 하나 공유)로 등장, 버튼·칩은 누를 때 살짝 눌림. `prefers-reduced-motion` 이면 모두 끔
+- **반응형 기준**: 375px / 1440px 에서 가로 넘침 없어야 함 (`.page` 는 `overflow-x: clip`)
 
 ---
 
 ## 디자인 시스템 (Remon 톤)
-- **컨셉**: 따뜻하고 차분한 전자책 서비스. 레몬빛 청량함 + 독서의 편안함.
-- **Primary**: `#5b7e5a` (세이지 그린 — `--color-primary`)
-- **Background (라이트)**: `#fafaf7` (크림 화이트 — `--color-bg`)
-- **Background (다크)**: `#121212` (`--color-bg`)
-- **Card (다크)**: `#1e1e1e` (`--color-card`)
-- **Accent**: `#f5c842` (레몬 옐로우 — `--color-accent`)
+- **컨셉**: 에디토리얼(잡지) + 모던 테크. 따뜻한 종이색 바탕, 차콜 글씨, 포인트 색은 하나.
+- **Background**: 라이트 `#faf9f6` / 다크 `#0c0c0e` (`--color-bg`), 카드 `#fff` / `#131316`
+- **Text**: 라이트 `#18181b` / 다크 `#f4f4f5` (`--color-text`)
+- **Primary (유일한 포인트 색)**: 세이지 그린 `#4f6f4e` / 다크 `#9cc498` (`--color-primary`, 위 글씨 `--color-on-primary`)
+- **Accent**: `#f5c842` 레몬 — 레몬 경제(배지·레몬트리)에만 사용
+- **글꼴**: 제목·책 제목은 `--font-serif`(Noto Serif KR), 나머지는 `--font-sans`(Pretendard), 본문 줄 간격 1.7
+- **카드**: 1px 테두리 벤토 카드(`.bento-card`, radius 22px) — 마우스 위치에 은은한 글로우, `BentoCard tilt` 면 살짝 기울어짐(포인터 기기만)
+- **토큰**: 간격 `--space-1..8`, 반경 `--radius-sm/md/lg/xl/pill`, 그림자 `--shadow-sm/md/lg`, 모션 `--ease-out`/`--ease-spring`/`--dur`
 - **표지 없을 때**: `DefaultCover` — 장르별 그라데이션(`--cover-{장르}-a/b/ink`) + 제목. 장르가 없으면 레몬색(`--cover-default-*`)
-- 둥근 카드(14~16px), 안정적인 여백, 미니멀한 구성
+- **CSS 클래스 이름 충돌 주의**: CRA 는 모든 CSS 를 전역으로 합치므로 페이지 전용 클래스에는 접두어를 붙인다 (예: `.detail-keyword`)
 - 신규 색상은 반드시 `variables.css`에 먼저 추가한 뒤 사용한다.
 - 하드코딩된 색상값은 사용하지 않는다 (`#FFF9E6` 같은 의미 있는 고정값 예외).
 
 ---
 
 ## 레몬 시스템 (프론트엔드)
-- Header: `GET /api/users/me/lemon` 60초 폴링 → 🍋 N개 실시간 표시
+- Header: `GET /api/users/me/lemon` 60초 폴링 + 생성 상태가 바뀔 때 다시 조회 → 🍋 N 배지 (누르면 마이페이지)
 - GeneratePage: LemonTree 표시 + "보유 레몬 N개 · 오늘 N/{maxDaily}회 사용" (현재 하루 2개), 레몬 0개 시 생성 버튼 비활성화
 - 생성 실패(FAILED) 시 서버가 레몬을 자동 환불 — 실패 토스트에 환불 안내
 - MyPage: LemonTree + 통계 (남은/사용/한도)
@@ -165,6 +173,7 @@ src/
 - 창 크기 변경 시 300ms 디바운스 후 재분할, 읽던 위치는 진행률 기준으로 유지
 - 시작 페이지: 라우터 state `lastReadPage` → localStorage(`remon_page_{email}_{bookId}`) → 0
 - 키보드 방향키 지원 (← →)
+- 상단 툴바: 글자 크기 6단계(14~20px, localStorage `remon_read_font`, 바꾸면 재분할) + 다크 모드 전환. 상단 진행 바
 - 읽은 페이지 localStorage + 서버 양쪽 저장 (debounce 1500ms), 마지막 페이지 도달 시 완독(DONE) 처리
 - **ReadPage 방문 시 `startReading` 자동 호출** — 서재에 없는 책도 READING으로 자동 등록
 - GPU 가속(`will-change`, `translateZ(0)`) — 안드로이드 책 넘김 버벅임 방지

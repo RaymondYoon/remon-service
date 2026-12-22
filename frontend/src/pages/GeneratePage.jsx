@@ -4,7 +4,9 @@ import { generateBook } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
+import { Sparkles } from "lucide-react";
 import LemonFall from "../components/LemonFall";
+import PageHeader from "../components/ui/PageHeader";
 import LemonPanel from "../components/generate/LemonPanel";
 import GenerateField from "../components/generate/GenerateField";
 import ChipGroup from "../components/generate/ChipGroup";
@@ -18,6 +20,7 @@ import "./GeneratePage.css";
 
 const GENRE_OPTIONS = GENRES.map((g) => ({ value: g, label: g }));
 const TRAIT_OPTIONS = PROTAGONIST_TRAITS.map((t) => ({ value: t, label: t }));
+const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value;
 
 const GeneratePage = () => {
   const navigate = useNavigate();
@@ -130,17 +133,18 @@ const GeneratePage = () => {
   };
 
   return (
-    <div className="generate-container">
+    <div className="page generate">
       <LemonFall trigger={lemonTrigger} />
 
-      <LemonPanel lemonInfo={lemonInfo} />
+      <PageHeader
+        eyebrow="New Story"
+        title="나만의 이야기 만들기"
+        sub="키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"
+      />
 
-      <div className="generate-header">
-        <h1 className="generate-title">나만의 이야기 만들기</h1>
-        <p className="generate-sub">키워드를 입력하면 Remon AI가 짧은 소설을 써드려요</p>
-      </div>
-
-      <form className="generate-form" onSubmit={handleSubmit}>
+      <div className="gen-layout">
+      <form id="generate-form" className="generate-form" onSubmit={handleSubmit}>
+        <p className="gen-section-title"><span>01</span> 이야기의 씨앗</p>
 
         <GenerateField label="키워드" hint="최대 4개 · Enter로 추가">
           <KeywordInput
@@ -156,6 +160,8 @@ const GeneratePage = () => {
           <ChipGroup options={GENRE_OPTIONS} isActive={(v) => genre === v} onSelect={setGenre} />
         </GenerateField>
 
+        <p className="gen-section-title"><span>02</span> 분위기와 결말</p>
+
         <GenerateField label="분위기" hint="최대 2개 선택">
           <ChipGroup options={TONES} isActive={(v) => tones.includes(v)} onSelect={toggleTone} multi />
         </GenerateField>
@@ -164,7 +170,9 @@ const GeneratePage = () => {
           <ChipGroup options={ENDINGS} isActive={(v) => ending === v} onSelect={setEnding} />
         </GenerateField>
 
-        <GenerateField label="주인공 이름" hint="선택사항 · 최대 3명 · 비워두면 AI가 결정">
+        <p className="gen-section-title"><span>03</span> 등장인물 <em>선택</em></p>
+
+        <GenerateField label="주인공 이름" hint="최대 3명 · 비워두면 AI가 결정">
           <NameListInput
             names={protagonistNames}
             onChange={setProtagonistNames}
@@ -175,9 +183,9 @@ const GeneratePage = () => {
           />
         </GenerateField>
 
-        <GenerateField label="한 줄 시놉시스" hint="선택사항 · 이야기의 방향을 직접 제시">
+        <GenerateField label="한 줄 시놉시스" hint="이야기의 방향을 직접 제시">
           <textarea
-            className="generate-synopsis-input"
+            className="textarea"
             placeholder="예: 기억을 잃은 형사가 자신이 범인임을 깨닫는 이야기"
             value={synopsis}
             onChange={(e) => setSynopsis(e.target.value)}
@@ -185,7 +193,7 @@ const GeneratePage = () => {
           />
         </GenerateField>
 
-        <GenerateField label="조연 등장인물" hint="선택사항 · 최대 4명">
+        <GenerateField label="조연 등장인물" hint="최대 4명">
           <NameListInput
             names={characters}
             onChange={setCharacters}
@@ -199,20 +207,44 @@ const GeneratePage = () => {
           <ChipGroup options={VIEWPOINTS} isActive={(v) => viewpoint === v} onSelect={setViewpoint} />
         </GenerateField>
 
-        <GenerateField label="주인공 성격" hint="선택사항 · 최대 3개 · 다시 누르면 해제">
+        <GenerateField label="주인공 성격" hint="최대 3개 · 다시 누르면 해제">
           <ChipGroup options={TRAIT_OPTIONS} isActive={(v) => protagonistTraits.includes(v)} onSelect={toggleTrait} multi />
         </GenerateField>
 
-        {error && <p className="generate-error">{error}</p>}
-
-        <button
-          type="submit"
-          className="generate-submit-btn"
-          disabled={loading || lemonInfo.lemonCount <= 0}
-        >
-          {loading ? "요청 중..." : "이야기 만들기 ✨"}
-        </button>
       </form>
+
+      {/* 오른쪽(모바일은 아래) — 레몬 · 선택 요약 · 만들기 버튼 */}
+      <aside className="gen-aside">
+        <LemonPanel lemonInfo={lemonInfo} />
+
+        <div className="card gen-summary">
+          <p className="bento-label">지금까지 고른 것</p>
+          <dl className="gen-summary-list">
+            <div><dt>키워드</dt><dd>{keywords.length ? keywords.map((k) => `#${k}`).join(" ") : "아직 없어요"}</dd></div>
+            <div><dt>장르</dt><dd>{genre}</dd></div>
+            <div><dt>분위기</dt><dd>{tones.map((t) => labelOf(TONES, t)).join(", ")}</dd></div>
+            <div><dt>결말</dt><dd>{labelOf(ENDINGS, ending)}</dd></div>
+            <div><dt>시점</dt><dd>{viewpoint}</dd></div>
+            {protagonistNames.some((n) => n.trim()) && (
+              <div><dt>주인공</dt><dd>{protagonistNames.filter((n) => n.trim()).join(", ")}</dd></div>
+            )}
+          </dl>
+
+          {error && <p className="form-error">{error}</p>}
+
+          <button
+            type="submit"
+            form="generate-form"
+            className="btn btn--primary btn--lg btn--block gen-submit"
+            disabled={loading || lemonInfo.lemonCount <= 0}
+          >
+            <Sparkles size={18} />
+            {loading ? "요청 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : "이야기 만들기"}
+          </button>
+          <p className="gen-submit-hint">레몬 1개를 쓰고, 실패하면 돌려받아요</p>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 };
