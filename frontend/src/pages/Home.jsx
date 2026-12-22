@@ -180,13 +180,11 @@ const Home = () => {
       {/* ── 벤토 그리드 ── */}
       <section className="bento home-bento" aria-label="Remon 소개">
         <BentoCard className="hb-hero rise" tilt={false}>
-          <p className="eyebrow">AI Short Fiction</p>
           <h1 className="hb-hero-title">
-            키워드 네 개면<br />
-            <em>한 편의 소설</em>이 됩니다
+            직접 만드는 <em>짧은 소설</em>
           </h1>
           <p className="hb-hero-sub">
-            Remon AI가 6,000자 단편을 실시간으로 써 내려가요. 표지 그림까지요.
+            키워드를 고르면 6,000자 단편과 표지가 만들어져요.
           </p>
           <div className="hb-hero-actions">
             <Link to="/generate" className="btn btn--primary btn--lg">
@@ -216,7 +214,6 @@ const Home = () => {
               </button>
             )}
           </form>
-          <span className="hb-hero-quote" aria-hidden="true">“</span>
         </BentoCard>
 
         {featured ? (

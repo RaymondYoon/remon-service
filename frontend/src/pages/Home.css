@@ -43,7 +43,7 @@
   flex-direction: column;
   justify-content: center;
   padding: clamp(28px, 4vw, 48px);
-  min-height: 420px;
+  min-height: 340px;
   background:
     radial-gradient(120% 90% at 100% 0%, var(--color-primary-bg), transparent 55%),
     var(--color-card);
@@ -52,7 +52,7 @@
 .hb-hero-title {
   margin: 0 0 var(--space-4);
   font-family: var(--font-serif);
-  font-size: clamp(34px, 4.6vw, 58px);
+  font-size: clamp(28px, 3.6vw, 44px);
   font-weight: 900;
   line-height: 1.16;
   letter-spacing: -0.045em;
@@ -113,20 +113,6 @@
 
 .hb-search-clear:active {
   transform: translateY(-50%) scale(0.9);
-}
-
-.hb-hero-quote {
-  position: absolute;
-  right: clamp(16px, 4vw, 48px);
-  bottom: -0.32em;
-  font-family: var(--font-serif);
-  font-size: clamp(160px, 18vw, 260px);
-  font-weight: 900;
-  line-height: 1;
-  color: var(--color-text);
-  opacity: 0.045;
-  pointer-events: none;
-  z-index: -1;
 }
 
 /* ── 평점 1위 ── */
