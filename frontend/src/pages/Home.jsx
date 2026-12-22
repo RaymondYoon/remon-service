@@ -180,12 +180,11 @@ const Home = () => {
       {/* ── 벤토 그리드 ── */}
       <section className="bento home-bento" aria-label="Remon 소개">
         <BentoCard className="hb-hero rise" tilt={false}>
-          <h1 className="hb-hero-title">
-            직접 만드는 <em>짧은 소설</em>
+          <p className="eyebrow">Remon — Short Fiction</p>
+          <h1 className="hb-hero-title" lang="en">
+            Stories,<br />
+            <em>freshly squeezed.</em>
           </h1>
-          <p className="hb-hero-sub">
-            키워드를 고르면 6,000자 단편과 표지가 만들어져요.
-          </p>
           <div className="hb-hero-actions">
             <Link to="/generate" className="btn btn--primary btn--lg">
               <Sparkles size={18} /> 책 만들기

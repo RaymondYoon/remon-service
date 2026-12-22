@@ -50,11 +50,11 @@
 }
 
 .hb-hero-title {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-6);
   font-family: var(--font-serif);
-  font-size: clamp(28px, 3.6vw, 44px);
+  font-size: clamp(40px, 5.2vw, 68px);
   font-weight: 900;
-  line-height: 1.16;
+  line-height: 1.04;
   letter-spacing: -0.045em;
   word-break: keep-all;
 }
@@ -62,14 +62,6 @@
 .hb-hero-title em {
   font-style: normal;
   color: var(--color-primary);
-}
-
-.hb-hero-sub {
-  margin: 0 0 var(--space-6);
-  max-width: 440px;
-  font-size: 16px;
-  color: var(--color-text-secondary);
-  word-break: keep-all;
 }
 
 .hb-hero-actions {
