@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -137,6 +138,10 @@ public class BookService {
         return buildResponse(savedBook, null);
     }
 
+    /** 페이지 없이 통째로 주는 목록의 최대 개수 — 요청 한 번에 DB 전체를 읽지 않게 한다 (최신 것부터) */
+    private static final Limit LIST_LIMIT = Limit.of(200);
+    private static final Limit SEQUEL_LIMIT = Limit.of(50);
+
     /** 로그인한 열람자 식별 값의 머리말 — BookController.viewerKey 와 같은 값 */
     public static final String VIEWER_USER_PREFIX = "u:";
 
@@ -183,7 +188,7 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getMyBooks(String email) {
         User user = userRepository.getByEmail(email);
-        return toSummaries(bookRepository.findMyGeneratedBooks(user.getId()), false);
+        return toSummaries(bookRepository.findMyGeneratedBooks(user.getId(), LIST_LIMIT), false);
     }
 
     /** 본인이 만든 책 삭제 */
@@ -284,12 +289,12 @@ public class BookService {
     /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getSequels(Long id) {
-        return toSummaries(bookRepository.findSequels(id, BookStatus.DONE), true);
+        return toSummaries(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), true);
     }
 
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getAllBooks(String keyword) {
-        return toSummaries(bookRepository.findVisibleBooks(normalizeKeyword(keyword), BookStatus.DONE), false);
+        return toSummaries(bookRepository.findVisibleBooks(normalizeKeyword(keyword), BookStatus.DONE, LIST_LIMIT), false);
     }
 
     @Transactional(readOnly = true)
@@ -325,7 +330,7 @@ public class BookService {
 
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getPublicBooks() {
-        return toSummaries(bookRepository.findPublicBooks(), true);
+        return toSummaries(bookRepository.findPublicBooks(LIST_LIMIT), true);
     }
 
     @Transactional(readOnly = true)
@@ -333,7 +338,7 @@ public class BookService {
         User user = userRepository.getByEmail(email);
         List<Long> followingIds = followRepository.findFollowingIds(user.getId());
         if (followingIds.isEmpty()) return List.of();
-        return toSummaries(bookRepository.findFeedBooks(followingIds), true);
+        return toSummaries(bookRepository.findFeedBooks(followingIds, LIST_LIMIT), true);
     }
 
     private static String normalizeKeyword(String keyword) {

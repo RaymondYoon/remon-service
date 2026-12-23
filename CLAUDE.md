@@ -194,7 +194,8 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [ ] DB·Redis 기반 작업 큐 / 토큰 httpOnly 쿠키 전환
 - [x] 카카오 이메일 자동 연동 중단 · 카카오 OAuth state · 리프레시 토큰 교체 · 이메일 가입 인증번호(코드 완료)
 - [ ] 운영에 메일 발송 설정(`MAIL_API_KEY`, `MAIL_FROM`) — 넣기 전까지는 인증 없이 가입됨
-- [ ] 보안 남은 것: 목록 API 페이지 제한(내 책·피드·리뷰·알림), Swagger 공개 여부, 토큰 평문 저장
+- [x] 목록 API 개수 제한 (책 목록·내 책·탐색·피드 200, 이어 쓴 책 50, 리뷰 100, 알림 50)
+- [ ] 보안 남은 것: Swagger 공개 여부, 토큰 평문 저장
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)

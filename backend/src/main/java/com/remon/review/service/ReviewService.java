@@ -1,6 +1,7 @@
 package com.remon.review.service;
 
 import com.remon.exception.BookNotFoundException;
+import org.springframework.data.domain.Limit;
 import com.remon.exception.BusinessException;
 import com.remon.exception.ErrorCode;
 import com.remon.book.entity.Book;
@@ -66,7 +67,7 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> getReviews(Long bookId) {
-        return reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId).stream()
+        return reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, Limit.of(100)).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }

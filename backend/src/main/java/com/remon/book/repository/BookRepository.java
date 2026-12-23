@@ -2,6 +2,7 @@ package com.remon.book.repository;
 
 import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,9 +31,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 목록 조회 ──────────────────────────────────────────────────────────
 
-    @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD)
+    @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD + " ORDER BY b.id DESC")
     List<Book> findVisibleBooks(@Param("keyword") String keyword,
-                                @Param("doneStatus") BookStatus doneStatus);
+                                @Param("doneStatus") BookStatus doneStatus,
+                                Limit limit);
 
     @Query(value = "SELECT b FROM Book b" + VISIBLE_AND_KEYWORD,
            countQuery = "SELECT COUNT(b) FROM Book b" + VISIBLE_AND_KEYWORD)
@@ -67,15 +69,15 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     );
 
     @Query("SELECT b FROM Book b WHERE b.publishedBy = :userId AND b.isAiGenerated = true ORDER BY b.publishedDate DESC")
-    List<Book> findMyGeneratedBooks(@Param("userId") Long userId);
+    List<Book> findMyGeneratedBooks(@Param("userId") Long userId, Limit limit);
 
     @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') ORDER BY b.publishedDate DESC")
-    List<Book> findPublicBooks();
+    List<Book> findPublicBooks(Limit limit);
 
     /** 이 책을 이어 쓴 다음 편들 (공개·완성된 것만, 쓴 순서대로) */
     @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true"
             + " AND b.status = :doneStatus ORDER BY b.id ASC")
-    List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus);
+    List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
     /** 앞 편이 삭제될 때 다음 편들을 독립된 책으로 돌린다 */
     @Modifying
@@ -84,7 +86,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     int detachSequels(@Param("parentId") Long parentId);
 
     @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') AND b.publishedBy IN :userIds ORDER BY b.publishedDate DESC")
-    List<Book> findFeedBooks(@Param("userIds") List<Long> userIds);
+    List<Book> findFeedBooks(@Param("userIds") List<Long> userIds, Limit limit);
 
     @Query("SELECT b FROM Book b WHERE b.status = :status AND b.coverImageUrl IS NULL")
     List<Book> findByStatusAndNoCover(@Param("status") BookStatus status);

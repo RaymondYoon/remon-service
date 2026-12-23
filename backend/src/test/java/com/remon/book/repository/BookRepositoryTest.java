@@ -1,6 +1,7 @@
 package com.remon.book.repository;
 
 import com.remon.book.entity.Book;
+import org.springframework.data.domain.Limit;
 import com.remon.book.entity.BookStatus;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class BookRepositoryTest {
     @Test
     @DisplayName("findVisibleBooks - 생성 중인 AI 책은 제외하고, keyword 가 null 이면 전체")
     void findVisibleBooks_전체() {
-        List<Book> books = bookRepository.findVisibleBooks(null, BookStatus.DONE);
+        List<Book> books = bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200));
 
         assertThat(books).extracting(Book::getId).containsExactlyInAnyOrder(doneAi, manual);
     }
@@ -48,9 +49,9 @@ class BookRepositoryTest {
     @Test
     @DisplayName("findVisibleBooks - 제목/작가 키워드 검색 (대소문자 무시)")
     void findVisibleBooks_키워드() {
-        assertThat(bookRepository.findVisibleBooks("고양이", BookStatus.DONE))
+        assertThat(bookRepository.findVisibleBooks("고양이", BookStatus.DONE, Limit.of(200)))
                 .extracting(Book::getId).containsExactly(doneAi);
-        assertThat(bookRepository.findVisibleBooks("관리자", BookStatus.DONE))
+        assertThat(bookRepository.findVisibleBooks("관리자", BookStatus.DONE, Limit.of(200)))
                 .extracting(Book::getId).containsExactly(manual);
     }
 

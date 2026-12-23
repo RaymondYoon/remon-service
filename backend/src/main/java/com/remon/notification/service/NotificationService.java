@@ -1,6 +1,7 @@
 package com.remon.notification.service;
 
 import com.remon.exception.BusinessException;
+import org.springframework.data.domain.Limit;
 import com.remon.exception.ErrorCode;
 import com.remon.notification.dto.NotificationResponse;
 import com.remon.notification.entity.Notification;
@@ -53,7 +54,7 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public List<NotificationResponse> getMyNotifications(String email) {
         User user = userRepository.getByEmail(email);
-        return notificationRepository.findByReceiverIdOrderByCreatedAtDesc(user.getId()).stream()
+        return notificationRepository.findByReceiverIdOrderByCreatedAtDesc(user.getId(), Limit.of(50)).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
