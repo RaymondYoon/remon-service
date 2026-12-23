@@ -17,7 +17,18 @@ import EmptyState from "../components/ui/EmptyState";
  *       예) https://remon-service.vercel.app/oauth-callback?code=uuid&nickname=홍길동&email=test@kakao.com
  *  6. → 이 페이지가 POST /api/auth/code-exchange 로 단기 코드를 교환하여 accessToken/refreshToken 획득
  *  7. → saveAuth 저장 후 홈으로 이동
+ *
+ * 실패하면 백엔드가 code 대신 ?error=email_exists|cancelled|state 를 붙여 보낸다.
  */
+const FAILED_MESSAGE = "카카오 로그인에 실패했습니다. 다시 시도해주세요.";
+
+// 백엔드가 ?error= 로 알려 주는 실패 이유
+const ERROR_MESSAGES = {
+  email_exists: "이미 이메일로 가입된 계정이 있어요. 이메일과 비밀번호로 로그인해 주세요.",
+  cancelled: "카카오 로그인을 취소했어요.",
+  state: "로그인 요청이 만료됐어요. 처음부터 다시 시도해 주세요.",
+};
+
 const OAuthCallback = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -28,8 +39,9 @@ const OAuthCallback = () => {
     const nickname = searchParams.get("nickname");
     const email = searchParams.get("email");
 
-    if (!code) {
-      setError("카카오 로그인에 실패했습니다. 다시 시도해주세요.");
+    const reason = searchParams.get("error");
+    if (reason || !code) {
+      setError(ERROR_MESSAGES[reason] || FAILED_MESSAGE);
       return;
     }
 
@@ -45,7 +57,7 @@ const OAuthCallback = () => {
         navigate("/", { replace: true, state: { justLoggedIn: true } });
       })
       .catch(() => {
-        setError("카카오 로그인에 실패했습니다. 다시 시도해주세요.");
+        setError(FAILED_MESSAGE);
       });
   }, [navigate, searchParams]);
 

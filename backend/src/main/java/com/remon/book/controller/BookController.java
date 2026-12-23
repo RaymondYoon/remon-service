@@ -68,10 +68,16 @@ public class BookController {
     private static String viewerKey(Authentication authentication, HttpServletRequest request) {
         if (authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
-            return "u:" + authentication.getName();
+            return BookService.VIEWER_USER_PREFIX + authentication.getName();
         }
         Object clientIp = request.getAttribute(RateLimitFilter.CLIENT_IP_ATTRIBUTE);
         return "ip:" + (clientIp != null ? clientIp : request.getRemoteAddr());
+    }
+
+    /** 이 책을 이어 쓴 다음 편 목록 */
+    @GetMapping("/{id}/sequels")
+    public List<BookSummaryResponse> getSequels(@PathVariable Long id) {
+        return bookService.getSequels(id);
     }
 
     @PostMapping("/generate")
@@ -82,8 +88,8 @@ public class BookController {
     }
 
     @GetMapping("/{id}/status")
-    public BookStatusResponse getBookStatus(@PathVariable Long id) {
-        return bookService.getBookStatus(id);
+    public BookStatusResponse getBookStatus(@PathVariable Long id, Authentication authentication) {
+        return bookService.getBookStatus(id, authentication.getName());
     }
 
     /**

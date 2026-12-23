@@ -216,6 +216,11 @@
   min-width: 0;
 }
 
+/* 글자 없는 배경의 버튼은 안쪽 여백만큼 당겨 제목과 왼쪽 줄을 맞춘다 */
+.book-card-footer > .btn--ghost:only-child {
+  margin-left: -12px;
+}
+
 .book-card-footer .select {
   height: 36px;
   font-size: 13px;

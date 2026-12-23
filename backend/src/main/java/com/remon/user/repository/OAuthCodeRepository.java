@@ -12,5 +12,8 @@ public interface OAuthCodeRepository extends JpaRepository<OAuthCode, Long> {
 
     void deleteByEmail(String email);
 
+    /** 코드를 한 번만 쓸 수 있게 지운 개수를 돌려준다 (동시에 두 번 교환해도 한쪽만 1) */
+    long deleteByCode(String code);
+
     long deleteByExpiresAtBefore(LocalDateTime now);
 }

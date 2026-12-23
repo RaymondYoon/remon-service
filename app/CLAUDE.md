@@ -31,7 +31,7 @@ app/
     ├── api/                    — HTTP 계층 (화면은 여기 함수만 호출)
     │   ├── axiosInstance.js    — 토큰 첨부, 401 자동 재발급(동시 요청은 1회만), 세션 만료 콜백
     │   ├── errors.js           — getErrorMessage / getErrorCode (백엔드 { error, code } 형식)
-    │   ├── authApi.js          — login, register, logout
+    │   ├── authApi.js          — login, register(emailCode), logout, getEmailVerificationRequired, requestEmailCode
     │   ├── bookStream.js       — openGenerationStream (생성 SSE — XMLHttpRequest onprogress 로 읽음, 표시용)
     │   ├── bookApi.js          — getBooksCursor, getBookById, getExploreBooks, generateBook, getGenerationStatus
     │   ├── libraryApi.js       — getMyLibrary, addToLibrary, startReading, savePage, markAsDone
@@ -67,8 +67,8 @@ app/
     ├── screens/                — 화면은 훅·컴포넌트를 조립만 한다 (9개)
     │   ├── LoginScreen.js / SignupScreen.js
     │   ├── HomeScreen.js       — 소개 카드 + 2열 책 그리드 (검색, 장르 필터, 무한 스크롤, 작가명 → 프로필)
-    │   ├── BookDetailScreen.js — 책 상세 (표지, 평점·읽는 시간·조회수, 읽기/서재담기/공유, 첫 장 미리보기, 리뷰)
-    │   ├── GenerateScreen.js   — AI 책 생성 폼 (웹과 같은 항목: 시놉시스, 분위기 최대 2, 주인공 최대 3명, 성격 최대 3, 조연 최대 4명)
+    │   ├── BookDetailScreen.js — 책 상세 (표지, 평점·읽는 시간·조회수, 읽기/서재담기/공유, 첫 장 미리보기, 이어지는 이야기, 리뷰 — 내 책은 리뷰 입력 없음)
+    │   ├── GenerateScreen.js   — AI 책 생성 폼 (웹과 같은 항목: 시놉시스, 분위기 최대 2, 주인공 최대 3명, 성격 최대 3, 조연 최대 4명) — params.sequelOf 가 있으면 그 책의 다음 편 쓰기
     │   ├── ReadScreen.js       — 책 로드 후 BookReader 렌더 (params: bookId, initialPage?)
     │   ├── LibraryScreen.js    — 내 서재 (요약 통계·완독률, 독서 상태 필터, 마지막 읽은 페이지부터 이어 읽기)
     │   ├── MyPageScreen.js     — 프로필, 레몬, 프로필 캐릭터 선택, 닉네임 변경, 로그아웃

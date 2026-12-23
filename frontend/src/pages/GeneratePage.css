@@ -197,7 +197,7 @@
 
 .generate-lemon-panel .lemon-tree-svg {
   width: 84px;
-  height: 98px;
+  height: 92px;
 }
 
 .generate-lemon-info {
@@ -280,4 +280,36 @@
   .keyword-input {
     min-width: 120px;
   }
+}
+
+/* ── 이어 쓰기 안내 ── */
+.gen-sequel {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.gen-sequel-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.gen-sequel-title {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.gen-sequel-title a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.gen-sequel-sub {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--color-text-muted);
 }

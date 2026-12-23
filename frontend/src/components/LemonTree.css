@@ -7,12 +7,44 @@
 }
 
 .lemon-tree-svg {
-  width: 160px;
+  width: 168px;
   height: 185px;
+  overflow: visible;
 }
 
-.lemon-fruit {
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
+.lemon-tree-shadow {
+  fill: var(--color-text);
+  opacity: 0.08;
+}
+
+/* 바람에 살짝 흔들리는 수관 — 줄기 끝을 축으로 */
+.lemon-tree-crown {
+  transform-box: view-box;
+  transform-origin: 100px 150px;
+  animation: lemon-tree-sway 6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.1));
+  transition: filter 0.4s ease;
+}
+
+/* 레몬을 다 쓴 나무: 잎 색이 빠진다 (투명하게 하면 가지가 비쳐 보인다) */
+.lemon-tree-svg--empty .lemon-tree-crown {
+  filter: saturate(0.55) brightness(1.08) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.1));
+}
+
+.lemon-tree-fruit {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: lemon-tree-bob 3.2s ease-in-out infinite;
+}
+
+@keyframes lemon-tree-sway {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50% { transform: rotate(1.2deg); }
+}
+
+@keyframes lemon-tree-bob {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
 }
 
 .lemon-tree-falling {
@@ -36,5 +68,12 @@
   100% {
     transform: translate(-50%, 110px) rotate(210deg);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lemon-tree-crown,
+  .lemon-tree-fruit {
+    animation: none;
   }
 }

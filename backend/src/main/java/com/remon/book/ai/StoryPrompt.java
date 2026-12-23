@@ -17,7 +17,10 @@ public record StoryPrompt(
         List<String> protagonistTraits,
         String viewpoint,
         String synopsis,
-        List<String> characters
+        List<String> characters,
+        /** 이어 쓰기일 때 앞 편의 제목·본문 (아니면 null) */
+        String previousTitle,
+        String previousContent
 ) {
     public StoryPrompt {
         keywords          = copyOrEmpty(keywords);
@@ -25,6 +28,23 @@ public record StoryPrompt(
         protagonistNames  = copyOrEmpty(protagonistNames);
         protagonistTraits = copyOrEmpty(protagonistTraits);
         characters        = copyOrEmpty(characters);
+    }
+
+    public StoryPrompt(List<String> keywords, String genre, List<String> tones, String ending,
+                       List<String> protagonistNames, List<String> protagonistTraits, String viewpoint,
+                       String synopsis, List<String> characters) {
+        this(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint, synopsis, characters,
+                null, null);
+    }
+
+    /** 앞 편을 이어받는 프롬프트로 바꾼다 */
+    public StoryPrompt withPrevious(String title, String content) {
+        return new StoryPrompt(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint,
+                synopsis, characters, title, content);
+    }
+
+    public boolean isSequel() {
+        return previousContent != null && !previousContent.isBlank();
     }
 
     public static StoryPrompt from(GenerateBookRequest request) {

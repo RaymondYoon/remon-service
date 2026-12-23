@@ -188,6 +188,25 @@ public class BookGenerationTask {
         } catch (Exception e) {
             log.warn("책 생성 알림 발송 실패 - bookId: {}, message: {}", bookId, e.getMessage());
         }
+        sendSequelNotification(bookId, publisherId);
+    }
+
+    /** 다른 사람이 내 책을 이어 썼다면 앞 편 작가에게 알린다 */
+    private void sendSequelNotification(Long bookId, Long writerId) {
+        try {
+            Book book = bookRepository.findById(bookId).orElse(null);
+            if (book == null || book.getParentBookId() == null) return;
+            Book parent = bookRepository.findById(book.getParentBookId()).orElse(null);
+            if (parent == null || parent.getPublishedBy() == null || parent.getPublishedBy().equals(writerId)) return;
+            notificationService.createBookNotification(
+                    parent.getPublishedBy(),
+                    NotificationType.SEQUEL,
+                    book.getAuthor() + "님이 '" + parent.getTitle() + "'의 다음 이야기를 썼어요.",
+                    bookId
+            );
+        } catch (Exception e) {
+            log.warn("이어 쓰기 알림 발송 실패 - bookId: {}, message: {}", bookId, e.getMessage());
+        }
     }
 
     private void evictSortedBookCaches() {

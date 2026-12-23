@@ -41,6 +41,12 @@ public class ReviewService {
         User user = userRepository.getByEmail(email);
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BookNotFoundException(bookId));
+        if (book.isAiGenerated() && book.getStatus() != com.remon.book.entity.BookStatus.DONE) {
+            throw new IllegalStateException("완성된 책에만 리뷰를 남길 수 있습니다.");
+        }
+        if (user.getId().equals(book.getPublishedBy())) {
+            throw new IllegalStateException("내가 만든 책에는 리뷰를 남길 수 없습니다.");
+        }
         if (reviewRepository.existsByBookIdAndUserId(bookId, user.getId())) {
             throw new IllegalStateException("이미 리뷰를 작성했습니다.");
         }

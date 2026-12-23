@@ -17,6 +17,7 @@ import com.remon.user.dto.UserResponse;
 import com.remon.user.entity.Avatar;
 import com.remon.user.entity.RefreshToken;
 import com.remon.user.entity.User;
+import com.remon.user.service.EmailVerificationService;
 import com.remon.user.service.RefreshTokenService;
 import com.remon.user.service.UserService;
 import jakarta.validation.Valid;
@@ -36,10 +37,12 @@ public class UserController {
     private final RefreshTokenService refreshTokenService;
     private final FollowRepository followRepository;
     private final LemonService lemonService;
+    private final EmailVerificationService emailVerificationService;
 
     public UserController(UserService userService, JwtTokenProvider jwtTokenProvider,
                           RefreshTokenService refreshTokenService, FollowRepository followRepository,
-                          LemonService lemonService) {
+                          LemonService lemonService, EmailVerificationService emailVerificationService) {
+        this.emailVerificationService = emailVerificationService;
         this.userService = userService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenService = refreshTokenService;
@@ -49,13 +52,22 @@ public class UserController {
 
     @PostMapping("/register")
     public UserResponse register(@Valid @RequestBody UserRequest request) {
+        // 메일 발송 설정이 있으면 인증번호가 맞아야 가입된다
+        boolean verificationRequired = emailVerificationService.isRequired();
+        if (verificationRequired) {
+            emailVerificationService.verify(request.getEmail(), request.getEmailCode());
+        }
         User user = userService.registerUser(
                 request.getEmail(),
                 request.getPassword(),
-                request.getProvider(),
-                request.getProviderId(),
-                request.getNickname()
+                "local",
+                null,
+                request.getNickname(),
+                verificationRequired
         );
+        if (verificationRequired) {
+            emailVerificationService.consume(request.getEmail());
+        }
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())

@@ -30,4 +30,9 @@ public class BookResponse {
     private String authorAvatar;
     private Double averageRating;
     private Long viewCount;
+
+    // 이어 쓰기: 앞 편 (없으면 null)
+    private Long parentBookId;
+    @lombok.Setter
+    private String parentTitle;
 }

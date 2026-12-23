@@ -44,7 +44,7 @@ class BookControllerResponseTest {
     @WithMockUser
     @DisplayName("GET /api/books/{id}/status → { status, step }")
     void status_응답_키() throws Exception {
-        when(bookService.getBookStatus(1L)).thenReturn(new BookStatusResponse("GENERATING", "IMAGE"));
+        when(bookService.getBookStatus(eq(1L), any())).thenReturn(new BookStatusResponse("GENERATING", "IMAGE"));
 
         mockMvc.perform(get("/api/books/1/status"))
                 .andExpect(status().isOk())

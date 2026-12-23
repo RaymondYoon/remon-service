@@ -201,7 +201,10 @@ src/
 - BASE_URL: `REACT_APP_API_URL` 환경변수
 - 요청 타임아웃: 8초
 - 요청 인터셉터: `accessToken`을 `Authorization: Bearer` 헤더에 자동 첨부
-- 401 응답 시: `POST /api/auth/refresh`로 refreshToken 전송 → 새 accessToken 저장 후 원래 요청 재시도
+- 401 응답 시: `POST /api/auth/refresh`로 refreshToken 전송 → 새 accessToken **과 새 refreshToken** 저장 후 원래 요청 재시도 (리프레시 토큰은 쓸 때마다 바뀐다)
+- 서버 오류 메시지는 `api/errors.js` 의 `getErrorMessage(err, fallback)` 로 꺼낸다 (응답 형식 `{ error, code }`)
+- 회원가입: `GET /api/auth/email-verification` 이 `required: true` 면 인증번호 줄을 보여 주고 `emailCode` 를 함께 보낸다
+- 카카오 로그인 실패는 `/oauth-callback?error=email_exists|cancelled|state` 로 온다
   (백엔드는 토큰 없음/만료 시 401, 권한 부족 시 403 을 반환)
 - 동시 다발 401 요청은 큐(failedQueue)로 처리
 - 갱신 실패 시 clearAuth + `/login` 리다이렉트

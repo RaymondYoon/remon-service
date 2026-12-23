@@ -1,7 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { getBookById } from '../api/bookApi';
 import Button from '../components/common/Button';
+import IconButton from '../components/common/IconButton';
 import { inputStyle } from '../components/common/FormField';
 import LemonBadge from '../components/common/LemonBadge';
 import TabHeader from '../components/common/TabHeader';
@@ -18,13 +21,15 @@ import {
 import { ROUTES } from '../constants/routes';
 import useBookGeneration from '../hooks/useBookGeneration';
 import useLemon from '../hooks/useLemon';
-import { colors, TAB_BAR_SPACE } from '../theme';
+import { colors, radius, TAB_BAR_SPACE } from '../theme';
 
 const GENRE_OPTIONS = toOptions(GENRES);
 const TRAIT_OPTIONS = toOptions(PROTAGONIST_TRAITS);
 
 /** 폼 상태 → POST /api/books/generate 요청 본문 (웹 GeneratePage 와 같은 형식 — 비어 있는 선택 항목은 null) */
-function buildPayload({ keywords, genre, tones, ending, viewpoint, traits, protagonistNames, synopsis, characters }) {
+function buildPayload({
+  keywords, genre, tones, ending, viewpoint, traits, protagonistNames, synopsis, characters, parentBookId,
+}) {
   const orNull = (list) => (list.length > 0 ? list : null);
   return {
     keywords,
@@ -36,10 +41,13 @@ function buildPayload({ keywords, genre, tones, ending, viewpoint, traits, prota
     protagonistTrait: orNull(traits),
     synopsis: synopsis.trim() || null,
     characters: orNull(characters),
+    parentBookId: parentBookId ?? null,
   };
 }
 
-export default function GenerateScreen({ navigation }) {
+export default function GenerateScreen({ navigation, route }) {
+  const sequelOf = route?.params?.sequelOf ?? null;
+  const [parentBook, setParentBook] = useState(null);
   const insets = useSafeAreaInsets();
   const [keywords, setKeywords] = useState([]);
   const [genre, setGenre] = useState(DEFAULT_GENRE);
@@ -50,6 +58,35 @@ export default function GenerateScreen({ navigation }) {
   const [protagonistNames, setProtagonistNames] = useState([]);
   const [synopsis, setSynopsis] = useState('');
   const [characters, setCharacters] = useState([]);
+
+  // 이어 쓰기: 앞 편의 장르·분위기·키워드를 그대로 채워 둔다 (바꿔도 된다)
+  useEffect(() => {
+    if (!sequelOf) {
+      setParentBook(null);
+      return undefined;
+    }
+    let active = true;
+    getBookById(sequelOf)
+      .then(({ data }) => {
+        if (!active) return;
+        setParentBook(data);
+        if (GENRES.includes(data.genre)) setGenre(data.genre);
+        const parentTones = (data.tone ?? '').split(',').map((t) => t.trim())
+          .filter((t) => TONES.some((o) => o.value === t)).slice(0, MAX_TONES);
+        if (parentTones.length > 0) setTones(parentTones);
+        const parentKeywords = (data.description ?? '').replace(/^키워드:\s*/, '').split(',')
+          .map((k) => k.trim()).filter(Boolean).slice(0, MAX_KEYWORDS);
+        if (parentKeywords.length > 0) setKeywords(parentKeywords);
+      })
+      .catch(() => {
+        if (active) Alert.alert('알림', '이어 쓸 책을 불러오지 못했어요.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [sequelOf]);
+
+  const cancelSequel = () => navigation.setParams({ sequelOf: undefined });
 
   const { lemon, reloadLemon } = useLemon();
 
@@ -78,6 +115,7 @@ export default function GenerateScreen({ navigation }) {
     }
     start(buildPayload({
       keywords, genre, tones, ending, viewpoint, traits, protagonistNames, synopsis, characters,
+      parentBookId: parentBook?.id,
     }));
   };
 
@@ -95,8 +133,21 @@ export default function GenerateScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {!!parentBook && (
+          <View style={styles.sequel}>
+            <Feather name="corner-down-right" size={16} color={colors.primary} />
+            <View style={styles.sequelText}>
+              <Text style={styles.sequelTitle} numberOfLines={2}>「{parentBook.title}」의 다음 이야기를 써요</Text>
+              <Text style={styles.sequelSub}>
+                인물과 세계는 그대로 이어받아요. 다음 편에서 벌어졌으면 하는 일을 시놉시스에 적어 보세요.
+              </Text>
+            </View>
+            <IconButton icon="x" label="이어 쓰기 취소" size={32} onPress={cancelSequel} />
+          </View>
+        )}
+
         <StepCard step="01" title="이야기의 씨앗">
-          <KeywordInput keywords={keywords} onChange={setKeywords} max={MAX_KEYWORDS} />
+          <KeywordInput keywords={keywords} onChange={setKeywords} max={MAX_KEYWORDS} maxLength={MAX_NAME_LENGTH} />
           <OptionGroup label="장르" options={GENRE_OPTIONS} selected={genre} onSelect={setGenre} />
           <Section label="한 줄 시놉시스" hint={`선택 · ${synopsis.length}/${MAX_SYNOPSIS_LENGTH}`}>
             <TextInput
@@ -187,6 +238,19 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   input: { ...inputStyle, backgroundColor: colors.background },
   textarea: { height: 84, paddingTop: 12, paddingBottom: 12 },
+  sequel: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 14,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.primarySoftBorder,
+  },
+  sequelText: { flex: 1, gap: 4 },
+  sequelTitle: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.text },
+  sequelSub: { fontSize: 12, lineHeight: 18, color: colors.textSecondary },
   submit: { gap: 10, marginTop: 4 },
   submitHint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
 });

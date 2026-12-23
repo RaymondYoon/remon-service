@@ -96,6 +96,19 @@ public class BookService {
             throw new IllegalArgumentException("키워드를 1개 이상 입력해주세요.");
         }
 
+        // 이어 쓰기: 앞 편은 완성된 공개 책(또는 내 책)이어야 한다 — 레몬을 쓰기 전에 확인
+        Book parent = null;
+        if (request.getParentBookId() != null) {
+            parent = bookRepository.findById(request.getParentBookId())
+                    .orElseThrow(() -> new BookNotFoundException(request.getParentBookId()));
+            Long requesterId = userRepository.getByEmail(email).getId();
+            boolean readable = parent.isPublic() || requesterId.equals(parent.getPublishedBy());
+            if (parent.getStatus() != BookStatus.DONE || !readable
+                    || parent.getContent() == null || parent.getContent().isBlank()) {
+                throw new IllegalStateException("이어 쓸 수 없는 책입니다.");
+            }
+        }
+
         lemonService.consumeLemon(email);
 
         User user = userRepository.getByEmail(email);
@@ -112,19 +125,30 @@ public class BookService {
                 .publishedDate(businessTime.today())
                 .price(0.0)
                 .publishedBy(user.getId())
+                .parentBookId(parent != null ? parent.getId() : null)
                 .status(BookStatus.PENDING)
                 .build();
 
         Book savedBook = bookRepository.save(book);
         // 실제 생성은 트랜잭션 커밋 후 BookGenerationTask 가 시작한다 (AFTER_COMMIT)
-        eventPublisher.publishEvent(new BookGenerationRequestedEvent(savedBook.getId(), StoryPrompt.from(request)));
+        StoryPrompt prompt = StoryPrompt.from(request);
+        if (parent != null) prompt = prompt.withPrevious(parent.getTitle(), parent.getContent());
+        eventPublisher.publishEvent(new BookGenerationRequestedEvent(savedBook.getId(), prompt));
         return buildResponse(savedBook, null);
     }
 
+    /** 로그인한 열람자 식별 값의 머리말 — BookController.viewerKey 와 같은 값 */
+    public static final String VIEWER_USER_PREFIX = "u:";
+
     @Transactional(readOnly = true)
-    public BookStatusResponse getBookStatus(Long id) {
+    public BookStatusResponse getBookStatus(Long id, String email) {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
+        // 생성 중인 책의 상태는 만든 사람만 본다 (완성된 책은 누구나 볼 수 있으니 그대로 둔다)
+        if (book.getStatus() != null && book.getStatus() != BookStatus.DONE
+                && !userRepository.getByEmail(email).getId().equals(book.getPublishedBy())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "본인이 만든 책만 볼 수 있습니다.");
+        }
         BookStatus status = book.getStatus() != null ? book.getStatus() : BookStatus.DONE;
         String step = switch (status) {
             case DONE -> "DONE";
@@ -214,6 +238,7 @@ public class BookService {
         reviewRepository.deleteByBookId(bookId);
         userBookRepository.deleteByBookId(bookId);
         notificationRepository.deleteByBookId(bookId);
+        bookRepository.detachSequels(bookId);
         bookRepository.delete(book);
         eventPublisher.publishEvent(new BookDeletedEvent(bookId, book.getCoverImageUrl()));
     }
@@ -225,6 +250,11 @@ public class BookService {
     public BookResponse getBookById(Long id, String viewerKey) {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
+        // 아직 완성되지 않았거나 비공개인 책은 만든 사람에게만 보인다 — 다른 사람에게는 없는 책처럼 응답한다
+        boolean unfinished = book.isAiGenerated() && book.getStatus() != null && book.getStatus() != BookStatus.DONE;
+        if ((unfinished || !book.isPublic()) && !isPublisher(book, viewerKey)) {
+            throw new BookNotFoundException(id);
+        }
         if (viewCountGuard.shouldCount(id, viewerKey)) {
             bookRepository.incrementViewCount(id);
         }
@@ -233,7 +263,28 @@ public class BookService {
                 : userRepository.findById(book.getPublishedBy())
                         .map(author -> Avatar.orDefault(author.getAvatar()))
                         .orElse(null);
-        return buildResponse(book, avgRating, authorAvatar);
+        BookResponse response = buildResponse(book, avgRating, authorAvatar);
+        if (book.getParentBookId() != null) {
+            bookRepository.findById(book.getParentBookId())
+                    .ifPresent(parent -> response.setParentTitle(parent.getTitle()));
+        }
+        return response;
+    }
+
+    /** 열람자 식별 값(로그인 사용자는 "u:이메일")이 이 책을 만든 사람인지 */
+    private boolean isPublisher(Book book, String viewerKey) {
+        if (viewerKey == null || !viewerKey.startsWith(VIEWER_USER_PREFIX) || book.getPublishedBy() == null) {
+            return false;
+        }
+        return userRepository.findByEmail(viewerKey.substring(VIEWER_USER_PREFIX.length()))
+                .map(viewer -> viewer.getId().equals(book.getPublishedBy()))
+                .orElse(false);
+    }
+
+    /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getSequels(Long id) {
+        return toSummaries(bookRepository.findSequels(id, BookStatus.DONE), true);
     }
 
     @Transactional(readOnly = true)
@@ -345,6 +396,7 @@ public class BookService {
                 .authorAvatar(author == null ? null : Avatar.orDefault(author.getAvatar()))
                 .averageRating(avgRating)
                 .viewCount(book.getViewCount())
+                .parentBookId(book.getParentBookId())
                 .build();
     }
 
@@ -355,6 +407,7 @@ public class BookService {
     private BookResponse buildResponse(Book book, Double avgRating, String authorAvatar) {
         return BookResponse.builder()
                 .authorAvatar(authorAvatar)
+                .parentBookId(book.getParentBookId())
                 .id(book.getId())
                 .title(book.getTitle())
                 .author(book.getAuthor())

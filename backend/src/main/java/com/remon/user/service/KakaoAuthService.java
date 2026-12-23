@@ -42,11 +42,19 @@ public class KakaoAuthService {
      * 카카오 인증 페이지 URL 반환
      * 프론트에서 GET /api/auth/kakao 로 진입하면 이 URL로 redirect
      */
-    public String getAuthorizationUrl() {
+    public String getAuthorizationUrl(String state) {
         return "https://kauth.kakao.com/oauth/authorize"
                 + "?client_id=" + clientId
                 + "&redirect_uri=" + redirectUri
-                + "&response_type=code";
+                + "&response_type=code"
+                + "&state=" + state;
+    }
+
+    /** 카카오 계정의 이메일로 이미 이메일 가입한 계정이 있을 때 — 자동으로 합치지 않는다 */
+    public static class EmailAlreadyRegisteredException extends RuntimeException {
+        public EmailAlreadyRegisteredException() {
+            super("이미 이메일로 가입된 계정입니다.");
+        }
     }
 
     /**
@@ -104,15 +112,18 @@ public class KakaoAuthService {
                             ? userInfo.getEmail()
                             : "kakao_" + providerId + "@kakao.com";
 
-                    // 동일 이메일로 이미 로컬 가입된 경우 그 계정을 반환 (이메일 연동)
-                    return userRepository.findByEmail(email)
-                            .orElseGet(() -> userRepository.save(User.builder()
-                                    .email(email)
-                                    .provider("kakao")
-                                    .providerId(providerId)
-                                    .nickname(userInfo.getNickname())
-                                    .role(Role.USER)
-                                    .build()));
+                    // 같은 이메일로 이미 가입한 계정이 있으면 합치지 않고 알려 준다.
+                    // (누가 남의 이메일로 먼저 가입해 두면, 카카오로 들어온 진짜 주인이 그 계정을 쓰게 되는 문제 방지)
+                    if (userRepository.existsByEmail(email)) {
+                        throw new EmailAlreadyRegisteredException();
+                    }
+                    return userRepository.save(User.builder()
+                            .email(email)
+                            .provider("kakao")
+                            .providerId(providerId)
+                            .nickname(userInfo.getNickname())
+                            .role(Role.USER)
+                            .build());
                 });
     }
 }

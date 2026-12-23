@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -68,6 +69,9 @@ class UserControllerTest {
 
     @MockitoBean
     private LemonService lemonService;
+
+    @MockitoBean
+    private com.remon.user.service.EmailVerificationService emailVerificationService;
 
     // @EnableJpaAuditing 활성화 후 @WebMvcTest 환경에서
     // "JPA metamodel must not be empty" 오류 방지
@@ -140,7 +144,7 @@ class UserControllerTest {
                 .role(Role.USER)
                 .build();
 
-        when(userService.registerUser(any(), any(), any(), any(), any()))
+        when(userService.registerUser(any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(mockUser);
 
         String body = """

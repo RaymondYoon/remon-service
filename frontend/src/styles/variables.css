@@ -120,6 +120,17 @@
   --cover-thriller-a: #1f2a30; --cover-thriller-b: #3d5560; --cover-thriller-ink: #dfeaee;
   --cover-drama-a: #f6ecdf;    --cover-drama-b: #dcc0a0;    --cover-drama-ink: #523a22;
   --cover-noir-a: #18181b;     --cover-noir-b: #3f3f46;     --cover-noir-ink: #e4e4e7;
+
+  /* 레몬트리 일러스트 */
+  --tree-leaf-deep: #3e5a3d;
+  --tree-leaf: #5f8a5c;
+  --tree-leaf-light: #9cc498;
+  --tree-trunk: #7a5a3a;
+  --tree-pot: #e9dfd0;
+  --tree-pot-shade: #d3c4ae;
+  --tree-lemon: #f5c842;
+  --tree-lemon-light: #ffe58a;
+  --tree-lemon-shade: #dea81f;
 }
 
 [data-theme="dark"] {
@@ -184,4 +195,12 @@
   --color-read-border-left: #3d3028;
   --color-read-progress-track: #2e2520;
   --color-read-page-num: #a89888;
+
+  /* 레몬트리 일러스트 */
+  --tree-leaf-deep: #2f4a31;
+  --tree-leaf: #4f7a50;
+  --tree-leaf-light: #8fc08c;
+  --tree-trunk: #8a6b4a;
+  --tree-pot: #3a3632;
+  --tree-pot-shade: #2a2724;
 }

@@ -117,6 +117,88 @@ class BookServiceTest {
         assertThat(event.getValue().prompt().keywords()).containsExactly("우주");
     }
 
+    private static GenerateBookRequest sequelRequest(Long parentId) {
+        GenerateBookRequest request = new GenerateBookRequest();
+        ReflectionTestUtils.setField(request, "keywords", List.of("우주"));
+        ReflectionTestUtils.setField(request, "genre", "SF");
+        ReflectionTestUtils.setField(request, "tone", List.of("WARM"));
+        ReflectionTestUtils.setField(request, "parentBookId", parentId);
+        return request;
+    }
+
+    @Test
+    @DisplayName("generateBook - 이어 쓰기: 앞 편 본문을 프롬프트에 싣고 parentBookId 를 저장한다 (남의 공개 책도 가능)")
+    void generateBook_이어쓰기() {
+        User user = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();
+        Book parent = Book.builder().id(10L).title("1편").content("앞 편 본문").publishedBy(99L)
+                .status(BookStatus.DONE).isPublic(true).build();
+        when(userRepository.getByEmail("a@b.c")).thenReturn(user);
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(parent));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        bookService.generateBook(sequelRequest(10L), "a@b.c");
+
+        ArgumentCaptor<Book> saved = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(saved.capture());
+        assertThat(saved.getValue().getParentBookId()).isEqualTo(10L);
+        ArgumentCaptor<BookGenerationRequestedEvent> event = ArgumentCaptor.forClass(BookGenerationRequestedEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().prompt().isSequel()).isTrue();
+        assertThat(event.getValue().prompt().previousContent()).isEqualTo("앞 편 본문");
+    }
+
+    @Test
+    @DisplayName("generateBook - 이어 쓰기: 남의 비공개 책은 이어 쓸 수 없고 레몬도 쓰지 않는다")
+    void generateBook_이어쓰기_비공개_거부() {
+        User user = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();
+        Book parent = Book.builder().id(10L).title("1편").content("비밀 본문").publishedBy(99L)
+                .status(BookStatus.DONE).isPublic(false).build();
+        when(userRepository.getByEmail("a@b.c")).thenReturn(user);
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(parent));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.generateBook(sequelRequest(10L), "a@b.c"))
+                .isInstanceOf(IllegalStateException.class);
+        verify(lemonService, org.mockito.Mockito.never()).consumeLemon(any());
+        verify(bookRepository, org.mockito.Mockito.never()).save(any(Book.class));
+    }
+
+    @Test
+    @DisplayName("getBookById - 아직 쓰는 중인 책·비공개 책은 만든 사람에게만 보인다")
+    void getBookById_미완성_비공개는_본인만() {
+        User owner = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();
+        User other = User.builder().id(8L).email("x@y.z").nickname("남").role(Role.USER).build();
+        Book writing = Book.builder().id(50L).title("쓰는 중").publishedBy(7L).isAiGenerated(true)
+                .isPublic(true).status(BookStatus.GENERATING).build();
+        Book hidden = Book.builder().id(51L).title("비공개").publishedBy(7L).isAiGenerated(true)
+                .isPublic(false).status(BookStatus.DONE).build();
+        when(bookRepository.findById(50L)).thenReturn(Optional.of(writing));
+        when(bookRepository.findById(51L)).thenReturn(Optional.of(hidden));
+        when(userRepository.findByEmail("a@b.c")).thenReturn(Optional.of(owner));
+        when(userRepository.findByEmail("x@y.z")).thenReturn(Optional.of(other));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(owner));
+
+        assertThat(bookService.getBookById(50L, "u:a@b.c").getId()).isEqualTo(50L);
+        assertThat(bookService.getBookById(51L, "u:a@b.c").getId()).isEqualTo(51L);
+        for (Long id : List.of(50L, 51L)) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.getBookById(id, "u:x@y.z"))
+                    .isInstanceOf(com.remon.exception.BookNotFoundException.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.getBookById(id, "ip:1.2.3.4"))
+                    .isInstanceOf(com.remon.exception.BookNotFoundException.class);
+        }
+    }
+
+    @Test
+    @DisplayName("getBookStatus - 생성 중인 책의 상태는 만든 사람만 본다")
+    void getBookStatus_본인만() {
+        User other = User.builder().id(8L).email("x@y.z").nickname("남").role(Role.USER).build();
+        Book writing = Book.builder().id(50L).publishedBy(7L).isAiGenerated(true).status(BookStatus.GENERATING).build();
+        when(bookRepository.findById(50L)).thenReturn(Optional.of(writing));
+        when(userRepository.getByEmail("x@y.z")).thenReturn(other);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.getBookStatus(50L, "x@y.z"))
+                .isInstanceOf(com.remon.exception.BusinessException.class);
+    }
+
     @Test
     @DisplayName("deleteMyBook - 리뷰·서재·알림을 함께 지우고 표지 정리 이벤트를 발행한다")
     void deleteMyBook_연관데이터_정리() {

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL, API_TIMEOUT_MS } from '../constants/config';
-import { clearAuth, getRefreshToken, getToken, setToken } from '../utils/auth';
+import { clearAuth, getRefreshToken, getToken, setRefreshToken, setToken } from '../utils/auth';
 
 export const BASE_URL = API_BASE_URL;
 
@@ -30,6 +30,8 @@ async function requestNewAccessToken() {
       { timeout: API_TIMEOUT_MS },
     );
     await setToken(data.accessToken);
+    // 리프레시 토큰은 쓸 때마다 새 것으로 바뀐다 — 저장하지 않으면 다음 재발급에서 로그아웃된다
+    if (data.refreshToken) await setRefreshToken(data.refreshToken);
     return data.accessToken;
   } catch (error) {
     // 서버가 응답했다면 토큰이 거절된 것 — 네트워크 오류는 세션 만료로 보지 않는다.

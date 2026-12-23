@@ -68,6 +68,27 @@ class BookGenerationTaskTest {
     }
 
     @Test
+    @DisplayName("이어 쓰기: 다른 사람이 내 책의 다음 편을 완성하면 앞 편 작가에게 SEQUEL 알림")
+    void run_이어쓰기_알림() {
+        givenTransitionsSucceed();
+        when(textGenerator.generate(eq(PROMPT), any())).thenReturn(new GeneratedStory("2편", "본문"));
+        when(bookRepository.saveGeneratedText(BOOK_ID, "2편", "본문")).thenReturn(1);
+        when(bookRepository.findPublisherId(BOOK_ID)).thenReturn(Optional.of(USER_ID));
+        long parentId = 900L;
+        long parentAuthorId = USER_ID + 1;
+        when(bookRepository.findById(BOOK_ID)).thenReturn(Optional.of(
+                com.remon.book.entity.Book.builder().id(BOOK_ID).title("2편").author("이어쓴이")
+                        .publishedBy(USER_ID).parentBookId(parentId).build()));
+        when(bookRepository.findById(parentId)).thenReturn(Optional.of(
+                com.remon.book.entity.Book.builder().id(parentId).title("1편").publishedBy(parentAuthorId).build()));
+
+        bookGenerationTask.run(BOOK_ID, PROMPT);
+
+        verify(notificationService).createBookNotification(
+                eq(parentAuthorId), eq(NotificationType.SEQUEL), eq("이어쓴이님이 '1편'의 다음 이야기를 썼어요."), eq(BOOK_ID));
+    }
+
+    @Test
     @DisplayName("성공: PENDING→GENERATING → 텍스트 저장 → 표지 저장 → DONE 순서로 진행하고 알림 발송")
     void run_성공_상태_전이_순서() {
         givenTransitionsSucceed();

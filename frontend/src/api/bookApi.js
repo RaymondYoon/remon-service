@@ -5,6 +5,11 @@ export const getBooks = async (params = {}) => {
   return await axiosInstance.get("/api/books", { params });
 };
 
+// 이 책을 이어 쓴 다음 편 목록
+export const getSequels = async (id) => {
+  return await axiosInstance.get(`/api/books/${id}/sequels`);
+};
+
 // 책 단건 조회
 export const getBookById = async (id) => {
   return await axiosInstance.get(`/api/books/${id}`);

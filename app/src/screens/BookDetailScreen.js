@@ -2,7 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { getBookById } from '../api/bookApi';
+import { getBookById, getSequels } from '../api/bookApi';
+import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../api/errors';
 import { addToLibrary } from '../api/libraryApi';
 import { addReview, getReviews } from '../api/reviewApi';
@@ -60,6 +61,7 @@ export default function BookDetailScreen({ route, navigation }) {
   const { bookId } = route.params ?? {};
   const insets = useSafeAreaInsets();
   const { message: toast, showToast } = useToast();
+  const { user } = useAuth();
   const [addingToLibrary, setAddingToLibrary] = useState(false);
 
   const { data: book, loading, error } = useAsyncData(
@@ -70,12 +72,23 @@ export default function BookDetailScreen({ route, navigation }) {
   // 리뷰를 못 불러와도 책 상세는 보여준다
   const { data: reviews, reload: reloadReviews } = useAsyncData(() => fetchReviews(bookId), [bookId]);
 
+  // 이어 쓴 다음 편 — 못 불러와도 책 상세는 보여준다
+  const { data: sequels } = useAsyncData(
+    () => getSequels(bookId).then((res) => (Array.isArray(res.data) ? res.data : [])),
+    [bookId],
+  );
+  const isMine = !!user?.id && book?.publishedBy === user.id;
+  const canContinue = !!book?.content && book?.status === 'DONE';
+
   const preview = useMemo(
     () => splitParagraphs(cleanContent(book?.content)).slice(0, PREVIEW_PARAGRAPHS),
     [book?.content],
   );
 
   const handleRead = () => navigation.navigate(ROUTES.READ, { bookId });
+
+  const handleContinue = () =>
+    navigation.navigate(ROUTES.MAIN, { screen: ROUTES.GENERATE, params: { sequelOf: book.id } });
 
   const handleShare = () => {
     Share.share({
@@ -150,6 +163,19 @@ export default function BookDetailScreen({ route, navigation }) {
           <Text style={styles.author}>{getAuthorName(book)}</Text>
         </Pressable>
 
+        {!!book.parentBookId && (
+          <Pressable
+            style={styles.parentLink}
+            onPress={() => navigation.push(ROUTES.BOOK_DETAIL, { bookId: book.parentBookId })}
+            hitSlop={{ top: 8, bottom: 8 }}
+          >
+            <Feather name="corner-down-right" size={13} color={colors.primary} />
+            <Text style={styles.parentLinkText} numberOfLines={1}>
+              「{book.parentTitle || '앞 이야기'}」에서 이어지는 이야기
+            </Text>
+          </Pressable>
+        )}
+
         <View style={styles.stats}>
           <Stat icon="star" label="평점" value={rating ?? '-'} />
           <View style={styles.statDivider} />
@@ -187,8 +213,35 @@ export default function BookDetailScreen({ route, navigation }) {
           </View>
         )}
 
+        {canContinue && (
+          <View style={styles.sequels}>
+            <Text style={styles.sequelsTitle}>이어지는 이야기</Text>
+            <Text style={styles.sequelsSub}>
+              {sequels?.length
+                ? '이 이야기의 뒤를 누군가 이어 썼어요. 다른 전개가 떠오르면 직접 써 보세요.'
+                : '결말 뒤가 궁금한가요? 작가가 아니어도 누구나 다음 이야기를 쓸 수 있어요.'}
+            </Text>
+            {(sequels ?? []).map((sequel) => (
+              <Pressable
+                key={sequel.id}
+                style={styles.sequelItem}
+                onPress={() => navigation.push(ROUTES.BOOK_DETAIL, { bookId: sequel.id })}
+              >
+                <View style={styles.sequelInfo}>
+                  <Text style={styles.sequelItemTitle} numberOfLines={1}>{sequel.title}</Text>
+                  <Text style={styles.sequelItemAuthor} numberOfLines={1}>{getAuthorName(sequel)}</Text>
+                </View>
+                <Feather name="arrow-right" size={16} color={colors.textMuted} />
+              </Pressable>
+            ))}
+            <Button title="다음 이야기 쓰기" icon="edit-3" variant="dark" onPress={handleContinue} />
+          </View>
+        )}
+
         <ReviewList reviews={reviews ?? []} />
-        <ReviewForm onSubmit={handleSubmitReview} />
+        {isMine
+          ? <Text style={styles.reviewNote}>내가 만든 책에는 리뷰를 남길 수 없어요.</Text>
+          : <ReviewForm onSubmit={handleSubmitReview} />}
       </ScrollView>
     );
   };
@@ -263,4 +316,31 @@ const styles = StyleSheet.create({
   previewText: { fontSize: 15, lineHeight: 27, fontFamily: fonts.serif, color: colors.text },
   previewMore: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 2 },
   previewMoreText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  parentLink: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'center', maxWidth: '100%' },
+  parentLinkText: { fontSize: 13, color: colors.primary, flexShrink: 1 },
+  sequels: {
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 18,
+    gap: 12,
+  },
+  sequelsTitle: { fontSize: 20, lineHeight: 28, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
+  sequelsSub: { fontSize: 13, lineHeight: 20, color: colors.textMuted },
+  sequelItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  sequelInfo: { flex: 1, gap: 2 },
+  sequelItemTitle: { fontSize: 15, fontFamily: fonts.serif, fontWeight: '700', color: colors.text },
+  sequelItemAuthor: { fontSize: 12, color: colors.textMuted },
+  reviewNote: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
 });

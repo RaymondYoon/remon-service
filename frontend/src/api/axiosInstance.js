@@ -83,6 +83,10 @@ axiosInstance.interceptors.response.use(
         });
         const newAccessToken = response.data.accessToken || response.data.token;
         localStorage.setItem("accessToken", newAccessToken);
+        // 리프레시 토큰은 쓸 때마다 새 것으로 바뀐다 — 저장하지 않으면 다음 재발급에서 로그아웃된다
+        if (response.data.refreshToken) {
+          localStorage.setItem("refreshToken", response.data.refreshToken);
+        }
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         processQueue(null, newAccessToken);
         return axiosInstance(originalRequest);

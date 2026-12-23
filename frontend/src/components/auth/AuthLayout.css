@@ -104,6 +104,24 @@
   color: var(--color-text-muted);
 }
 
+.auth-code-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.auth-code-row .input {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.12em;
+}
+
+.auth-code-row .btn {
+  align-self: stretch;
+  height: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .auth-field-hint--error {
   color: var(--color-error);
 }

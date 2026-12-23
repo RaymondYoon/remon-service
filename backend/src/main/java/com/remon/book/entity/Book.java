@@ -53,6 +53,10 @@ public class Book {
     @Column(columnDefinition = "bigint default 0")
     private Long viewCount = 0L;
 
+    // 이어 쓰기: 이 책이 다음 편으로 이어받은 책 (null = 독립된 책)
+    @Column(name = "parent_book_id")
+    private Long parentBookId;
+
     // 생성 요청 시각 — 오래 멈춘 PENDING/GENERATING 복구 기준
     @Builder.Default
     @Column(name = "created_at", updatable = false)

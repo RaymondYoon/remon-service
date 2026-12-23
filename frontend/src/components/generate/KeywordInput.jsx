@@ -23,6 +23,7 @@ const KeywordInput = ({ keywords, inputValue, onInputChange, onAdd, onRemove }) 
         <input
           type="text"
           className="keyword-input"
+          maxLength={20}
           placeholder={keywords.length === 0 ? "예: 우주, 고양이, 우주선 탈출 / 지우, 하늘, 까칠한 천재" : ""}
           value={inputValue}
           onChange={(e) => onInputChange(e.target.value)}

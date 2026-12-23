@@ -46,19 +46,38 @@ public class UserService {
                 return user;
             } else {
                 log.warn("로그인 실패 - 비밀번호 불일치: {}", MaskingUtil.maskEmail(email));
-                throw new IllegalStateException("잘못된 비밀번호입니다.");
+                throw new IllegalStateException(LOGIN_FAILED_MESSAGE);
             }
         } else {
             log.warn("로그인 실패 - 존재하지 않는 이메일: {}", MaskingUtil.maskEmail(email));
-            throw new IllegalStateException("존재하지 않는 이메일입니다.");
+            throw new IllegalStateException(LOGIN_FAILED_MESSAGE);
         }
     }
 
+    /** 가입 여부를 알아낼 수 없도록 이메일이 없을 때와 비밀번호가 틀렸을 때 같은 문구를 쓴다 */
+    private static final String LOGIN_FAILED_MESSAGE = "이메일 또는 비밀번호가 올바르지 않습니다.";
+
+    /** 이미 가입된 이메일일 때 — 어떤 방식으로 가입했는지 알려 준다 */
+    public static String existingAccountMessage(User existing) {
+        return "kakao".equals(existing.getProvider())
+                ? "카카오로 가입된 이메일입니다. 카카오 로그인을 이용해 주세요."
+                : "이미 가입된 이메일입니다. 로그인해 주세요.";
+    }
+
     public User registerUser(String email, String password, String provider, String providerId, String nickname){
+        return registerUser(email, password, provider, providerId, nickname, false);
+    }
+
+    public User registerUser(String email, String password, String provider, String providerId, String nickname,
+                             boolean emailVerified){
         log.info("회원가입 시도: {}", MaskingUtil.maskEmail(email));
         if (userRepository.existsByEmail(email)) {
             log.warn("회원가입 실패 - 이미 존재하는 이메일: {}", MaskingUtil.maskEmail(email));
-            throw new IllegalStateException("이미 사용 중인 이메일입니다.");
+            throw new IllegalStateException(userRepository.findByEmail(email)
+                    .map(UserService::existingAccountMessage).orElse("이미 가입된 이메일입니다. 로그인해 주세요."));
+        }
+        if (nickname != null && userRepository.existsByNickname(nickname)) {
+            throw new IllegalStateException("이미 사용 중인 닉네임입니다.");
         }
         String encodedPassword = bCryptPasswordEncoder.encode(password);
         User user = User.builder()
@@ -68,6 +87,7 @@ public class UserService {
                 .providerId(providerId)
                 .nickname(nickname)
                 .role(Role.USER)
+                .emailVerified(emailVerified)
                 .build();
 
         log.info("회원가입 완료: {}", MaskingUtil.maskEmail(email));

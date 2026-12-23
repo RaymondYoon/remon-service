@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, MessageSquareText, CloudOff,
+  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, MessageSquareText, CloudOff, PenLine, CornerDownRight, ArrowRight,
 } from "lucide-react";
 import DefaultCover from "../components/DefaultCover";
 import BentoCard from "../components/ui/BentoCard";
@@ -11,10 +11,11 @@ import EmptyState from "../components/ui/EmptyState";
 import { TONES } from "../components/generate/generateOptions";
 import { formatCount, readingMinutes, splitParagraphs } from "../utils/format";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { getBookById, addToLibrary, adminDeleteBook, adminDeleteReview } from "../api/bookApi";
+import { getBookById, getSequels, addToLibrary, adminDeleteBook, adminDeleteReview } from "../api/bookApi";
 import { getReviews, createReview, deleteReview } from "../api/reviewApi";
 import { isLoggedIn, getUser, isAdmin } from "../utils/auth";
 import { useToast } from "../hooks/useToast";
+import { getErrorMessage } from "../api/errors";
 import "./BookDetail.css";
 
 const TONE_LABEL = Object.fromEntries(TONES.map((t) => [t.value, t.label]));
@@ -44,6 +45,7 @@ const BookDetail = () => {
   const [addSuccess, setAddSuccess] = useState(false);
 
   const [reviews, setReviews] = useState([]);
+  const [sequels, setSequels] = useState([]);
   const [myRating, setMyRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewContent, setReviewContent] = useState("");
@@ -76,9 +78,16 @@ const BookDetail = () => {
     getReviews(id)
       .then((res) => setReviews(res.data))
       .catch(() => {});
+    setSequels([]);
+    getSequels(id)
+      .then((res) => setSequels(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
   }, [id]);
 
   const alreadyReviewed = me && reviews.some((r) => r.userId === me.id);
+  const isMine = Boolean(me?.id) && book?.publishedBy === me.id;
+  // 본문이 있는 완성된 책만 이어 쓸 수 있다
+  const canContinue = Boolean(book?.content && book?.status === "DONE");
 
   const paragraphs = useMemo(() => splitParagraphs(book?.content), [book?.content]);
   const minutes = readingMinutes(book?.content);
@@ -95,7 +104,7 @@ const BookDetail = () => {
       setMyRating(0);
       setReviewContent("");
     } catch (err) {
-      setReviewError(err.response?.data?.message || "리뷰 작성에 실패했습니다.");
+      setReviewError(getErrorMessage(err, "리뷰 작성에 실패했습니다."));
     } finally {
       setReviewSubmitting(false);
     }
@@ -163,7 +172,7 @@ const BookDetail = () => {
       setAddSuccess(true);
       showToast("내 서재에 추가되었습니다!", "success");
     } catch (err) {
-      const msg = err.response?.data?.error || "서재 추가에 실패했습니다.";
+      const msg = getErrorMessage(err, "서재 추가에 실패했습니다.");
       setAddMessage(msg);
       setAddSuccess(false);
       showToast(msg, "error");
@@ -230,7 +239,7 @@ const BookDetail = () => {
           <div className="bd-tags">
             {book.genre && <span className="badge badge--primary">{book.genre}</span>}
             {tones.map((t) => <span key={t} className="badge">{TONE_LABEL[t] || t}</span>)}
-            {book.isAiGenerated && <span className="badge"><Sparkles size={12} /> AI 생성</span>}
+            {book.aiGenerated && <span className="badge"><Sparkles size={12} /> AI 생성</span>}
           </div>
           <h1 className="bd-title">{book.title}</h1>
           <p className="bd-author">
@@ -239,6 +248,13 @@ const BookDetail = () => {
             ) : authorName}
             {book.publishedDate && <span className="bd-date">{book.publishedDate}</span>}
           </p>
+
+          {book.parentBookId && (
+            <Link to={`/book/${book.parentBookId}`} className="bd-parent">
+              <CornerDownRight size={14} aria-hidden="true" />
+              <span>「{book.parentTitle || "앞 이야기"}」에서 이어지는 이야기</span>
+            </Link>
+          )}
 
           {book.keywords && book.keywords.length > 0 && (
             <div className="bd-keywords">
@@ -328,7 +344,7 @@ const BookDetail = () => {
               <Avatar name={book.authorAvatar} size="lg" />
               <div className="bd-author-info">
                 <p className="bd-author-name">{authorName}</p>
-                <p className="bd-author-desc">{book.isAiGenerated ? "Remon AI와 함께 쓴 이야기" : "직접 등록한 책"}</p>
+                <p className="bd-author-desc">{book.aiGenerated ? "Remon AI와 함께 쓴 이야기" : "직접 등록한 책"}</p>
               </div>
             </div>
             {book.publishedBy && (
@@ -339,6 +355,50 @@ const BookDetail = () => {
           </BentoCard>
         </Reveal>
       </section>
+
+      {/* 이어지는 이야기 */}
+      {canContinue && (
+        <Reveal as="section" className="bd-sequels" aria-labelledby="sequel-title">
+          <div className="bd-sequels-head">
+            <div>
+              <p className="eyebrow">Next Story</p>
+              <h2 id="sequel-title" className="section-title">
+                이어지는 이야기 {sequels.length > 0 && <span className="bd-review-count">{sequels.length}</span>}
+              </h2>
+              <p className="bd-sequels-sub">
+                {sequels.length > 0
+                  ? "이 이야기의 뒤를 누군가 이어 썼어요. 다른 전개가 떠오르면 직접 써 보세요."
+                  : "결말 뒤가 궁금한가요? 작가가 아니어도 누구나 다음 이야기를 쓸 수 있어요."}
+              </p>
+            </div>
+            <Link to={`/generate?sequelOf=${id}`} className="btn btn--primary bd-sequel-cta">
+              <PenLine size={16} /> 다음 이야기 쓰기
+            </Link>
+          </div>
+          {sequels.length > 0 && (
+            <ul className="bd-sequel-list">
+              {sequels.map((s) => (
+                <li key={s.id}>
+                  <Link to={`/book/${s.id}`} className="card bd-sequel-item">
+                    <div className="bd-sequel-cover">
+                      {s.coverImageUrl
+                        ? <img src={s.coverImageUrl} alt="" loading="lazy" />
+                        : <DefaultCover title={s.title} genre={s.genre} />}
+                    </div>
+                    <div className="bd-sequel-info">
+                      <span className="bd-sequel-title">{s.title}</span>
+                      <span className="bd-sequel-author">
+                        <Avatar name={s.authorAvatar} size="xs" /> {s.authorNickname || s.author}
+                      </span>
+                    </div>
+                    <ArrowRight size={16} className="bd-sequel-arrow" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Reveal>
+      )}
 
       {/* 리뷰 */}
       <Reveal as="section" className="bd-reviews" aria-labelledby="review-title">
@@ -357,7 +417,9 @@ const BookDetail = () => {
           )}
         </div>
 
-        {loggedIn && !alreadyReviewed && (
+        {isMine && <p className="bd-review-note">내가 만든 책에는 리뷰를 남길 수 없어요.</p>}
+
+        {loggedIn && !alreadyReviewed && !isMine && (
           <div className="card review-form">
             <div className="review-stars" onMouseLeave={() => setHoverRating(0)}>
               {[1, 2, 3, 4, 5].map((star) => (

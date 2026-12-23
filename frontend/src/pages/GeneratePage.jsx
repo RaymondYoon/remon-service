@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { generateBook } from "../api/bookApi";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { generateBook, getBookById } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
-import { Sparkles } from "lucide-react";
+import { Sparkles, CornerDownRight, X } from "lucide-react";
 import LemonFall from "../components/LemonFall";
 import PageHeader from "../components/ui/PageHeader";
 import LemonPanel from "../components/generate/LemonPanel";
@@ -16,6 +16,7 @@ import {
   GENRES, TONES, ENDINGS, VIEWPOINTS, PROTAGONIST_TRAITS,
   MAX_KEYWORDS, MAX_TONES, MAX_TRAITS, MAX_PROTAGONISTS, MAX_CHARACTERS,
 } from "../components/generate/generateOptions";
+import { getErrorMessage } from "../api/errors";
 import "./GeneratePage.css";
 
 const GENRE_OPTIONS = GENRES.map((g) => ({ value: g, label: g }));
@@ -26,6 +27,9 @@ const GeneratePage = () => {
   const navigate = useNavigate();
   const { startGeneration } = useBookGeneration();
   const showToast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sequelOf = searchParams.get("sequelOf");
+  const [parentBook, setParentBook] = useState(null);
 
   const [keywordInput, setKeywordInput] = useState("");
   const [keywords, setKeywords]         = useState([]);
@@ -47,6 +51,34 @@ const GeneratePage = () => {
       .then((res) => setLemonInfo(res.data))
       .catch(() => {});
   }, []);
+
+  // 이어 쓰기: 앞 편의 장르·분위기·키워드를 그대로 채워 둔다 (바꿔도 된다)
+  useEffect(() => {
+    if (!sequelOf) { setParentBook(null); return; }
+    let active = true;
+    getBookById(sequelOf)
+      .then((res) => {
+        if (!active) return;
+        const parent = res.data;
+        setParentBook(parent);
+        if (GENRES.includes(parent.genre)) setGenre(parent.genre);
+        const parentTones = (parent.tone || "").split(",").map((t) => t.trim())
+          .filter((t) => TONES.some((o) => o.value === t)).slice(0, MAX_TONES);
+        if (parentTones.length > 0) setTones(parentTones);
+        const parentKeywords = (parent.description || "").replace(/^키워드:\s*/, "").split(",")
+          .map((k) => k.trim()).filter(Boolean).slice(0, MAX_KEYWORDS);
+        if (parentKeywords.length > 0) setKeywords(parentKeywords);
+      })
+      .catch(() => {
+        if (active) showToast("이어 쓸 책을 불러오지 못했어요", "error");
+      });
+    return () => { active = false; };
+  }, [sequelOf]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cancelSequel = () => {
+    setParentBook(null);
+    setSearchParams({}, { replace: true });
+  };
 
   const toggleTone = (value) => {
     if (tones.includes(value)) {
@@ -118,6 +150,7 @@ const GeneratePage = () => {
         protagonistTrait: protagonistTraits.length > 0 ? protagonistTraits : null,
         synopsis: synopsis.trim() || null,
         characters: validCharacters.length > 0 ? validCharacters : null,
+        parentBookId: parentBook ? parentBook.id : null,
       });
       getLemonInfo()
         .then((res) => setLemonInfo(res.data))
@@ -126,7 +159,7 @@ const GeneratePage = () => {
       startGeneration(bookId);
       navigate(`/writing/${bookId}`);
     } catch (err) {
-      const msg = err.response?.data?.error || "책 생성 요청에 실패했습니다. 잠시 후 다시 시도해주세요.";
+      const msg = getErrorMessage(err, "책 생성 요청에 실패했습니다. 잠시 후 다시 시도해주세요.");
       setError(msg);
       setLoading(false);
     }
@@ -141,6 +174,23 @@ const GeneratePage = () => {
         title="나만의 이야기 만들기"
         sub="키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"
       />
+
+      {parentBook && (
+        <div className="card gen-sequel" role="status">
+          <CornerDownRight size={18} aria-hidden="true" />
+          <div className="gen-sequel-text">
+            <p className="gen-sequel-title">
+              <Link to={`/book/${parentBook.id}`}>「{parentBook.title}」</Link>의 다음 이야기를 써요
+            </p>
+            <p className="gen-sequel-sub">
+              인물과 세계는 그대로 이어받아요. 다음 편에서 벌어졌으면 하는 일을 시놉시스에 적어 보세요.
+            </p>
+          </div>
+          <button type="button" className="icon-btn" onClick={cancelSequel} aria-label="이어 쓰기 취소" title="이어 쓰기 취소">
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       <div className="gen-layout">
       <form id="generate-form" className="generate-form" onSubmit={handleSubmit}>

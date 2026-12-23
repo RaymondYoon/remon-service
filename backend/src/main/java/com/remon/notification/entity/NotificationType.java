@@ -1,5 +1,5 @@
 package com.remon.notification.entity;
 
 public enum NotificationType {
-    REVIEW, FOLLOW, LIKE, BOOK_GENERATED
+    REVIEW, FOLLOW, LIKE, BOOK_GENERATED, SEQUEL
 }

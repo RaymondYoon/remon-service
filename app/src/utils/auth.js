@@ -18,6 +18,8 @@ export const getToken = () => AsyncStorage.getItem(KEYS.ACCESS_TOKEN);
 
 export const setToken = (accessToken) => AsyncStorage.setItem(KEYS.ACCESS_TOKEN, accessToken);
 
+export const setRefreshToken = (refreshToken) => AsyncStorage.setItem(KEYS.REFRESH_TOKEN, refreshToken);
+
 export const getRefreshToken = () => AsyncStorage.getItem(KEYS.REFRESH_TOKEN);
 
 export const getUser = async () => {

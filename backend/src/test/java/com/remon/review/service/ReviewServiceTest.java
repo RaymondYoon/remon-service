@@ -85,6 +85,19 @@ class ReviewServiceTest {
     }
 
     @Test
+    @DisplayName("createReview - 내가 만든 책에는 리뷰를 남길 수 없다")
+    void createReview_내_책() {
+        Book mine = Book.builder().id(BOOK_ID).title("내 책").publishedBy(1L).build();
+        when(userRepository.getByEmail(READER_EMAIL)).thenReturn(reader);
+        when(bookRepository.findById(BOOK_ID)).thenReturn(Optional.of(mine));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> reviewService.createReview(READER_EMAIL, BOOK_ID, request(5, "최고")))
+                .isInstanceOf(IllegalStateException.class);
+        verify(reviewRepository, org.mockito.Mockito.never()).save(any(Review.class));
+    }
+
+    @Test
     @DisplayName("createReview - 한 사람은 책 한 권에 리뷰 1개만 쓸 수 있다")
     void createReview_중복() {
         when(userRepository.getByEmail(READER_EMAIL)).thenReturn(reader);

@@ -72,6 +72,17 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') ORDER BY b.publishedDate DESC")
     List<Book> findPublicBooks();
 
+    /** 이 책을 이어 쓴 다음 편들 (공개·완성된 것만, 쓴 순서대로) */
+    @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true"
+            + " AND b.status = :doneStatus ORDER BY b.id ASC")
+    List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus);
+
+    /** 앞 편이 삭제될 때 다음 편들을 독립된 책으로 돌린다 */
+    @Modifying
+    @Transactional
+    @Query("UPDATE Book b SET b.parentBookId = null WHERE b.parentBookId = :parentId")
+    int detachSequels(@Param("parentId") Long parentId);
+
     @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') AND b.publishedBy IN :userIds ORDER BY b.publishedDate DESC")
     List<Book> findFeedBooks(@Param("userIds") List<Long> userIds);
 

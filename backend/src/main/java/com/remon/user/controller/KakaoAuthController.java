@@ -11,12 +11,15 @@ import com.remon.user.service.OAuthCodeService;
 import com.remon.user.service.RefreshTokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -45,8 +48,22 @@ public class KakaoAuthController {
      */
     @GetMapping("/kakao")
     public void kakaoLogin(HttpServletResponse response) throws IOException {
-        String authorizationUrl = kakaoAuthService.getAuthorizationUrl();
-        response.sendRedirect(authorizationUrl);
+        // state: 이 브라우저가 시작한 로그인만 콜백에서 받아 준다 (남의 인가 코드를 끼워 넣는 로그인 CSRF 방지)
+        String state = UUID.randomUUID().toString();
+        response.addHeader(HttpHeaders.SET_COOKIE, stateCookie(state, STATE_COOKIE_SECONDS).toString());
+        response.sendRedirect(kakaoAuthService.getAuthorizationUrl(state));
+    }
+
+    private static final String STATE_COOKIE = "kakao_oauth_state";
+    private static final long STATE_COOKIE_SECONDS = 600;
+
+    private static ResponseCookie stateCookie(String value, long maxAgeSeconds) {
+        return ResponseCookie.from(STATE_COOKIE, value)
+                .httpOnly(true).secure(true).sameSite("Lax").path("/api/auth/kakao").maxAge(maxAgeSeconds).build();
+    }
+
+    private void redirectWithError(HttpServletResponse response, String error) throws IOException {
+        response.sendRedirect(frontendOAuthCallbackUrl + "?error=" + error);
     }
 
     /**
@@ -56,10 +73,27 @@ public class KakaoAuthController {
      */
     @GetMapping("/kakao/callback")
     public void kakaoCallback(
-            @RequestParam String code,
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            @CookieValue(name = STATE_COOKIE, required = false) String expectedState,
             HttpServletResponse response
     ) throws IOException {
-        User user = kakaoAuthService.processKakaoLogin(code);
+        response.addHeader(HttpHeaders.SET_COOKIE, stateCookie("", 0).toString());
+        if (code == null || code.isBlank()) {
+            redirectWithError(response, "cancelled"); // 카카오 화면에서 취소
+            return;
+        }
+        if (state == null || !state.equals(expectedState)) {
+            redirectWithError(response, "state");
+            return;
+        }
+        User user;
+        try {
+            user = kakaoAuthService.processKakaoLogin(code);
+        } catch (KakaoAuthService.EmailAlreadyRegisteredException e) {
+            redirectWithError(response, "email_exists");
+            return;
+        }
         String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
 

@@ -6,6 +6,9 @@ export const getBooksCursor = ({ keyword, cursor, size } = {}) =>
 
 export const getBookById = (id) => axiosInstance.get(`/api/books/${id}`);
 
+/** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
+export const getSequels = (id) => axiosInstance.get(`/api/books/${id}/sequels`);
+
 /** 공개 책 전체 (작가 닉네임 포함) */
 export const getExploreBooks = () => axiosInstance.get('/api/books/explore');
 

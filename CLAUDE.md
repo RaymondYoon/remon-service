@@ -112,6 +112,11 @@ remon-service/
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
 - **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 만들기 화면 안에서 같은 스트림을 표시)
 
+### 이어 쓰기 (시리즈)
+- 완성된 공개 책이면 작가가 아니어도 "다음 이야기 쓰기"로 다음 편을 만든다 (레몬 1개, `parentBookId`)
+- 책 상세의 "이어지는 이야기" 구역에 다음 편 목록 + 쓰기 버튼, 다음 편에는 앞 편으로 가는 링크. 목록(홈·둘러보기)에는 일반 책처럼 섞여 보인다
+- 다른 사람이 이어 쓰면 앞 편 작가에게 `SEQUEL` 알림
+
 ### 레몬
 - 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불, 관리자(ADMIN)는 무제한
 - 레몬트리 시각화 + 소모 시 낙하 애니메이션
@@ -123,11 +128,12 @@ remon-service/
 
 ### 탐색 · 소셜
 - 홈: 최신순·평점순·조회수순 모두 무한 스크롤(평점순/조회수순은 쪽마다 Redis 5분 캐시), 스켈레톤 로딩, 제목·작가 검색
-- 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
-- 알림: REVIEW / FOLLOW / BOOK_GENERATED, 헤더 뱃지 + 드롭다운
+- 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개, 내 책에는 불가) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
+- 알림: REVIEW / FOLLOW / BOOK_GENERATED / SEQUEL, 헤더 뱃지 + 드롭다운
 
 ### 계정 · 보안
-- 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식), JWT Access 15분 / Refresh 7일, 401 시 자동 재발급
+- 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식, state 확인), JWT Access 15분 / Refresh 7일(쓸 때마다 교체), 401 시 자동 재발급
+- 이메일 가입 인증번호(메일 설정 `MAIL_API_KEY`·`MAIL_FROM` 이 있을 때만 켜짐), 같은 이메일로 이메일·카카오 계정을 자동으로 합치지 않고 안내
 - 닉네임 주 2회 변경 제한, 이메일·닉네임 중복 방지
 - 프로필 캐릭터: 기본 레몬 + 10종 중 선택 (웹·앱 마이페이지)
 - IP 기준 Rate Limit (인증 10회/분, 그 외 60회/분), 책 직접 등록·관리자 API 는 ADMIN 전용
@@ -135,7 +141,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V7) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V9) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
@@ -184,7 +190,11 @@ npx expo start --clear    # 캐시 초기화 후 실행
 ## 앞으로 할 작업
 - [x] 운영에 `ADMIN_PASSWORD` 환경변수 설정 (Railway 설정 완료)
 - [x] 책 생성 스트리밍(SSE) — 웹·앱 완료 (앱은 만들기 화면 안에서 표시, 실기기 확인 필요)
-- [ ] DB·Redis 기반 작업 큐 / 시리즈(이어쓰기) / 토큰 httpOnly 쿠키 전환
+- [x] 시리즈(이어쓰기)
+- [ ] DB·Redis 기반 작업 큐 / 토큰 httpOnly 쿠키 전환
+- [x] 카카오 이메일 자동 연동 중단 · 카카오 OAuth state · 리프레시 토큰 교체 · 이메일 가입 인증번호(코드 완료)
+- [ ] 운영에 메일 발송 설정(`MAIL_API_KEY`, `MAIL_FROM`) — 넣기 전까지는 인증 없이 가입됨
+- [ ] 보안 남은 것: 목록 API 페이지 제한(내 책·피드·리뷰·알림), Swagger 공개 여부, 토큰 평문 저장
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)

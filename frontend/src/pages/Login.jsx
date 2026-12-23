@@ -4,6 +4,7 @@ import { MessageCircle } from "lucide-react";
 import AuthLayout from "../components/auth/AuthLayout";
 import { loginUser } from "../api/userApi";
 import { saveAuth } from "../utils/auth";
+import { getErrorMessage } from "../api/errors";
 
 // 백엔드 수동 카카오 OAuth 진입점
 // 백엔드가 카카오 인증 URL로 redirect → 카카오 → /api/auth/kakao/callback → 프론트 /oauth-callback
@@ -35,7 +36,7 @@ function Login() {
       saveAuth(response.data);
       navigate(from, { replace: true, state: { justLoggedIn: true } });
     } catch (err) {
-      const msg = err.response?.data?.message || "이메일 또는 비밀번호가 올바르지 않습니다.";
+      const msg = getErrorMessage(err, "이메일 또는 비밀번호가 올바르지 않습니다.");
       setError(msg);
     } finally {
       setLoading(false);

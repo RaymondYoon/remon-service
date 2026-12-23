@@ -98,7 +98,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean isAuthPath(String path) {
-        return path.startsWith("/api/auth/");
+        // 로그인·회원가입도 무차별 대입·대량 가입을 막기 위해 엄격한 한도를 쓴다
+        return path.startsWith("/api/auth/")
+                || path.equals("/api/users/login")
+                || path.equals("/api/users/register");
     }
 
     /**

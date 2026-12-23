@@ -83,13 +83,14 @@ com.remon/
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
 | `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬) | email UNIQUE |
-| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
+| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
-| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/BOOK_GENERATED — 책 삭제 시 함께 삭제 |
+| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/BOOK_GENERATED/SEQUEL — 책 삭제 시 함께 삭제 |
 | `user_lemons` | userId (PK), lemonCount, lastChargeDate | 유저 1명당 1행 |
-| `refresh_tokens` | id, email, token, expiryDate | email 인덱스 |
+| `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
+| `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -99,10 +100,12 @@ com.remon/
 ### 인증 (`/api/auth`, `/api/users`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| POST | `/api/users/register` | 회원가입 | 불필요 |
+| POST | `/api/users/register` | 회원가입 — 인증이 켜져 있으면 `emailCode` 필수 | 불필요 |
 | POST | `/api/users/login` | 로그인 → accessToken + refreshToken 반환 | 불필요 |
 | POST | `/api/users/logout` | 로그아웃 | 필요 |
-| POST | `/api/auth/refresh` | accessToken 재발급 | refreshToken |
+| POST | `/api/auth/refresh` | 재발급 → `{ accessToken, refreshToken }` (리프레시 토큰도 새로 바뀜) | refreshToken |
+| GET | `/api/auth/email-verification` | 이메일 가입에 인증번호가 필요한지 `{ required }` | 불필요 |
+| POST | `/api/auth/email-code` | 가입 인증번호 메일 발송 `{ email }` (204) — 1분에 한 번, 이미 가입된 이메일이면 400 | 불필요 |
 | GET | `/api/auth/kakao` | 카카오 OAuth 시작 | 불필요 |
 | GET | `/api/auth/kakao/callback` | 카카오 OAuth 콜백 → 단기 코드 발급 후 redirect | 불필요 |
 | POST | `/api/auth/code-exchange` | 단기 코드(UUID) → accessToken + refreshToken 교환 | 불필요 |
@@ -127,8 +130,9 @@ com.remon/
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
-| GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계) | 불필요 |
-| GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) | 필요 |
+| GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계). 미완성·비공개 책은 만든 사람 외에는 404 | 불필요 |
+| GET | `/api/books/{id}/sequels` | 이 책을 이어 쓴 다음 편 목록 (공개·완성된 책, 작가 닉네임 포함) | 불필요 |
+| GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) — 생성 중인 책은 본인만(403) | 필요 |
 | GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
 | POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
 | POST | `/api/books/generate` | AI 책 생성 (202 Accepted, 비동기) | 필요 |
@@ -151,7 +155,7 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/books/{bookId}/reviews` | 리뷰 목록 | 불필요 |
-| POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5) | 필요 |
+| POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5, 내용 1000자 이하) — 내가 만든 책·완성되지 않은 책은 400 | 필요 |
 | DELETE | `/api/books/{bookId}/reviews/{reviewId}` | 리뷰 삭제 | 필요 |
 
 ### 팔로우 (`/api/follow`)
@@ -183,7 +187,11 @@ com.remon/
 ## 인증 방식
 - **일반 로그인**: `POST /api/users/login` → accessToken(15분) + refreshToken(7일) 발급
 - **카카오 로그인**: OAuth 2.0 → JWT 발급 → 30초 단기 코드로 프론트 `/oauth-callback?code=...` redirect → `POST /api/auth/code-exchange`로 토큰 교환
-- **토큰 재발급**: `POST /api/auth/refresh` → refreshToken → 새 accessToken 발급
+- **토큰 재발급**: `POST /api/auth/refresh` → 새 accessToken + **새 refreshToken** (`RefreshTokenService.rotate`). 클라이언트는 둘 다 저장해야 한다
+  - 이미 교체된 예전 토큰이 30초(겹친 요청 허용 시간) 뒤에 다시 오면 그 계정의 토큰을 모두 지우고 400 — 다시 로그인
+- **카카오 state**: `/api/auth/kakao` 가 만든 값을 `kakao_oauth_state` 쿠키(HttpOnly, 10분)에 넣고 콜백에서 비교. 실패는 프론트로 `?error=cancelled|state|email_exists`
+- **계정 합치지 않음**: 카카오 이메일로 이미 가입한 계정이 있으면 `EmailAlreadyRegisteredException` → `error=email_exists`
+- **이메일 인증번호** (`EmailVerificationService`): 6자리, SHA-256 해시로 저장, 10분 유효, 재요청 1분, 5번 틀리면 폐기. `VerificationMailSender.isConfigured()`(mail.api-key + mail.from, 또는 mail.log-only)일 때만 필수
 - **보호 엔드포인트**: `Authorization: Bearer <accessToken>` 헤더 필수
 - 세션 정책: STATELESS
 - JWT secret: Base64 인코딩 적용
@@ -245,6 +253,9 @@ Authorization: Bearer <token>
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
+- **이어 쓰기**: 요청에 `parentBookId` 를 넣으면 그 책의 다음 편으로 만든다 — 앞 편은 DONE 이고 공개(또는 내 책)여야 하며(아니면 400, 레몬 차감 전 확인), 앞 편 제목·본문(최대 8000자, 넘으면 뒷부분)을 `StoryPrompt.withPrevious` 로 프롬프트에 싣는다. 완성되면 앞 편 작가에게 `SEQUEL` 알림(본인이 이어 쓴 경우 제외). 앞 편 삭제 시 `detachSequels` 로 연결만 끊는다
+- 입력 제한(`GenerateBookRequest`): 키워드 4개·각 20자, 분위기 2개, 주인공 3명, 성격 3개, 조연 4명, 시놉시스 200자 — 프롬프트에 그대로 들어가므로 서버에서도 막는다
+- 회원가입은 `provider`/`providerId` 를 받지 않는다(항상 local). 로그인·회원가입은 인증용 요청 한도(`ratelimit.auth-per-minute`)를 쓴다
 - 유저 엔티티는 응답으로 그대로 내보내지 않는다 (비밀번호 해시 포함) — 계정 정보는 `MeResponse`, 공개 프로필은 `UserProfileResponse`
 - **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
 
@@ -280,6 +291,8 @@ Authorization: Bearer <token>
 | `PORT` | 서버 포트 (기본 8080) | Railway 자동 주입 |
 | `SPRING_PROFILES_ACTIVE` | 프로파일 (local/production) | Railway 환경변수 |
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 없으면 관리자 계정 미생성, 기존 계정이 기본값(admin1234)이면 이 값으로 교체 | Railway 환경변수 |
+| `MAIL_API_KEY` / `MAIL_FROM` | 가입 인증번호 메일 (Brevo API 키 / 보내는 주소). 둘 다 있어야 이메일 인증이 켜진다 | Railway 환경변수 (선택) |
+| `MAIL_API_URL` / `MAIL_FROM_NAME` | 메일 API 주소(기본 Brevo) / 보내는 이름(기본 Remon) | 선택 |
 | `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
 
 로컬 개발: `docker-compose.yml` + `.env` 파일 사용 (`application-local.properties`로 로컬 DB 설정 분리)

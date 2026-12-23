@@ -11,6 +11,7 @@ import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings } fr
 import LemonTree from "../components/LemonTree";
 import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
+import { getErrorMessage } from "../api/errors";
 import "./MyPage.css";
 
 const MyPage = () => {
@@ -71,7 +72,7 @@ const MyPage = () => {
       updateStoredUser({ nickname: trimmed });
       showToast("닉네임이 변경되었어요!", "success");
     } catch (e) {
-      const msg = e.response?.data?.error || "변경에 실패했습니다.";
+      const msg = getErrorMessage(e, "변경에 실패했습니다.");
       showToast(msg, "error");
     }
   };
@@ -86,7 +87,7 @@ const MyPage = () => {
       updateStoredUser({ avatar: key });
       showToast("프로필 캐릭터를 바꿨어요!", "success");
     } catch (e) {
-      showToast(e.response?.data?.error || "변경에 실패했습니다.", "error");
+      showToast(getErrorMessage(e, "변경에 실패했습니다."), "error");
     } finally {
       setSavingAvatar(false);
     }

@@ -26,3 +26,10 @@ export const getMe = async () => {
 
 export const exchangeOAuthCode = async (code) =>
   axiosInstance.post('/api/auth/code-exchange', { code });
+
+// 이메일 가입에 인증번호가 필요한지 (서버에 메일 설정이 있을 때만 true)
+export const getEmailVerificationRequired = async () =>
+  axiosInstance.get("/api/auth/email-verification");
+
+export const requestEmailCode = async (email) =>
+  axiosInstance.post("/api/auth/email-code", { email });

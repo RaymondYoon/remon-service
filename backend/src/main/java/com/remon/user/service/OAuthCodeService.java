@@ -48,7 +48,10 @@ public class OAuthCodeService {
         String accessToken = oAuthCode.getAccessToken();
         String refreshToken = oAuthCode.getRefreshToken();
         String email = oAuthCode.getEmail();
-        oAuthCodeRepository.delete(oAuthCode);
+        // 같은 코드로 동시에 두 번 교환하는 경우를 막는다 — 실제로 지운 요청만 토큰을 받는다
+        if (oAuthCodeRepository.deleteByCode(code) == 0) {
+            throw new IllegalStateException("유효하지 않은 코드입니다.");
+        }
 
         return new OAuthTokenResponse(accessToken, refreshToken, email);
     }

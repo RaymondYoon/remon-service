@@ -57,6 +57,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/refresh").permitAll()
                         // OAuth 단기 코드 교환 (인증 불필요)
                         .requestMatchers("/api/auth/code-exchange").permitAll()
+                        // 가입용 이메일 인증번호 (인증 불필요)
+                        .requestMatchers("/api/auth/email-code", "/api/auth/email-verification").permitAll()
                         // Actuator health check
                         .requestMatchers("/actuator/health").permitAll()
                         // 그 외 Actuator(metrics 등)는 관리자 전용
@@ -71,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/explore").permitAll()
+                        // 이어 쓴 다음 편 목록 (비로그인 허용)
+                        .requestMatchers(HttpMethod.GET, "/api/books/*/sequels").permitAll()
                         // 리뷰 목록 조회 (비로그인 허용)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*/reviews").permitAll()
                         // 유저 프로필 조회 (비로그인 허용)

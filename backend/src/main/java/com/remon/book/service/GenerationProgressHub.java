@@ -38,6 +38,8 @@ public class GenerationProgressHub {
 
     /** 한 번의 생성이 걸릴 수 있는 최대 시간보다 넉넉하게 */
     private static final Duration EMITTER_TIMEOUT = Duration.ofMinutes(20);
+    /** 책 한 권에 동시에 붙을 수 있는 구독 수 (탭 여러 개 + 재접속 여유) */
+    private static final int MAX_EMITTERS_PER_BOOK = 3;
     /** 끝났다는 신호 없이 남은 진행 정보(생성 중 삭제된 책 등)를 버리는 기준 */
     private static final Duration ORPHAN_AFTER = Duration.ofMinutes(30);
 
@@ -61,6 +63,15 @@ public class GenerationProgressHub {
         SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT.toMillis());
         Progress progress = progresses.computeIfAbsent(bookId, id -> new Progress());
         synchronized (progress) {
+            // 한 책에 연결을 무한히 쌓지 못하게 오래된 구독부터 닫는다
+            while (progress.emitters.size() >= MAX_EMITTERS_PER_BOOK) {
+                SseEmitter oldest = progress.emitters.remove(0);
+                try {
+                    oldest.complete();
+                } catch (Exception ignored) {
+                    // 이미 끊긴 연결
+                }
+            }
             progress.emitters.add(emitter);
             sendTo(progress, emitter, "snapshot", Map.of(
                     "step", progress.step,
