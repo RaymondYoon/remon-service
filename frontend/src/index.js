@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import './styles/global.css';
+import './utils/installPrompt';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

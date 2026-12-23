@@ -112,6 +112,7 @@ src/
 └── utils/
     ├── format.js           — formatCount, readingMinutes(500자/분), splitParagraphs
     ├── auth.js             — 토큰/유저 저장·조회, JWT 만료 확인
+    ├── installPrompt.js    — 홈 화면 앱 설치(설치 신호 보관, `index.js` 에서 먼저 불러옴) — 아이콘·이름은 `public/manifest.json`
     ├── sseParser.js        — SSE 텍스트 조각 → 이벤트 파서
     └── paginateContent.js  — 본문을 렌더 높이 기준으로 페이지 분할하는 DOM 유틸
 ```
