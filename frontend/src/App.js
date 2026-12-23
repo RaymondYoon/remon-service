@@ -29,6 +29,7 @@ const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const FeedPage = lazy(() => import("./pages/FeedPage"));
 const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
 const MyPage = lazy(() => import("./pages/MyPage"));
+const BookEdit = lazy(() => import("./pages/BookEdit"));
 
 function App() {
   const toastState = useToastState();
@@ -61,6 +62,14 @@ function App() {
             <Route path="/oauth-callback" element={<OAuthCallback />} />
 
             {/* 인증 필요 라우트 */}
+            <Route
+              path="/book/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <BookEdit />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/library"
               element={

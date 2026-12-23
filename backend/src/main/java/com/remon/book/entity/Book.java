@@ -66,4 +66,14 @@ public class Book {
     @Builder.Default
     @Column(name = "lemon_refunded", nullable = false)
     private boolean lemonRefunded = false;
+
+    /** 작가가 제목·본문을 고친다 (null 인 값은 그대로 둔다) */
+    public void edit(String newTitle, String newContent) {
+        if (newTitle != null) this.title = newTitle;
+        if (newContent != null) this.content = newContent;
+    }
+
+    public void changeVisibility(boolean isPublic) {
+        this.isPublic = isPublic;
+    }
 }

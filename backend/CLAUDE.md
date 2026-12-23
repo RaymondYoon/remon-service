@@ -17,7 +17,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 - Spring Security — JWT 기반 Stateless 인증
 - MySQL 8 (Railway 운영) / H2 in-memory (테스트)
 - Lombok, Spring Data JPA / Hibernate
-- springdoc-openapi 2.8.3 (Swagger UI: `/swagger-ui.html`)
+- springdoc-openapi 2.8.3 (Swagger UI: `/swagger-ui.html` — 운영은 `SWAGGER_ENABLED=true` 일 때만, dev 는 항상)
 - jjwt 0.12.6 (jjwt-api, jjwt-impl, jjwt-jackson)
 - bucket4j-core 8.10.1 + Caffeine (API Rate Limiting, IP별 버킷 만료 캐시)
 - Google Gemini API (gemini-3.5-flash-lite) — AI 책 생성 (텍스트)
@@ -42,7 +42,8 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 com.remon/
 ├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성) — 서비스 계층만 호출
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
-│   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini)
+│   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini — 호출·나누어 쓰기·응답 해석)
+│   │                   StoryPrompts (프롬프트 문구 모음 — 문구는 여기서만 고친다)
 │   │                   CoverImageGenerator ← OpenAiCoverImageGenerator (표지, OpenAI 이미지 모델)
 │   │                   StoryPrompt (생성 입력 값 객체), GeneratedStory (제목+본문)
 │   ├── controller/     BookController.java
@@ -131,6 +132,8 @@ com.remon/
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계). 미완성·비공개 책은 만든 사람 외에는 404 | 불필요 |
+| GET | `/api/books/{id}/series` | 시리즈 — 첫 편부터 이 책까지 순서대로 (공개·완성된 책만, 중간이 비공개면 거기부터) | 불필요 |
+| PATCH | `/api/books/{id}` | 내 책 수정 `{ title, content, isPublic }` — 보낸 값만 바꿈, 완성된 내 책만 (남의 책 403, 미완성 400) | 필요 |
 | GET | `/api/books/{id}/sequels` | 이 책을 이어 쓴 다음 편 목록 (공개·완성된 책, 작가 닉네임 포함) | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) — 생성 중인 책은 본인만(403) | 필요 |
 | GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
@@ -293,6 +296,7 @@ Authorization: Bearer <token>
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 없으면 관리자 계정 미생성, 기존 계정이 기본값(admin1234)이면 이 값으로 교체 | Railway 환경변수 |
 | `MAIL_API_KEY` / `MAIL_FROM` | 가입 인증번호 메일 (Brevo API 키 / 보내는 주소). 둘 다 있어야 이메일 인증이 켜진다 | Railway 환경변수 (선택) |
 | `MAIL_API_URL` / `MAIL_FROM_NAME` | 메일 API 주소(기본 Brevo) / 보내는 이름(기본 Remon) | 선택 |
+| `SWAGGER_ENABLED` | `true` 면 운영에서도 Swagger UI·API 문서를 연다 (기본 닫힘) | 선택 |
 | `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
 
 로컬 개발: `docker-compose.yml` + `.env` 파일 사용 (`application-local.properties`로 로컬 DB 설정 분리)

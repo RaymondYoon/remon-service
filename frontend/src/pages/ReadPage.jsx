@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import HTMLFlipBook from "react-pageflip";
-import { getBookById, startReading, savePage, markAsDone } from "../api/bookApi";
+import { getBookById, getSequels, startReading, savePage, markAsDone } from "../api/bookApi";
 import { isLoggedIn, getUser } from "../utils/auth";
 import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff } from "lucide-react";
 import usePagination from "../hooks/usePagination";
@@ -101,6 +101,15 @@ const ReadPage = () => {
     fontSize,
   });
 
+  // 이 책을 이어 쓴 다음 편 — 마지막 쪽에서 바로 넘어갈 수 있게
+  const [sequels, setSequels] = useState([]);
+  useEffect(() => {
+    setSequels([]);
+    getSequels(id)
+      .then((res) => setSequels(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, [id]);
+
   useEffect(() => {
     resetPagination();
 
@@ -128,7 +137,8 @@ const ReadPage = () => {
       localStorage.setItem(LS_KEY(userEmail, id), String(page));
 
       if (loggedIn) {
-        if (page === totalPagesRef.current - 1) markAsDone(id).catch(() => {});
+        // 두 쪽 보기(데스크톱)는 마지막 펼침면의 왼쪽 쪽 번호가 "전체 - 2" 일 수 있다
+        if (page >= totalPagesRef.current - (dim.isMobile ? 1 : 2)) markAsDone(id).catch(() => {});
         if (saveTimer.current) clearTimeout(saveTimer.current);
         saveTimer.current = setTimeout(
           () => savePage(id, page).catch(() => {}),
@@ -136,7 +146,7 @@ const ReadPage = () => {
         );
       }
     },
-    [id, loggedIn, userEmail, goToPage, totalPagesRef]
+    [id, loggedIn, userEmail, goToPage, totalPagesRef, dim.isMobile]
   );
 
   const goNext = useCallback(() => bookRef.current?.pageFlip().flipNext(), []);
@@ -199,7 +209,13 @@ const ReadPage = () => {
     );
   }
 
-  const isLastPage = currentPage >= pages.length - 1;
+  // 두 쪽 보기에서는 마지막 두 쪽이 함께 보이므로 그 펼침면이 끝이다
+  const isLastPage = currentPage >= pages.length - (dim.isMobile ? 1 : 2);
+  // 마지막 쪽에서 다음 편으로: 한 편이면 바로 읽기, 여러 편이면 책 상세의 목록으로
+  const goNextEpisode = () =>
+    sequels.length === 1
+      ? navigate(`/book/${sequels[0].id}/read`, { state: { from } })
+      : navigate(`/book/${id}`, { state: { from } });
   // 헤더·진행바를 책 너비에 맞춘다 (데스크톱은 두 쪽 너비)
   const bookWidthStyle = !dim.isMobile ? { maxWidth: dim.width * 2 } : undefined;
 
@@ -306,14 +322,20 @@ const ReadPage = () => {
           <span className="read-page-num">
             {currentPage + 1} / {pages.length}
           </span>
-          <button
-            className="read-nav-btn"
-            onClick={goNext}
-            disabled={isLastPage}
-            aria-label="다음 페이지"
-          >
-            다음 <ChevronRight size={18} />
-          </button>
+          {isLastPage && sequels.length > 0 ? (
+            <button className="read-nav-btn read-nav-btn--next-episode" onClick={goNextEpisode}>
+              {sequels.length === 1 ? "다음 편 읽기" : `다음 편 ${sequels.length}개`} <ChevronRight size={18} />
+            </button>
+          ) : (
+            <button
+              className="read-nav-btn"
+              onClick={goNext}
+              disabled={isLastPage}
+              aria-label="다음 페이지"
+            >
+              다음 <ChevronRight size={18} />
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -217,6 +217,54 @@ class BookServiceTest {
     }
 
     @Test
+    @DisplayName("updateMyBook - 보낸 값만 바꾸고, 남의 책·미완성 책은 막는다")
+    void updateMyBook() {
+        User owner = User.builder().id(7L).email("a@b.c").role(Role.USER).build();
+        User other = User.builder().id(8L).email("x@y.z").role(Role.USER).build();
+        Book book = Book.builder().id(42L).title("옛 제목").content("옛 본문").publishedBy(7L)
+                .isAiGenerated(true).status(BookStatus.DONE).build();
+        Book writing = Book.builder().id(43L).publishedBy(7L).isAiGenerated(true).status(BookStatus.GENERATING).build();
+        when(userRepository.getByEmail("a@b.c")).thenReturn(owner);
+        when(userRepository.getByEmail("x@y.z")).thenReturn(other);
+        when(bookRepository.findById(42L)).thenReturn(Optional.of(book));
+        when(bookRepository.findById(43L)).thenReturn(Optional.of(writing));
+
+        var res = bookService.updateMyBook("a@b.c", 42L, new com.remon.book.dto.UpdateBookRequest("  새 제목 ", null, false));
+
+        assertThat(res.getTitle()).isEqualTo("새 제목");
+        assertThat(book.getContent()).isEqualTo("옛 본문");
+        assertThat(book.isPublic()).isFalse();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> bookService.updateMyBook("x@y.z", 42L, new com.remon.book.dto.UpdateBookRequest("남의 것", null, null)))
+                .isInstanceOf(BusinessException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> bookService.updateMyBook("a@b.c", 43L, new com.remon.book.dto.UpdateBookRequest("아직", null, null)))
+                .isInstanceOf(IllegalStateException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> bookService.updateMyBook("a@b.c", 42L, new com.remon.book.dto.UpdateBookRequest("   ", null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("getSeries - 첫 편부터 순서대로, 비공개 앞 편에서 끊긴다")
+    void getSeries() {
+        Book hidden = Book.builder().id(1L).title("0편").isAiGenerated(true).status(BookStatus.DONE).isPublic(false).build();
+        Book first = Book.builder().id(2L).title("1편").isAiGenerated(true).status(BookStatus.DONE).parentBookId(1L).build();
+        Book second = Book.builder().id(3L).title("2편").isAiGenerated(true).status(BookStatus.DONE).parentBookId(2L).build();
+        Book third = Book.builder().id(4L).title("3편").isAiGenerated(true).status(BookStatus.DONE).parentBookId(3L).build();
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(hidden));
+        when(bookRepository.findById(2L)).thenReturn(Optional.of(first));
+        when(bookRepository.findById(3L)).thenReturn(Optional.of(second));
+        when(bookRepository.findById(4L)).thenReturn(Optional.of(third));
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+
+        assertThat(bookService.getSeries(4L)).extracting("title").containsExactly("1편", "2편", "3편");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.getSeries(1L))
+                .isInstanceOf(com.remon.exception.BookNotFoundException.class);
+    }
+
+    @Test
     @DisplayName("deleteMyBook - 남의 책은 삭제할 수 없다")
     void deleteMyBook_권한_없음() {
         User other = User.builder().id(8L).email("x@y.z").role(Role.USER).build();

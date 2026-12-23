@@ -74,7 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/explore").permitAll()
                         // 이어 쓴 다음 편 목록 (비로그인 허용)
-                        .requestMatchers(HttpMethod.GET, "/api/books/*/sequels").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/books/*/sequels", "/api/books/*/series").permitAll()
                         // 리뷰 목록 조회 (비로그인 허용)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*/reviews").permitAll()
                         // 유저 프로필 조회 (비로그인 허용)

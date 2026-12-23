@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Sparkles, Trash2, PenLine, CloudOff } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { Sparkles, Trash2, PenLine, CloudOff, Lock } from "lucide-react";
 import BookCard from "../components/BookCard";
 import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
 import PageHeader from "../components/ui/PageHeader";
@@ -78,13 +78,23 @@ const MyBooks = () => {
                 showAuthor={false}
                 linkState={{ from: "/my-books" }}
                 footer={
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm mybooks-delete"
-                    onClick={() => handleDelete(book)}
-                  >
-                    <Trash2 size={14} /> 삭제
-                  </button>
+                  <div className="mybooks-actions">
+                    {book.status === "DONE" && (
+                      <Link to={`/book/${book.id}/edit`} className="btn btn--ghost btn--sm">
+                        <PenLine size={14} /> 고치기
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm mybooks-delete"
+                      onClick={() => handleDelete(book)}
+                    >
+                      <Trash2 size={14} /> 삭제
+                    </button>
+                    {book.public === false && (
+                      <span className="badge mybooks-private"><Lock size={12} /> 비공개</span>
+                    )}
+                  </div>
                 }
               />
             </Reveal>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, MessageSquareText, CloudOff, PenLine, CornerDownRight, ArrowRight,
+  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, CloudOff, PenLine, CornerDownRight, Lock,
 } from "lucide-react";
 import DefaultCover from "../components/DefaultCover";
 import BentoCard from "../components/ui/BentoCard";
@@ -11,8 +11,11 @@ import EmptyState from "../components/ui/EmptyState";
 import { TONES } from "../components/generate/generateOptions";
 import { formatCount, readingMinutes, splitParagraphs } from "../utils/format";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { getBookById, getSequels, addToLibrary, adminDeleteBook, adminDeleteReview } from "../api/bookApi";
-import { getReviews, createReview, deleteReview } from "../api/reviewApi";
+import BookSeries from "../components/book/BookSeries";
+import BookSequels from "../components/book/BookSequels";
+import BookReviews from "../components/book/BookReviews";
+import { getBookById, getSequels, getSeries, addToLibrary, adminDeleteBook } from "../api/bookApi";
+import { getReviews } from "../api/reviewApi";
 import { isLoggedIn, getUser, isAdmin } from "../utils/auth";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../api/errors";
@@ -21,14 +24,6 @@ import "./BookDetail.css";
 const TONE_LABEL = Object.fromEntries(TONES.map((t) => [t.value, t.label]));
 const PREVIEW_COLLAPSED = 2; // 접힌 상태에서 보여줄 문단 수
 const PREVIEW_EXPANDED = 6;
-
-const Stars = ({ rating, size = 14 }) => (
-  <span className="stars" aria-label={`5점 만점에 ${rating}점`}>
-    {[1, 2, 3, 4, 5].map((i) => (
-      <Star key={i} size={size} className={i <= Math.round(rating) ? "star star--on" : "star"} aria-hidden="true" />
-    ))}
-  </span>
-);
 
 const BookDetail = () => {
   const { id } = useParams();
@@ -46,11 +41,7 @@ const BookDetail = () => {
 
   const [reviews, setReviews] = useState([]);
   const [sequels, setSequels] = useState([]);
-  const [myRating, setMyRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [reviewContent, setReviewContent] = useState("");
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [reviewError, setReviewError] = useState("");
+  const [series, setSeries] = useState([]);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const loggedIn = isLoggedIn();
@@ -82,9 +73,12 @@ const BookDetail = () => {
     getSequels(id)
       .then((res) => setSequels(Array.isArray(res.data) ? res.data : []))
       .catch(() => {});
+    setSeries([]);
+    getSeries(id)
+      .then((res) => setSeries(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
   }, [id]);
 
-  const alreadyReviewed = me && reviews.some((r) => r.userId === me.id);
   const isMine = Boolean(me?.id) && book?.publishedBy === me.id;
   // 본문이 있는 완성된 책만 이어 쓸 수 있다
   const canContinue = Boolean(book?.content && book?.status === "DONE");
@@ -93,39 +87,6 @@ const BookDetail = () => {
   const minutes = readingMinutes(book?.content);
   const charCount = book?.content ? book.content.replace(/\s+/g, "").length : 0;
   const tones = (book?.tone || "").split(",").map((t) => t.trim()).filter(Boolean);
-
-  const handleSubmitReview = async () => {
-    if (myRating === 0) { setReviewError("별점을 선택해주세요."); return; }
-    setReviewSubmitting(true);
-    setReviewError("");
-    try {
-      const res = await createReview(id, { rating: myRating, content: reviewContent });
-      setReviews((prev) => [res.data, ...prev]);
-      setMyRating(0);
-      setReviewContent("");
-    } catch (err) {
-      setReviewError(getErrorMessage(err, "리뷰 작성에 실패했습니다."));
-    } finally {
-      setReviewSubmitting(false);
-    }
-  };
-
-  const handleDeleteReview = async (reviewId) => {
-    if (!window.confirm("리뷰를 삭제하시겠습니까?")) return;
-    const review = reviews.find((r) => r.id === reviewId);
-    const isOwnReview = me && review?.userId === me.id;
-    try {
-      if (!isOwnReview && admin) {
-        await adminDeleteReview(reviewId);
-      } else {
-        await deleteReview(id, reviewId);
-      }
-      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-      showToast("리뷰가 삭제되었습니다.", "success");
-    } catch {
-      showToast("리뷰 삭제에 실패했습니다.", "error");
-    }
-  };
 
   const handleAdminDeleteBook = async () => {
     if (!window.confirm("이 책을 삭제하시겠습니까? 모든 리뷰와 서재 데이터도 삭제됩니다.")) return;
@@ -240,6 +201,7 @@ const BookDetail = () => {
             {book.genre && <span className="badge badge--primary">{book.genre}</span>}
             {tones.map((t) => <span key={t} className="badge">{TONE_LABEL[t] || t}</span>)}
             {book.aiGenerated && <span className="badge"><Sparkles size={12} /> AI 생성</span>}
+            {book.public === false && <span className="badge"><Lock size={12} /> 비공개</span>}
           </div>
           <h1 className="bd-title">{book.title}</h1>
           <p className="bd-author">
@@ -286,6 +248,12 @@ const BookDetail = () => {
           </div>
 
           {addMessage && !addSuccess && <p className="form-error bd-add-error">{addMessage}</p>}
+
+          {isMine && book.status === "DONE" && (
+            <Link to={`/book/${id}/edit`} className="btn btn--ghost btn--sm bd-edit">
+              <PenLine size={14} /> 제목·본문 고치기 · 공개 설정
+            </Link>
+          )}
 
           {admin && (
             <button type="button" className="btn btn--danger btn--sm bd-admin" onClick={handleAdminDeleteBook}>
@@ -356,127 +324,20 @@ const BookDetail = () => {
         </Reveal>
       </section>
 
-      {/* 이어지는 이야기 */}
-      {canContinue && (
-        <Reveal as="section" className="bd-sequels" aria-labelledby="sequel-title">
-          <div className="bd-sequels-head">
-            <div>
-              <p className="eyebrow">Next Story</p>
-              <h2 id="sequel-title" className="section-title">
-                이어지는 이야기 {sequels.length > 0 && <span className="bd-review-count">{sequels.length}</span>}
-              </h2>
-              <p className="bd-sequels-sub">
-                {sequels.length > 0
-                  ? "이 이야기의 뒤를 누군가 이어 썼어요. 다른 전개가 떠오르면 직접 써 보세요."
-                  : "결말 뒤가 궁금한가요? 작가가 아니어도 누구나 다음 이야기를 쓸 수 있어요."}
-              </p>
-            </div>
-            <Link to={`/generate?sequelOf=${id}`} className="btn btn--primary bd-sequel-cta">
-              <PenLine size={16} /> 다음 이야기 쓰기
-            </Link>
-          </div>
-          {sequels.length > 0 && (
-            <ul className="bd-sequel-list">
-              {sequels.map((s) => (
-                <li key={s.id}>
-                  <Link to={`/book/${s.id}`} className="card bd-sequel-item">
-                    <div className="bd-sequel-cover">
-                      {s.coverImageUrl
-                        ? <img src={s.coverImageUrl} alt="" loading="lazy" />
-                        : <DefaultCover title={s.title} genre={s.genre} />}
-                    </div>
-                    <div className="bd-sequel-info">
-                      <span className="bd-sequel-title">{s.title}</span>
-                      <span className="bd-sequel-author">
-                        <Avatar name={s.authorAvatar} size="xs" /> {s.authorNickname || s.author}
-                      </span>
-                    </div>
-                    <ArrowRight size={16} className="bd-sequel-arrow" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Reveal>
-      )}
+      <BookSeries series={series} currentId={id} />
 
-      {/* 리뷰 */}
-      <Reveal as="section" className="bd-reviews" aria-labelledby="review-title">
-        <div className="bd-reviews-head">
-          <div>
-            <p className="eyebrow">Reviews</p>
-            <h2 id="review-title" className="section-title">
-              독자 리뷰 <span className="bd-review-count">{reviews.length}</span>
-            </h2>
-          </div>
-          {book.averageRating != null && (
-            <div className="bd-review-avg">
-              <span className="bd-review-avg-num">{book.averageRating.toFixed(1)}</span>
-              <Stars rating={book.averageRating} size={16} />
-            </div>
-          )}
-        </div>
+      {canContinue && <BookSequels bookId={id} sequels={sequels} />}
 
-        {isMine && <p className="bd-review-note">내가 만든 책에는 리뷰를 남길 수 없어요.</p>}
-
-        {loggedIn && !alreadyReviewed && !isMine && (
-          <div className="card review-form">
-            <div className="review-stars" onMouseLeave={() => setHoverRating(0)}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  className={`review-star-btn${star <= (hoverRating || myRating) ? " review-star-btn--on" : ""}`}
-                  onClick={() => setMyRating(star)}
-                  onMouseEnter={() => setHoverRating(star)}
-                  aria-label={`${star}점`}
-                >
-                  <Star size={26} />
-                </button>
-              ))}
-              <span className="review-star-label">{myRating > 0 ? `${myRating}점` : "별점을 골라 주세요"}</span>
-            </div>
-            <textarea
-              className="textarea"
-              placeholder="이 책에 대한 감상을 남겨보세요 (선택)"
-              value={reviewContent}
-              onChange={(e) => setReviewContent(e.target.value)}
-              rows={3}
-            />
-            {reviewError && <p className="form-error">{reviewError}</p>}
-            <div className="review-form-foot">
-              <button type="button" className="btn btn--primary" onClick={handleSubmitReview} disabled={reviewSubmitting}>
-                {reviewSubmitting ? "작성 중..." : "리뷰 남기기"}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {reviews.length === 0 ? (
-          <EmptyState icon={MessageSquareText} title="아직 리뷰가 없어요" desc="첫 번째 감상을 남겨 주세요." />
-        ) : (
-          <ul className="review-list">
-            {reviews.map((review, i) => (
-              <Reveal as="li" key={review.id} className="card review-item" delay={(i % 4) * 60}>
-                <div className="review-item-head">
-                  <Avatar name={review.avatar} />
-                  <div className="review-item-who">
-                    <span className="review-item-nickname">{review.nickname}</span>
-                    <span className="review-item-date">{review.createdAt}</span>
-                  </div>
-                  <Stars rating={review.rating} size={13} />
-                </div>
-                {review.content && <p className="review-item-content">{review.content}</p>}
-                {me && (review.userId === me.id || admin) && (
-                  <button type="button" className="review-delete-btn" onClick={() => handleDeleteReview(review.id)}>
-                    <Trash2 size={13} /> 삭제
-                  </button>
-                )}
-              </Reveal>
-            ))}
-          </ul>
-        )}
-      </Reveal>
+      <BookReviews
+        bookId={id}
+        reviews={reviews}
+        onChange={setReviews}
+        averageRating={book.averageRating}
+        loggedIn={loggedIn}
+        me={me}
+        admin={admin}
+        isMine={isMine}
+      />
     </div>
   );
 };

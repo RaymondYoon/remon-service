@@ -14,7 +14,7 @@ Google Gemini(gemini-3.5-flash-lite)가 6000자 내외의 단편 소설을 생�
 |--------|-----|
 | 프론트엔드 (Vercel) | https://remon-service.vercel.app |
 | 백엔드 API (Railway) | https://remon-service-production.up.railway.app |
-| Swagger UI | https://remon-service-production.up.railway.app/swagger-ui.html |
+| Swagger UI | 운영은 닫혀 있음 (`SWAGGER_ENABLED=true` 일 때만 `/swagger-ui.html`) — 로컬 dev 는 항상 열림 |
 | 헬스체크 | https://remon-service-production.up.railway.app/actuator/health |
 
 ---
@@ -116,6 +116,10 @@ remon-service/
 - 완성된 공개 책이면 작가가 아니어도 "다음 이야기 쓰기"로 다음 편을 만든다 (레몬 1개, `parentBookId`)
 - 책 상세의 "이어지는 이야기" 구역에 다음 편 목록 + 쓰기 버튼, 다음 편에는 앞 편으로 가는 링크. 목록(홈·둘러보기)에는 일반 책처럼 섞여 보인다
 - 다른 사람이 이어 쓰면 앞 편 작가에게 `SEQUEL` 알림
+- 책 상세의 "시리즈 · N편째 이야기" 줄(첫 편부터 순서대로), 읽기 화면 마지막 쪽의 "다음 편 읽기" — 웹
+
+### 내 책 고치기
+- 완성된 내 책의 제목·본문 수정, 공개/나만 보기 전환 (웹 `/book/:id/edit`). 비공개 책은 모든 목록에서 빠지고 본인만 볼 수 있다
 
 ### 레몬
 - 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불, 관리자(ADMIN)는 무제한
@@ -195,7 +199,9 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] 카카오 이메일 자동 연동 중단 · 카카오 OAuth state · 리프레시 토큰 교체 · 이메일 가입 인증번호(코드 완료)
 - [ ] 운영에 메일 발송 설정(`MAIL_API_KEY`, `MAIL_FROM`) — 넣기 전까지는 인증 없이 가입됨
 - [x] 목록 API 개수 제한 (책 목록·내 책·탐색·피드 200, 이어 쓴 책 50, 리뷰 100, 알림 50)
-- [ ] 보안 남은 것: Swagger 공개 여부, 토큰 평문 저장
+- [x] Swagger 운영 비공개 (`SWAGGER_ENABLED=true` 로 열 수 있음)
+- [x] 시리즈 한눈에 보기 · 내 책 고치기/비공개 (웹) / [ ] 앱에도 적용
+- [ ] 보안 남은 것: 토큰 평문 저장
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)

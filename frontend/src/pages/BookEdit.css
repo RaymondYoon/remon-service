@@ -1,0 +1,58 @@
+/* 내 책 고치기 */
+.edit-page {
+  max-width: 820px;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.edit-field > .input,
+.edit-field > .textarea {
+  width: 100%;
+}
+
+.edit-field .field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.edit-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.edit-content {
+  min-height: 420px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.9;
+  resize: vertical;
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .edit-form {
+    padding: var(--space-4);
+  }
+}

@@ -374,6 +374,12 @@
   border-color: var(--color-read-page-num);
 }
 
+.read-nav-btn--next-episode {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
 .read-nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;

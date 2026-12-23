@@ -32,6 +32,7 @@ public class BookResponse {
     private Long viewCount;
 
     // 이어 쓰기: 앞 편 (없으면 null)
+    @lombok.Setter
     private Long parentBookId;
     @lombok.Setter
     private String parentTitle;

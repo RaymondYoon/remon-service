@@ -6,6 +6,7 @@ import com.remon.book.dto.BookResponse;
 import com.remon.book.dto.BookStatusResponse;
 import com.remon.book.dto.BookSummaryResponse;
 import com.remon.book.dto.GenerateBookRequest;
+import com.remon.book.dto.UpdateBookRequest;
 import com.remon.book.service.BookService;
 import com.remon.ratelimit.RateLimitFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -78,6 +79,19 @@ public class BookController {
     @GetMapping("/{id}/sequels")
     public List<BookSummaryResponse> getSequels(@PathVariable Long id) {
         return bookService.getSequels(id);
+    }
+
+    /** 시리즈 — 첫 편부터 이 책까지 이어진 순서 (이 책 포함) */
+    @GetMapping("/{id}/series")
+    public List<BookSummaryResponse> getSeries(@PathVariable Long id) {
+        return bookService.getSeries(id);
+    }
+
+    /** 내 책 수정 — 제목·본문·공개 여부 중 보낸 값만 바꾼다 */
+    @PatchMapping("/{id}")
+    public BookResponse updateMyBook(@PathVariable Long id, @Valid @RequestBody UpdateBookRequest request,
+                                     Authentication authentication) {
+        return bookService.updateMyBook(authentication.getName(), id, request);
     }
 
     @PostMapping("/generate")

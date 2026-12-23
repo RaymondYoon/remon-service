@@ -10,6 +10,16 @@ export const getSequels = async (id) => {
   return await axiosInstance.get(`/api/books/${id}/sequels`);
 };
 
+// 시리즈 — 첫 편부터 이 책까지 이어진 순서
+export const getSeries = async (id) => {
+  return await axiosInstance.get(`/api/books/${id}/series`);
+};
+
+// 내 책 수정 — { title, content, isPublic } 중 보낸 값만 바뀐다
+export const updateBook = async (id, data) => {
+  return await axiosInstance.patch(`/api/books/${id}`, data);
+};
+
 // 책 단건 조회
 export const getBookById = async (id) => {
   return await axiosInstance.get(`/api/books/${id}`);

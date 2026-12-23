@@ -46,6 +46,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 ```
 /                → Home.jsx            벤토 히어로(검색·추천 책·레몬·만드는 법·많이 읽힌 책 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
+/book/:id/edit   → BookEdit.jsx        내 책 고치기 — 제목·본문·공개 설정 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
@@ -78,6 +79,7 @@ src/
 │   ├── BookCard.jsx        — 책 카드 (React.memo, 표지·장르 배지·✓ 배지·생성 상태, `footer` 슬롯, `to`/`linkState`/`showAuthor`)
 │   ├── BookList.jsx        — `BookGrid`, `BookGridSkeleton`, `revealDelay` + 기본 `BookList`(로딩/오류/빈 상태 포함)
 │   ├── ui/                 — 공통 UI: Reveal(스크롤 등장), BentoCard(글로우·틸트), SegmentedTabs(알약 탭), PageHeader, EmptyState
+│   ├── book/               — 책 상세 구역: BookSeries(시리즈 순서), BookSequels(이어지는 이야기), BookReviews(리뷰 목록·작성), Stars — 스타일은 `pages/BookDetail.css`
 │   ├── auth/AuthLayout.jsx — 로그인·회원가입 공통 레이아웃 (브랜드 카드 + 폼 카드)
 │   ├── Avatar.jsx          — 프로필 캐릭터(SVG 11종, 기본 레몬) + `AVATARS` 목록 — 키는 백엔드 `Avatar` 와 같아야 함. 캐릭터 색은 그림 고유 고정값
 │   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
@@ -230,7 +232,7 @@ src/
 - [ ] 광고 보고 레몬 추가 획득
 - [ ] 서비스 스크린샷 촬영 및 `docs/screenshots/` 추가
 - [x] 유틸 테스트 (Jest — `utils/auth`, `utils/paginateContent`), CI 에서 실행
-- [ ] 컴포넌트·훅 테스트 (React Testing Library)
+- [ ] 컴포넌트·훅 테스트 (React Testing Library) — `components/book/*.test.jsx` 로 시작함. CRA 의 Jest 는 react-router v7 을 못 찾으므로 `jest.mock("react-router-dom", …, { virtual: true })` 로 흉내 낸다
 - [x] 평점순/조회수순 정렬 무한 스크롤 (커서 = 지금까지 받은 개수, 중복은 id 로 제거)
 
 ---

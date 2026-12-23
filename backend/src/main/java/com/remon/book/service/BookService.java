@@ -11,6 +11,7 @@ import com.remon.book.dto.BookResponse;
 import com.remon.book.dto.BookStatusResponse;
 import com.remon.book.dto.BookSummaryResponse;
 import com.remon.book.dto.GenerateBookRequest;
+import com.remon.book.dto.UpdateBookRequest;
 import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
 import com.remon.book.repository.BookRepository;
@@ -141,6 +142,8 @@ public class BookService {
     /** 페이지 없이 통째로 주는 목록의 최대 개수 — 요청 한 번에 DB 전체를 읽지 않게 한다 (최신 것부터) */
     private static final Limit LIST_LIMIT = Limit.of(200);
     private static final Limit SEQUEL_LIMIT = Limit.of(50);
+    /** 시리즈를 거슬러 올라가는 최대 편수 */
+    private static final int MAX_SERIES_DEPTH = 30;
 
     /** 로그인한 열람자 식별 값의 머리말 — BookController.viewerKey 와 같은 값 */
     public static final String VIEWER_USER_PREFIX = "u:";
@@ -269,11 +272,71 @@ public class BookService {
                         .map(author -> Avatar.orDefault(author.getAvatar()))
                         .orElse(null);
         BookResponse response = buildResponse(book, avgRating, authorAvatar);
-        if (book.getParentBookId() != null) {
-            bookRepository.findById(book.getParentBookId())
-                    .ifPresent(parent -> response.setParentTitle(parent.getTitle()));
-        }
+        attachParent(response, book, viewerKey);
         return response;
+    }
+
+    /** 앞 편 제목을 붙인다. 앞 편이 지워졌거나 비공개(열람자의 책이 아님)면 연결을 숨긴다 */
+    private void attachParent(BookResponse response, Book book, String viewerKey) {
+        if (book.getParentBookId() == null) return;
+        Book parent = bookRepository.findById(book.getParentBookId()).orElse(null);
+        if (parent == null || (!parent.isPublic() && !isPublisher(parent, viewerKey))) {
+            response.setParentBookId(null);
+            return;
+        }
+        response.setParentTitle(parent.getTitle());
+    }
+
+    /** 내 책 수정 — 완성된 내 책의 제목·본문·공개 여부 (보낸 값만) */
+    @Transactional
+    @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
+    public BookResponse updateMyBook(String email, Long bookId, UpdateBookRequest request) {
+        User user = userRepository.getByEmail(email);
+        Book book = bookRepository.findById(bookId)
+                .orElseThrow(() -> new BookNotFoundException(bookId));
+        if (!user.getId().equals(book.getPublishedBy())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "수정 권한이 없습니다.");
+        }
+        if (book.getStatus() != BookStatus.DONE) {
+            throw new IllegalStateException("완성된 책만 수정할 수 있습니다.");
+        }
+        String title = request.title() == null ? null : request.title().strip();
+        String content = request.content() == null ? null : request.content().strip();
+        if ((title != null && title.isEmpty()) || (content != null && content.isEmpty())) {
+            throw new IllegalArgumentException("제목과 본문은 비워 둘 수 없습니다.");
+        }
+        book.edit(title, content);
+        if (request.isPublic() != null) {
+            book.changeVisibility(request.isPublic());
+        }
+        bookRepository.save(book);
+        BookResponse response = buildResponse(book, reviewRepository.findAverageRatingByBookId(bookId),
+                Avatar.orDefault(user.getAvatar()));
+        attachParent(response, book, VIEWER_USER_PREFIX + email);
+        return response;
+    }
+
+    /** 시리즈 — 첫 편부터 이 책까지 이어진 순서 (공개·완성된 책만, 중간이 끊기면 거기부터) */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getSeries(Long id) {
+        Book current = bookRepository.findById(id).filter(BookService::isListed)
+                .orElseThrow(() -> new BookNotFoundException(id));
+        java.util.LinkedList<Book> chain = new java.util.LinkedList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>(List.of(id));
+        chain.add(current);
+        Long parentId = current.getParentBookId();
+        while (parentId != null && chain.size() < MAX_SERIES_DEPTH && seen.add(parentId)) {
+            Book parent = bookRepository.findById(parentId).filter(BookService::isListed).orElse(null);
+            if (parent == null) break;
+            chain.addFirst(parent);
+            parentId = parent.getParentBookId();
+        }
+        return toSummaries(chain, true);
+    }
+
+    /** 다른 사람에게 보이는 책인지 (공개 + 완성) */
+    private static boolean isListed(Book book) {
+        return book.isPublic() && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
     }
 
     /** 열람자 식별 값(로그인 사용자는 "u:이메일")이 이 책을 만든 사람인지 */

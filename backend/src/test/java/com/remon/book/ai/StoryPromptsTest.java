@@ -1,0 +1,46 @@
+package com.remon.book.ai;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class StoryPromptsTest {
+
+    private static StoryPrompt prompt(String previousTitle, String previousContent) {
+        return new StoryPrompt(List.of("우주", "고양이"), "SF", List.of("WARM"), "HAPPY",
+                List.of("지우"), List.of("천재적인"), "3인칭", "두 소년이 장치를 발견한다", List.of("박사 김현우"),
+                previousTitle, previousContent);
+    }
+
+    @Test
+    @DisplayName("buildPrompt - 입력 조건과 문장 규칙, 분량 지시가 들어간다")
+    void buildPrompt_조건_포함() {
+        String text = StoryPrompts.buildPrompt(prompt(null, null), StoryPrompts.LENGTH_SINGLE);
+
+        assertThat(text).contains("우주, 고양이", "지우", "박사 김현우", "두 소년이 장치를 발견한다");
+        assertThat(text).contains(StoryPrompts.PROSE_RULES.strip().lines().findFirst().orElseThrow());
+        assertThat(text).doesNotContain("이어지는 이야기 (가장 먼저 지킬 것)");
+    }
+
+    @Test
+    @DisplayName("buildPrompt - 이어 쓰기는 앞 편 제목과 본문 뒷부분(최대 8000자)을 싣는다")
+    void buildPrompt_이어쓰기() {
+        String previous = "가".repeat(3000) + "나".repeat(8000);
+        String text = StoryPrompts.buildPrompt(prompt("첫 번째 이야기", previous), StoryPrompts.LENGTH_SINGLE);
+
+        assertThat(text).contains("이어지는 이야기 (가장 먼저 지킬 것)", "「첫 번째 이야기");
+        assertThat(text).contains("나".repeat(8000));
+        assertThat(text).doesNotContain("가나");
+    }
+
+    @Test
+    @DisplayName("buildExpandPrompt - 원래 제목과 본문을 싣고, 본문의 % 문자로 깨지지 않는다")
+    void buildExpandPrompt() {
+        String text = StoryPrompts.buildExpandPrompt(new GeneratedStory("달의 뒷면", "확률은 100%였다."));
+
+        assertThat(text).contains("달의 뒷면", "확률은 100%였다.");
+    }
+}

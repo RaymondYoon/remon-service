@@ -20,8 +20,8 @@ import java.util.Optional;
 public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 공통 JPQL 조건 ─────────────────────────────────────────────────────
-    // 목록 노출 대상: 수동 등록 책 또는 생성 완료(DONE)된 AI 책
-    String VISIBLE = "(b.isAiGenerated = false OR b.status = :doneStatus)";
+    // 목록 노출 대상: 공개된 책 중 수동 등록 책 또는 생성 완료(DONE)된 AI 책
+    String VISIBLE = "(b.isPublic = true AND (b.isAiGenerated = false OR b.status = :doneStatus))";
     // 키워드 검색: 제목/작가 (keyword 가 null 이면 조건 무시)
     String KEYWORD_MATCH = """
             (:keyword IS NULL
