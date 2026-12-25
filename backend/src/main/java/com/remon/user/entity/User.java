@@ -62,6 +62,12 @@ public class User {
         this.avatar = avatar;
     }
 
+    /** 이메일 가입 계정에 카카오 계정을 묶는다 — 비밀번호는 그대로라 이메일 로그인도 계속 된다 */
+    public void linkKakao(String kakaoProviderId) {
+        this.provider = "kakao";
+        this.providerId = kakaoProviderId;
+    }
+
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
     }

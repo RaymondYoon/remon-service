@@ -16,6 +16,8 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDateTime;
+
 @Service
 @Transactional
 public class KakaoAuthService {
@@ -33,6 +35,13 @@ public class KakaoAuthService {
 
     @Value("${kakao.redirect-uri}")
     private String redirectUri;
+
+    /**
+     * 이 시각보다 먼저 만든 이메일 계정만 카카오 로그인 때 같은 계정으로 연결한다.
+     * (예전에는 이메일이 같으면 자동으로 들여보냈다 — 그때부터 쓰던 사람이 로그인하지 못하게 되는 것을 막는다)
+     */
+    @Value("${kakao.link-accounts-created-before:2026-12-24T00:00:00}")
+    private LocalDateTime linkAccountsCreatedBefore;
 
     public KakaoAuthService(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -102,7 +111,7 @@ public class KakaoAuthService {
         return response.getBody();
     }
 
-    private User findOrCreateUser(KakaoUserInfoResponse userInfo) {
+    User findOrCreateUser(KakaoUserInfoResponse userInfo) {
         String providerId = String.valueOf(userInfo.getId());
 
         // 기존 카카오 계정이면 바로 반환
@@ -114,7 +123,13 @@ public class KakaoAuthService {
 
                     // 같은 이메일로 이미 가입한 계정이 있으면 합치지 않고 알려 준다.
                     // (누가 남의 이메일로 먼저 가입해 두면, 카카오로 들어온 진짜 주인이 그 계정을 쓰게 되는 문제 방지)
-                    if (userRepository.existsByEmail(email)) {
+                    User existing = userRepository.findByEmail(email).orElse(null);
+                    if (existing != null) {
+                        if (canLink(existing, userInfo)) {
+                            existing.linkKakao(providerId);
+                            log.info("기존 이메일 계정에 카카오 연결: {}", MaskingUtil.maskEmail(email));
+                            return existing;
+                        }
                         throw new EmailAlreadyRegisteredException();
                     }
                     return userRepository.save(User.builder()
@@ -125,5 +140,17 @@ public class KakaoAuthService {
                             .role(Role.USER)
                             .build());
                 });
+    }
+
+    /**
+     * 예전부터 있던 이메일 계정이고, 카카오가 그 이메일을 본인 것으로 확인해 줬을 때만 연결한다.
+     * 새로 만든 계정은 합치지 않는다 (남의 이메일로 먼저 가입해 두는 문제 방지).
+     */
+    private boolean canLink(User existing, KakaoUserInfoResponse userInfo) {
+        return userInfo.isEmailVerified()
+                && existing.getProviderId() == null
+                && existing.getRole() == Role.USER
+                && (existing.getCreated_at() == null
+                    || existing.getCreated_at().isBefore(linkAccountsCreatedBefore));
     }
 }

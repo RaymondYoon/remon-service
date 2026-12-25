@@ -194,6 +194,7 @@ com.remon/
   - 이미 교체된 예전 토큰이 30초(겹친 요청 허용 시간) 뒤에 다시 오면 그 계정의 토큰을 모두 지우고 400 — 다시 로그인
 - **카카오 state**: `/api/auth/kakao` 가 만든 값을 `kakao_oauth_state` 쿠키(HttpOnly, 10분)에 넣고 콜백에서 비교. 실패는 프론트로 `?error=cancelled|state|email_exists`
 - **계정 합치지 않음**: 카카오 이메일로 이미 가입한 계정이 있으면 `EmailAlreadyRegisteredException` → `error=email_exists`
+  - 예외: `kakao.link-accounts-created-before`(기본 2026-12-24) 전에 만든 이메일 계정은, 카카오가 이메일을 확인해 줬을 때(`is_email_valid`·`is_email_verified`) 같은 계정에 카카오를 묶는다(`User.linkKakao`, 비밀번호 유지) — 예전 자동 연결로 쓰던 사람이 로그인하지 못하게 되는 것을 막는다. 관리자·이미 카카오에 묶인 계정은 제외
 - **이메일 인증번호** (`EmailVerificationService`): 6자리, SHA-256 해시로 저장, 10분 유효, 재요청 1분, 5번 틀리면 폐기. `VerificationMailSender.isConfigured()`(mail.api-key + mail.from, 또는 mail.log-only)일 때만 필수
 - **보호 엔드포인트**: `Authorization: Bearer <accessToken>` 헤더 필수
 - 세션 정책: STATELESS

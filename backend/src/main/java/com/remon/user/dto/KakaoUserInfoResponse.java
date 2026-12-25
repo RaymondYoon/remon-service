@@ -20,6 +20,13 @@ public class KakaoUserInfoResponse {
         return kakaoAccount != null ? kakaoAccount.getEmail() : null;
     }
 
+    /** 카카오가 "유효하고 본인 인증된 이메일"이라고 알려 준 경우만 true */
+    public boolean isEmailVerified() {
+        return kakaoAccount != null
+                && Boolean.TRUE.equals(kakaoAccount.getIsEmailValid())
+                && Boolean.TRUE.equals(kakaoAccount.getIsEmailVerified());
+    }
+
     public String getNickname() {
         return properties != null ? properties.getNickname() : null;
     }
@@ -28,6 +35,12 @@ public class KakaoUserInfoResponse {
     @NoArgsConstructor
     public static class KakaoAccount {
         private String email;
+
+        @JsonProperty("is_email_valid")
+        private Boolean isEmailValid;
+
+        @JsonProperty("is_email_verified")
+        private Boolean isEmailVerified;
     }
 
     @Getter
