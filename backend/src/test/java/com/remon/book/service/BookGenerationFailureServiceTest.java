@@ -14,7 +14,6 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,6 +34,8 @@ class BookGenerationFailureServiceTest {
     @Autowired private BookRepository bookRepository;
     @Autowired private UserLemonRepository userLemonRepository;
     @Autowired private EntityManager em;
+    // 레몬 충전일은 서버 날짜가 아니라 서비스 시간대(Asia/Seoul)의 오늘 — LocalDate.now() 로 넣으면 UTC 서버(CI)에서 한국 0~9시에 하루 어긋난다
+    @Autowired private com.remon.config.BusinessTime businessTime;
 
     private Long saveBook(BookStatus status, LocalDateTime createdAt) {
         Book book = Book.builder()
@@ -62,7 +63,7 @@ class BookGenerationFailureServiceTest {
     @Test
     @DisplayName("GENERATING 책 실패 처리 → FAILED + 레몬 1개 환불 + 환불 플래그 설정")
     void failAndRefund_실패_처리와_환불() {
-        userLemonRepository.save(new UserLemon(USER_ID, 0, LocalDate.now()));
+        userLemonRepository.save(new UserLemon(USER_ID, 0, businessTime.today()));
         Long bookId = saveBook(BookStatus.GENERATING, LocalDateTime.now());
 
         boolean refunded = failureService.failAndRefund(bookId);
@@ -77,7 +78,7 @@ class BookGenerationFailureServiceTest {
     @Test
     @DisplayName("같은 책에 여러 번 호출돼도(작업 예외 + 복구 작업) 레몬은 한 번만 환불된다")
     void failAndRefund_중복_환불_방지() {
-        userLemonRepository.save(new UserLemon(USER_ID, 0, LocalDate.now()));
+        userLemonRepository.save(new UserLemon(USER_ID, 0, businessTime.today()));
         Long bookId = saveBook(BookStatus.PENDING, LocalDateTime.now());
 
         boolean first = failureService.failAndRefund(bookId);
@@ -91,7 +92,7 @@ class BookGenerationFailureServiceTest {
     @Test
     @DisplayName("이미 DONE인 책은 FAILED로 바꾸지 않고 환불하지도 않는다")
     void failAndRefund_DONE_책은_무시() {
-        userLemonRepository.save(new UserLemon(USER_ID, 0, LocalDate.now()));
+        userLemonRepository.save(new UserLemon(USER_ID, 0, businessTime.today()));
         Long bookId = saveBook(BookStatus.DONE, LocalDateTime.now());
 
         boolean refunded = failureService.failAndRefund(bookId);
