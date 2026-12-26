@@ -3,6 +3,12 @@ package com.remon.user.service;
 import com.remon.user.entity.EmailVerification;
 import com.remon.user.repository.EmailVerificationRepository;
 import com.remon.user.repository.UserRepository;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.remon.user.entity.User;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -22,6 +28,14 @@ public class EmailVerificationService {
     static final int CODE_VALID_MINUTES = 10;
     static final int RESEND_COOLDOWN_SECONDS = 60;
     static final int MAX_ATTEMPTS = 5;
+    /** 한 이메일로 한 시간에 보낼 수 있는 인증번호 수 (메일 폭탄·무차별 대입 방지) */
+    static final int MAX_CODES_PER_HOUR = 5;
+
+    private final Cache<String, AtomicInteger> codesPerHour = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofHours(1)).maximumSize(100_000).build();
+    /** 이미 가입된 이메일 안내 메일은 10분에 한 번만 */
+    private final Cache<String, Boolean> registeredNoticeSent = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofMinutes(10)).maximumSize(100_000).build();
 
     private final EmailVerificationRepository repository;
     private final UserRepository userRepository;
@@ -39,19 +53,26 @@ public class EmailVerificationService {
         return mailSender.isConfigured();
     }
 
-    /** 인증번호를 만들어 메일로 보낸다. 이미 가입된 이메일이면 어떤 방식으로 가입했는지 알려 준다. */
+    /**
+     * 인증번호를 만들어 메일로 보낸다.
+     * 이미 가입된 이메일이어도 응답은 똑같다(가입 여부를 화면으로 알려 주지 않는다) — 그 메일함으로 안내만 보낸다.
+     */
     public void sendCode(String rawEmail) {
         if (!isRequired()) {
             throw new IllegalStateException("이메일 인증을 사용하지 않습니다.");
         }
         String email = normalize(rawEmail);
-        userRepository.findByEmail(email).ifPresent(existing -> {
-            throw new IllegalStateException(UserService.existingAccountMessage(existing));
-        });
+        User existing = userRepository.findByEmail(email).orElse(null);
+        if (existing != null) {
+            if (registeredNoticeSent.asMap().putIfAbsent(email.toLowerCase(Locale.ROOT), Boolean.TRUE) == null) {
+                mailSender.sendAlreadyRegisteredNotice(email, "kakao".equals(existing.getProvider()));
+            }
+            return;
+        }
 
         String code = issue(email);
         if (code == null) {
-            throw new IllegalStateException("인증번호를 방금 보냈어요. 1분 뒤에 다시 요청해 주세요.");
+            throw new IllegalStateException("인증번호를 방금 보냈거나 너무 자주 요청했어요. 잠시 뒤에 다시 요청해 주세요.");
         }
         mailSender.sendCode(email, code, CODE_VALID_MINUTES);
     }
@@ -74,11 +95,15 @@ public class EmailVerificationService {
         return true;
     }
 
-    /** 새 인증번호를 만들어 저장한다. @return 인증번호, 다시 받기 대기 시간(1분) 안이면 null */
+    /** 새 인증번호를 만들어 저장한다. @return 인증번호, 다시 받기 대기 시간(1분) 안이거나 한 시간 한도를 넘었으면 null */
     private String issue(String email) {
         LocalDateTime now = LocalDateTime.now();
         EmailVerification verification = repository.findByEmail(email).orElse(null);
         if (verification != null && verification.getSentAt().plusSeconds(RESEND_COOLDOWN_SECONDS).isAfter(now)) {
+            return null;
+        }
+        AtomicInteger sent = codesPerHour.get(email.toLowerCase(Locale.ROOT), key -> new AtomicInteger());
+        if (sent.incrementAndGet() > MAX_CODES_PER_HOUR) {
             return null;
         }
 

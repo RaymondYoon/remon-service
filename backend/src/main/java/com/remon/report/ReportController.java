@@ -1,5 +1,6 @@
 package com.remon.report;
 
+import com.remon.admin.AdminAuditService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -11,9 +12,11 @@ import java.util.List;
 public class ReportController {
 
     private final ReportService reportService;
+    private final AdminAuditService adminAuditService;
 
-    public ReportController(ReportService reportService) {
+    public ReportController(ReportService reportService, AdminAuditService adminAuditService) {
         this.reportService = reportService;
+        this.adminAuditService = adminAuditService;
     }
 
     /** 책·리뷰 신고 */
@@ -37,7 +40,8 @@ public class ReportController {
 
     @PatchMapping("/api/admin/reports/{id}/resolve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resolve(@PathVariable Long id) {
+    public void resolve(@PathVariable Long id, Authentication authentication) {
         reportService.resolve(id);
+        adminAuditService.record(authentication.getName(), "RESOLVE_REPORT", "신고 #" + id);
     }
 }

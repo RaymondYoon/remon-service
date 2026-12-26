@@ -6,6 +6,9 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,6 +21,13 @@ public class AdminController {
     private final BookService bookService;
     private final ReviewService reviewService;
     private final AdminStatsService adminStatsService;
+    private final AdminAuditService adminAuditService;
+
+    /** 관리자가 한 일 기록 (최근 50개) */
+    @GetMapping("/audit")
+    public List<AdminAuditResponse> getAuditLogs() {
+        return adminAuditService.recent();
+    }
 
     /** 관리자 화면용 숫자 모음 */
     @GetMapping("/stats")
@@ -27,28 +37,32 @@ public class AdminController {
 
     @DeleteMapping("/books/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteBook(@PathVariable Long id) {
+    public void deleteBook(@PathVariable Long id, Authentication authentication) {
         bookService.deleteBookAsAdmin(id);
+        adminAuditService.record(authentication.getName(), "DELETE_BOOK", "책 #" + id);
     }
 
     @DeleteMapping("/reviews/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteReview(@PathVariable Long id) {
+    public void deleteReview(@PathVariable Long id, Authentication authentication) {
         reviewService.deleteReviewAsAdmin(id);
+        adminAuditService.record(authentication.getName(), "DELETE_REVIEW", "리뷰 #" + id);
     }
 
     @PostMapping("/books/{id}/cover")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public CoverGenerationResponse generateCover(@PathVariable Long id) {
+    public CoverGenerationResponse generateCover(@PathVariable Long id, Authentication authentication) {
         bookService.generateCover(id);
+        adminAuditService.record(authentication.getName(), "GENERATE_COVER", "책 #" + id);
         log.info("단일 표지 생성 요청 - bookId: {}", id);
         return new CoverGenerationResponse(1, "백그라운드로 표지 생성을 시작했습니다. 1~3분 뒤 책 상세에서 확인하세요.");
     }
 
     @PostMapping("/books/generate-covers")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public CoverGenerationResponse generateMissingCovers() {
+    public CoverGenerationResponse generateMissingCovers(Authentication authentication) {
         int queued = bookService.generateMissingCovers();
+        adminAuditService.record(authentication.getName(), "GENERATE_COVERS", queued + "권");
         log.info("표지 일괄 생성 요청 - queued: {}", queued);
         return new CoverGenerationResponse(queued, "백그라운드로 표지 생성을 시작했습니다. Railway 로그에서 진행 상황을 확인하세요.");
     }

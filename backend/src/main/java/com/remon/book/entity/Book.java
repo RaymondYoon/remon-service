@@ -77,6 +77,13 @@ public class Book {
     @Column(name = "report_hidden", nullable = false, columnDefinition = "boolean default false not null")
     private boolean reportHidden = false;
 
+    /** 이 사람이 읽을 수 있는 책인지 — 내 책이거나, 완성된 공개 책 (userId 가 null 이면 로그인하지 않은 사람) */
+    public boolean isReadableBy(Long userId) {
+        boolean mine = publishedBy != null && publishedBy.equals(userId);
+        boolean finished = !isAiGenerated || status == null || status == BookStatus.DONE;
+        return mine || (finished && isPublic);
+    }
+
     /** 작가가 제목·본문을 고친다 (null 인 값은 그대로 둔다) */
     public void edit(String newTitle, String newContent) {
         if (newTitle != null) this.title = newTitle;

@@ -94,7 +94,7 @@ public class KakaoAuthController {
             redirectWithError(response, "email_exists");
             return;
         }
-        String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name());
+        String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
 
         String shortCode = oAuthCodeService.generateCode(user.getEmail(), accessToken, refreshToken.getToken());

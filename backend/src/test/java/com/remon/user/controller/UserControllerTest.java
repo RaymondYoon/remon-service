@@ -76,6 +76,12 @@ class UserControllerTest {
     @MockitoBean
     private com.remon.user.service.AccountDeletionService accountDeletionService;
 
+    @MockitoBean
+    private com.remon.user.service.AuthAbuseGuard authAbuseGuard;
+
+    @MockitoBean
+    private com.remon.security.SessionGuard sessionGuard;
+
     // @EnableJpaAuditing 활성화 후 @WebMvcTest 환경에서
     // "JPA metamodel must not be empty" 오류 방지
     @MockitoBean
@@ -102,7 +108,7 @@ class UserControllerTest {
                 .build();
 
         when(userService.login("user@test.com", "pass1234")).thenReturn(mockUser);
-        when(jwtTokenProvider.generateToken("user@test.com", "USER")).thenReturn("mock.jwt.token");
+        when(jwtTokenProvider.generateToken("user@test.com", "USER", 0)).thenReturn("mock.jwt.token");
         when(refreshTokenService.createRefreshToken("user@test.com")).thenReturn(mockRefreshToken);
 
         LoginRequest req = new LoginRequest();

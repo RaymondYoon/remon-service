@@ -68,6 +68,19 @@ public class VerificationMailSender {
         send(email, "[Remon] 비밀번호 재설정 인증번호", "<p>비밀번호 재설정 인증번호</p>" + codeBlock(code) + footnote(validMinutes));
     }
 
+    /** 이미 가입된 이메일로 가입 인증번호를 요청했을 때의 안내 (화면에는 가입 여부를 알려 주지 않는다) */
+    public void sendAlreadyRegisteredNotice(String email, boolean kakao) {
+        if (logOnly) {
+            log.info("[mail.log-only] 이미 가입된 이메일 안내 → {}", MaskingUtil.maskEmail(email));
+            return;
+        }
+        String how = kakao
+                ? "카카오로 가입한 계정입니다. 로그인 화면에서 \"카카오로 시작하기\"를 눌러 주세요."
+                : "로그인해 주세요. 비밀번호가 기억나지 않으면 로그인 화면의 \"비밀번호 찾기\"를 이용해 주세요.";
+        send(email, "[Remon] 이미 가입된 이메일입니다",
+                "<p>이 이메일은 이미 Remon 에 가입되어 있습니다.<br>" + how + "</p>" + NOT_REQUESTED);
+    }
+
     /** 비밀번호가 없는 계정(카카오로만 가입)이 비밀번호 찾기를 요청했을 때의 안내 */
     public void sendKakaoLoginNotice(String email) {
         if (logOnly) {

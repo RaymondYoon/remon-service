@@ -148,11 +148,14 @@ remon-service/
 - 닉네임 주 2회 변경 제한, 이메일·닉네임 중복 방지
 - 프로필 캐릭터: 기본 레몬 + 10종 중 선택 (웹·앱 마이페이지)
 - IP 기준 Rate Limit (인증 10회/분, 그 외 60회/분), 책 직접 등록·관리자 API 는 ADMIN 전용
+- 로그인 잠금(15분에 10번 틀리면 15분), 같은 IP 가입 하루 10개, 인증번호 메일 한 이메일 한 시간 5번, 가입 여부를 응답으로 알려 주지 않음
+- 로그아웃·비밀번호 변경·탈퇴 시 이미 발급한 액세스 토큰도 즉시 끊김(`SessionGuard`), 관리자가 한 일 기록(`/admin` 화면)
+- 보안 헤더(API: HSTS·CSP none / 웹: `frontend/vercel.json` 의 CSP 등) — 웹에서 새 외부 주소(글꼴·API·스크립트)를 쓰면 CSP 에 추가해야 한다
 - 관리자 계정 비밀번호는 `ADMIN_PASSWORD` 환경변수로만 주입 (없으면 계정 미생성)
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V12) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V13) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
@@ -211,7 +214,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] 공유 미리보기 · 표지 다시 만들기 · 좋아요 · 신고 (웹) / [ ] 앱에도 적용
 - [x] 작가 숨기기 · 내 신고 내역 (웹) / [ ] 앱에도 적용
 - [x] 비밀번호 찾기 (웹 `/forgot-password`) / [ ] 앱에도 적용
-- [ ] 보안 남은 것: 토큰 평문 저장
+- [ ] 보안 남은 것: 토큰을 httpOnly 쿠키로(커스텀 도메인 또는 Vercel 프록시 필요) · 관리자 2단계 인증 · 의존성 경고(Dependabot) 켜기
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
 - [ ] 앱 아이콘 레몬 이미지로 교체 (assets/icon.png, adaptive-icon.png)

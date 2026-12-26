@@ -24,10 +24,16 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(String email, String role) {
+        return generateToken(email, role, 0);
+    }
+
+    /** @param tokenVersion 발급 시점의 User.tokenVersion — 이후 값이 올라가면 이 토큰은 거절된다 (SessionGuard) */
+    public String generateToken(String email, String role, int tokenVersion) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
+                .claim("ver", tokenVersion)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiration))
                 .signWith(key)
@@ -46,6 +52,13 @@ public class JwtTokenProvider {
     public String getEmail(String token) {
         return Jwts.parser().verifyWith(key).build()
                 .parseSignedClaims(token).getPayload().getSubject();
+    }
+
+    /** 토큰에 담긴 세대 (이 값이 없던 예전 토큰은 0) */
+    public int getTokenVersion(String token) {
+        Integer version = Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload().get("ver", Integer.class);
+        return version == null ? 0 : version;
     }
 
     public String getRole(String token) {

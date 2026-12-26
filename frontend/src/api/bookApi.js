@@ -35,6 +35,11 @@ export const getAdminStats = async () => {
   return await axiosInstance.get("/api/admin/stats");
 };
 
+// 어드민 전용 — 관리자가 한 일 기록 (최근 50개)
+export const getAdminAudit = async () => {
+  return await axiosInstance.get("/api/admin/audit");
+};
+
 // 내 서재 조회 (인증 필요)
 export const getMyLibrary = async () => {
   return await axiosInstance.get("/api/library");

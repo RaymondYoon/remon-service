@@ -55,7 +55,7 @@ public class AuthController {
 
         User user = userService.getByEmail(refreshToken.getEmail());
 
-        String newAccessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name());
+        String newAccessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
         return ResponseEntity.ok(new AccessTokenResponse(newAccessToken, refreshToken.getToken()));
     }
 

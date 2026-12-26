@@ -13,6 +13,7 @@ public enum ErrorCode {
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     LEMON_INSUFFICIENT(HttpStatus.BAD_REQUEST, "레몬이 부족합니다. 내일 다시 충전됩니다."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
 
     // 아직 전용 예외로 옮기지 않은 표준 예외용 코드
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값 검증 실패"),

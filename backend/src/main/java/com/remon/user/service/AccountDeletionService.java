@@ -47,6 +47,7 @@ public class AccountDeletionService {
     private final OAuthCodeRepository oAuthCodeRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final jakarta.persistence.EntityManager entityManager;
+    private final com.remon.security.SessionGuard sessionGuard;
 
     @Transactional
     public void delete(String email) {
@@ -78,6 +79,8 @@ public class AccountDeletionService {
         entityManager.flush();
         entityManager.clear();
         userRepository.deleteById(userId);
+        // 아직 만료되지 않은 액세스 토큰도 바로 거절한다
+        sessionGuard.accountDeleted(email);
         log.info("회원 탈퇴 완료: {}", MaskingUtil.maskEmail(email));
     }
 }

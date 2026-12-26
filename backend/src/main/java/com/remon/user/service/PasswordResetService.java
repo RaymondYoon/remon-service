@@ -2,6 +2,7 @@ package com.remon.user.service;
 
 import com.remon.logging.MaskingUtil;
 import com.remon.user.entity.User;
+import com.remon.security.SessionGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class PasswordResetService {
     private final EmailVerificationService emailVerificationService;
     private final UserService userService;
     private final RefreshTokenService refreshTokenService;
+    private final SessionGuard sessionGuard;
 
     public void requestCode(String rawEmail) {
         if (!emailVerificationService.isRequired()) {
@@ -43,8 +45,9 @@ public class PasswordResetService {
         }
         emailVerificationService.verify(email, code);
         userService.resetPassword(email, newPassword);
-        // 다른 기기에 남아 있는 로그인을 끊는다 (액세스 토큰은 최대 15분 뒤 만료)
+        // 다른 기기에 남아 있는 로그인을 끊는다 — 리프레시 토큰과 이미 발급한 액세스 토큰 모두
         refreshTokenService.deleteByEmail(email);
+        sessionGuard.revokeAll(email);
         emailVerificationService.consume(email);
     }
 

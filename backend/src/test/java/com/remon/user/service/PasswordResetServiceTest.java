@@ -27,6 +27,7 @@ class PasswordResetServiceTest {
     @Mock private EmailVerificationService emailVerificationService;
     @Mock private UserService userService;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private com.remon.security.SessionGuard sessionGuard;
 
     @InjectMocks private PasswordResetService service;
 

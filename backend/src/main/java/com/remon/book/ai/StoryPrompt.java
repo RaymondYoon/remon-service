@@ -28,6 +28,21 @@ public record StoryPrompt(
         protagonistNames  = copyOrEmpty(protagonistNames);
         protagonistTraits = copyOrEmpty(protagonistTraits);
         characters        = copyOrEmpty(characters);
+        genre             = clean(genre);
+        synopsis          = clean(synopsis);
+    }
+
+    /**
+     * 사용자가 적은 값은 프롬프트에 그대로 들어간다 — 줄바꿈·제어 문자와 응답 구분자([TITLE]/[CONTENT])를 지워
+     * 새 지시문 줄을 끼워 넣거나 응답 형식을 깨뜨리지 못하게 한다. (앞 편 본문은 소설이라 줄바꿈을 그대로 둔다)
+     */
+    static String clean(String value) {
+        if (value == null) return null;
+        return value.replaceAll("(?i)\\[\\s*(TITLE|CONTENT)\\s*]", " ")
+                .replaceAll("[\\p{Cntrl}\\u2028\\u2029]+", " ")
+                .replaceAll("={3,}", " ")
+                .replaceAll(" {2,}", " ")
+                .strip();
     }
 
     public StoryPrompt(List<String> keywords, String genre, List<String> tones, String ending,
@@ -63,6 +78,6 @@ public record StoryPrompt(
 
     private static List<String> copyOrEmpty(List<String> list) {
         // List.copyOf 는 null 원소를 허용하지 않으므로 null 원소는 미리 제거
-        return list == null ? List.of() : list.stream().filter(v -> v != null).toList();
+        return list == null ? List.of() : list.stream().filter(v -> v != null).map(StoryPrompt::clean).toList();
     }
 }

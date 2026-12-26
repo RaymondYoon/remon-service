@@ -46,7 +46,7 @@ class ReportServiceTest {
     @DisplayName("책을 신고하면 처리 전 상태로 저장된다")
     void reportBook() {
         givenReporter();
-        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(Book.builder().id(1L).title("책").author("작가").build()));
 
         reportService.report(EMAIL, new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, "  도배  "));
 
@@ -61,14 +61,14 @@ class ReportServiceTest {
     @DisplayName("같은 대상을 두 번 신고할 수 없고, 없는 책은 신고할 수 없다")
     void rejectsDuplicateAndMissingTarget() {
         givenReporter();
-        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(Book.builder().id(1L).title("책").author("작가").build()));
         when(reportRepository.existsByReporterIdAndTargetTypeAndTargetId(7L, ReportTargetType.BOOK, 1L))
                 .thenReturn(true);
         assertThatThrownBy(() -> reportService.report(EMAIL,
                 new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null)))
                 .isInstanceOf(IllegalStateException.class);
 
-        when(bookRepository.existsById(2L)).thenReturn(false);
+        when(bookRepository.findById(2L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> reportService.report(EMAIL,
                 new ReportRequest(ReportTargetType.BOOK, 2L, ReportReason.SPAM, null)))
                 .isInstanceOf(BookNotFoundException.class);
@@ -79,16 +79,30 @@ class ReportServiceTest {
     @DisplayName("처리 전 신고가 3건 쌓인 책은 목록에서 가리고, 2건까지는 그대로 둔다")
     void autoHidesAfterThreeReports() {
         givenReporter();
-        when(bookRepository.existsById(1L)).thenReturn(true);
-        when(reportRepository.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.BOOK, 1L, ReportStatus.OPEN))
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(Book.builder().id(1L).title("책").author("작가").build()));
+        // 가입한 지 하루가 안 된 계정의 신고는 이 수에 들어가지 않는다 (ReportRepository.countByEstablishedReporters)
+        when(reportRepository.countByEstablishedReporters(eq(ReportTargetType.BOOK), eq(1L), eq(ReportStatus.OPEN), any()))
                 .thenReturn(2L);
         reportService.report(EMAIL, new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null));
         verify(bookRepository, never()).setReportHidden(1L, true);
 
-        when(reportRepository.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.BOOK, 1L, ReportStatus.OPEN))
+        when(reportRepository.countByEstablishedReporters(eq(ReportTargetType.BOOK), eq(1L), eq(ReportStatus.OPEN), any()))
                 .thenReturn(3L);
         reportService.report(EMAIL, new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null));
         verify(bookRepository).setReportHidden(1L, true);
+    }
+
+    @Test
+    @DisplayName("하루에 20건을 넘겨 신고할 수 없다")
+    void dailyCap() {
+        givenReporter();
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(Book.builder().id(1L).title("책").author("작가").build()));
+        when(reportRepository.countByReporterIdAndCreatedAtGreaterThanEqual(eq(7L), any())).thenReturn(20L);
+
+        assertThatThrownBy(() -> reportService.report(EMAIL,
+                new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null)))
+                .isInstanceOf(com.remon.exception.BusinessException.class);
+        verify(reportRepository, never()).save(any());
     }
 
     @Test

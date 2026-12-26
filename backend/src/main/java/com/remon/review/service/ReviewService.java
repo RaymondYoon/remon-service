@@ -48,6 +48,10 @@ public class ReviewService {
         if (book.isAiGenerated() && book.getStatus() != com.remon.book.entity.BookStatus.DONE) {
             throw new IllegalStateException("완성된 책에만 리뷰를 남길 수 있습니다.");
         }
+        // 남의 비공개 책은 없는 책처럼 응답한다
+        if (!book.isReadableBy(user.getId())) {
+            throw new BookNotFoundException(bookId);
+        }
         if (user.getId().equals(book.getPublishedBy())) {
             throw new IllegalStateException("내가 만든 책에는 리뷰를 남길 수 없습니다.");
         }

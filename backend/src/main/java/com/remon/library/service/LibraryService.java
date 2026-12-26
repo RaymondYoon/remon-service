@@ -34,6 +34,10 @@ public class LibraryService {
 
         Book book = bookRepository.findById(request.getBookId())
                 .orElseThrow(() -> new BookNotFoundException(request.getBookId()));
+        // 남의 비공개·미완성 책은 없는 책처럼 응답한다
+        if (!book.isReadableBy(user.getId())) {
+            throw new BookNotFoundException(request.getBookId());
+        }
 
         if (userBookRepository.existsByUserIdAndBookId(user.getId(), book.getId())) {
             throw new IllegalStateException("이미 서재에 담긴 책입니다.");
@@ -85,6 +89,9 @@ public class LibraryService {
                         () -> {
                             Book book = bookRepository.findById(bookId)
                                     .orElseThrow(() -> new BookNotFoundException(bookId));
+                            if (!book.isReadableBy(user.getId())) {
+                                throw new BookNotFoundException(bookId);
+                            }
                             UserBook newEntry = UserBook.builder()
                                     .user(user)
                                     .book(book)

@@ -32,6 +32,13 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 
 ---
 
+## 보안 헤더 (`vercel.json`)
+- 모든 응답에 CSP·X-Frame-Options·nosniff·Referrer-Policy·Permissions-Policy 를 붙인다
+- CSP: 스크립트는 자기 출처만(인라인 스크립트 금지), 스타일은 인라인 + Google Fonts + jsDelivr, 그림은 https 전체, API 는 Railway 주소만
+- **새 외부 주소를 쓰면(글꼴·API 주소 변경·분석 스크립트 등) `vercel.json` 의 CSP 에 추가**해야 한다 — 빠뜨리면 운영에서만 조용히 막힌다. `REACT_APP_API_URL` 을 바꿀 때도 `connect-src` 를 같이 바꾼다
+
+---
+
 ## 환경 변수
 
 | 키 | 값 (운영) | 설명 |

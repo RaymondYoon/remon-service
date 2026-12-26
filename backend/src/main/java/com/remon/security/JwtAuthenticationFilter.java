@@ -16,9 +16,16 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    /** 끊긴 토큰 확인 (없으면 서명·만료만 본다 — 컨트롤러 단위 테스트) */
+    private final SessionGuard sessionGuard;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+        this(jwtTokenProvider, null);
+    }
+
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, SessionGuard sessionGuard) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.sessionGuard = sessionGuard;
     }
 
     @Override
@@ -30,6 +37,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
             String email = jwtTokenProvider.getEmail(token);
             String role  = jwtTokenProvider.getRole(token);
+
+            // 비밀번호 변경·로그아웃·탈퇴로 끊긴 토큰이면 로그인하지 않은 요청으로 다룬다 (보호된 주소는 401)
+            if (sessionGuard != null && !sessionGuard.isCurrent(email, jwtTokenProvider.getTokenVersion(token))) {
+                chain.doFilter(request, response);
+                return;
+            }
 
             var auth = new UsernamePasswordAuthenticationToken(
                     email, null,

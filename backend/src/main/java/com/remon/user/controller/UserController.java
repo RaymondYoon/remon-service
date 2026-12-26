@@ -5,7 +5,14 @@ import com.remon.exception.ErrorCode;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.dto.LemonResponse;
 import com.remon.lemon.service.LemonService;
+import com.remon.admin.AdminLoginEvent;
+import com.remon.ratelimit.RateLimitFilter;
 import com.remon.security.JwtTokenProvider;
+import com.remon.security.SessionGuard;
+import com.remon.user.entity.Role;
+import com.remon.user.service.AuthAbuseGuard;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import com.remon.user.dto.AvatarRequest;
 import com.remon.user.dto.LoginRequest;
 import com.remon.user.dto.LoginResponse;
@@ -39,11 +46,19 @@ public class UserController {
     private final LemonService lemonService;
     private final EmailVerificationService emailVerificationService;
     private final com.remon.user.service.AccountDeletionService accountDeletionService;
+    private final AuthAbuseGuard authAbuseGuard;
+    private final SessionGuard sessionGuard;
+    private final ApplicationEventPublisher eventPublisher;
 
     public UserController(UserService userService, JwtTokenProvider jwtTokenProvider,
                           RefreshTokenService refreshTokenService, FollowRepository followRepository,
                           LemonService lemonService, EmailVerificationService emailVerificationService,
-                          com.remon.user.service.AccountDeletionService accountDeletionService) {
+                          com.remon.user.service.AccountDeletionService accountDeletionService,
+                          AuthAbuseGuard authAbuseGuard, SessionGuard sessionGuard,
+                          ApplicationEventPublisher eventPublisher) {
+        this.authAbuseGuard = authAbuseGuard;
+        this.sessionGuard = sessionGuard;
+        this.eventPublisher = eventPublisher;
         this.accountDeletionService = accountDeletionService;
         this.emailVerificationService = emailVerificationService;
         this.userService = userService;
@@ -54,7 +69,9 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public UserResponse register(@Valid @RequestBody UserRequest request) {
+    public UserResponse register(@Valid @RequestBody UserRequest request, HttpServletRequest httpRequest) {
+        String ip = clientIp(httpRequest);
+        authAbuseGuard.checkSignup(ip);
         // 메일 발송 설정이 있으면 인증번호가 맞아야 가입된다
         boolean verificationRequired = emailVerificationService.isRequired();
         if (verificationRequired) {
@@ -71,6 +88,7 @@ public class UserController {
         if (verificationRequired) {
             emailVerificationService.consume(request.getEmail());
         }
+        authAbuseGuard.signupSucceeded(ip);
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -81,9 +99,21 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        User user = userService.login(request.getEmail(), request.getPassword());
-        String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name());
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        String ip = clientIp(httpRequest);
+        authAbuseGuard.checkLogin(request.getEmail(), ip);
+        User user;
+        try {
+            user = userService.login(request.getEmail(), request.getPassword());
+        } catch (IllegalStateException e) {
+            authAbuseGuard.loginFailed(request.getEmail(), ip);
+            throw e;
+        }
+        authAbuseGuard.loginSucceeded(request.getEmail(), ip);
+        if (user.getRole() == Role.ADMIN) {
+            eventPublisher.publishEvent(new AdminLoginEvent(user.getEmail(), ip));
+        }
+        String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
         return LoginResponse.builder()
                 .id(user.getId())
@@ -100,6 +130,14 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(Authentication authentication) {
         refreshTokenService.deleteByEmail(authentication.getName());
+        // 이미 발급한 액세스 토큰도 바로 끊는다
+        sessionGuard.revokeAll(authentication.getName());
+    }
+
+    /** RateLimitFilter 가 계산한 클라이언트 IP (없으면 연결 주소) */
+    private static String clientIp(HttpServletRequest request) {
+        Object ip = request.getAttribute(RateLimitFilter.CLIENT_IP_ATTRIBUTE);
+        return ip != null ? ip.toString() : request.getRemoteAddr();
     }
 
     /** 내 계정 정보 — 비밀번호 등 내부 값은 내보내지 않는다 */

@@ -160,10 +160,13 @@ public class BookService {
     public BookStatusResponse getBookStatus(Long id, String email) {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
-        // 생성 중인 책의 상태는 만든 사람만 본다 (완성된 책은 누구나 볼 수 있으니 그대로 둔다)
-        if (book.getStatus() != null && book.getStatus() != BookStatus.DONE
-                && !userRepository.getByEmail(email).getId().equals(book.getPublishedBy())) {
+        // 생성 중인 책의 상태는 만든 사람만 본다. 남의 비공개 책은 없는 책처럼 응답한다
+        Long viewerId = userRepository.getByEmail(email).getId();
+        if (book.getStatus() != null && book.getStatus() != BookStatus.DONE && !viewerId.equals(book.getPublishedBy())) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "본인이 만든 책만 볼 수 있습니다.");
+        }
+        if (!book.isReadableBy(viewerId)) {
+            throw new BookNotFoundException(id);
         }
         BookStatus status = book.getStatus() != null ? book.getStatus() : BookStatus.DONE;
         String step = switch (status) {

@@ -73,3 +73,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # 실제로 배포되는 라이브러리의 알려진 취약점 보고 (빌드 도구인 react-scripts 쪽 경고가 많아 실패시키지는 않는다)
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high || true

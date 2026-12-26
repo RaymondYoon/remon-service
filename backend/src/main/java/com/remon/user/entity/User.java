@@ -52,6 +52,15 @@ public class User {
     @Builder.Default
     private int nicknameChangeCount = 0;
 
+    /** 액세스 토큰 세대 — 올리면 그 전에 발급한 토큰이 모두 끊긴다 (비밀번호 변경·로그아웃) */
+    @Builder.Default
+    @Column(name = "token_version", nullable = false, columnDefinition = "int default 0 not null")
+    private int tokenVersion = 0;
+
+    public void revokeTokens() {
+        this.tokenVersion = this.tokenVersion + 1;
+    }
+
     public void updateNickname(String nickname) {
         this.nickname = nickname;
         this.nicknameChangedAt = LocalDateTime.now();

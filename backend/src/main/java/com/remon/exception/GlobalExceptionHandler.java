@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,6 +50,16 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleIllegalState(IllegalStateException e) {
         return ErrorResponse.of(ErrorCode.INVALID_REQUEST, e.getMessage());
+    }
+
+    /**
+     * 주소·쿼리 값의 형식이 맞지 않음 (숫자 자리에 글자 등) — 내부 오류 문구를 그대로 내보내지 않는다
+     * → 400 Bad Request
+     */
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, NumberFormatException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleTypeMismatch(Exception e) {
+        return ErrorResponse.of(ErrorCode.INVALID_REQUEST, ErrorCode.INVALID_REQUEST.getDefaultMessage());
     }
 
     /**

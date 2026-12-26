@@ -13,6 +13,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +25,10 @@ public class ReportService {
     private static final int EXCERPT_LENGTH = 120;
     /** 서로 다른 사람의 처리 전 신고가 이만큼 쌓인 책은 관리자가 확인할 때까지 목록에서 가린다 */
     static final int AUTO_HIDE_THRESHOLD = 3;
+    /** 가입한 지 이 시간이 안 된 계정의 신고는 접수는 하되 자동 가리기에는 세지 않는다 (새 계정 여러 개로 남의 책을 가리는 것 방지) */
+    static final int MIN_ACCOUNT_AGE_HOURS = 24;
+    /** 한 사람이 24시간 동안 할 수 있는 신고 수 */
+    static final int MAX_REPORTS_PER_DAY = 20;
 
     private final ReportRepository reportRepository;
     private final BookRepository bookRepository;
@@ -41,20 +46,29 @@ public class ReportService {
     public void report(String email, ReportRequest request) {
         User reporter = userRepository.getByEmail(email);
         Long targetId = request.targetId();
+        // 볼 수 없는 책(남의 비공개·미완성)과 그 책의 리뷰는 없는 것처럼 응답한다
         if (request.targetType() == ReportTargetType.BOOK) {
-            if (!bookRepository.existsById(targetId)) throw new BookNotFoundException(targetId);
-        } else if (!reviewRepository.existsById(targetId)) {
-            throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "리뷰를 찾을 수 없습니다. id=" + targetId);
+            Book book = bookRepository.findById(targetId).orElseThrow(() -> new BookNotFoundException(targetId));
+            if (!book.isReadableBy(reporter.getId())) throw new BookNotFoundException(targetId);
+        } else {
+            Review review = reviewRepository.findById(targetId).orElse(null);
+            if (review == null || !review.getBook().isReadableBy(reporter.getId())) {
+                throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "리뷰를 찾을 수 없습니다. id=" + targetId);
+            }
         }
         if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(
                 reporter.getId(), request.targetType(), targetId)) {
             throw new IllegalStateException("이미 신고한 내용이에요.");
         }
+        if (reportRepository.countByReporterIdAndCreatedAtGreaterThanEqual(
+                reporter.getId(), LocalDateTime.now().minusDays(1)) >= MAX_REPORTS_PER_DAY) {
+            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "오늘은 신고를 더 할 수 없어요. 내일 다시 시도해 주세요.");
+        }
         String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().strip();
         reportRepository.save(new Report(reporter.getId(), request.targetType(), targetId, request.reason(), detail));
         if (request.targetType() == ReportTargetType.BOOK
-                && reportRepository.countByTargetTypeAndTargetIdAndStatus(
-                        ReportTargetType.BOOK, targetId, ReportStatus.OPEN) >= AUTO_HIDE_THRESHOLD) {
+                && reportRepository.countByEstablishedReporters(ReportTargetType.BOOK, targetId, ReportStatus.OPEN,
+                        LocalDateTime.now().minusHours(MIN_ACCOUNT_AGE_HOURS)) >= AUTO_HIDE_THRESHOLD) {
             bookRepository.setReportHidden(targetId, true);
         }
     }

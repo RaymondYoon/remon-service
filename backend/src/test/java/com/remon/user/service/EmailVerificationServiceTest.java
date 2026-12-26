@@ -119,18 +119,22 @@ class EmailVerificationServiceTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(repository.findByEmail(EMAIL)).thenReturn(Optional.of(recent));
 
-        assertThatThrownBy(() -> service.sendCode(EMAIL)).hasMessageContaining("1분");
+        assertThatThrownBy(() -> service.sendCode(EMAIL)).hasMessageContaining("잠시 뒤");
         verify(mailSender, never()).sendCode(any(), any(), anyInt());
     }
 
     @Test
-    @DisplayName("이미 가입된 이메일이면 어떤 방식으로 가입했는지 알려 주고 보내지 않는다")
+    @DisplayName("이미 가입된 이메일이어도 똑같이 성공으로 끝나고, 인증번호 대신 안내 메일을 한 번만 보낸다")
     void sendCode_가입된_이메일() {
         User kakao = User.builder().email(EMAIL).provider("kakao").providerId("1").nickname("k").role(Role.USER).build();
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(kakao));
 
-        assertThatThrownBy(() -> service.sendCode(EMAIL)).hasMessageContaining("카카오");
+        service.sendCode(EMAIL);
+        service.sendCode(EMAIL);
+
+        verify(mailSender, org.mockito.Mockito.times(1)).sendAlreadyRegisteredNotice(EMAIL, true);
         verify(mailSender, never()).sendCode(any(), any(), anyInt());
+        verify(repository, never()).save(any());
     }
 
     @Test

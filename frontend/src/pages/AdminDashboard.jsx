@@ -4,15 +4,25 @@ import { ArrowRight, BookOpen, CloudOff, EyeOff, Flag, Heart, RefreshCw, Users }
 import BentoCard from "../components/ui/BentoCard";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminStats } from "../api/bookApi";
+import { getAdminStats, getAdminAudit } from "../api/bookApi";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
 import { formatCount } from "../utils/format";
 import "./AdminDashboard.css";
 
+const AUDIT_LABEL = {
+  LOGIN: "로그인",
+  DELETE_BOOK: "책 삭제",
+  DELETE_REVIEW: "리뷰 삭제",
+  RESOLVE_REPORT: "신고 처리",
+  GENERATE_COVER: "표지 생성",
+  GENERATE_COVERS: "표지 일괄 생성",
+};
+
 /** 관리자: 서비스 현황 한눈에 보기 */
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
+  const [audit, setAudit] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const admin = isAdmin();
@@ -24,6 +34,9 @@ const AdminDashboard = () => {
       .then((res) => setStats(res.data))
       .catch((err) => setError(getErrorMessage(err, "현황을 불러오지 못했습니다.")))
       .finally(() => setLoading(false));
+    getAdminAudit()
+      .then((res) => setAudit(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
   }, []);
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
@@ -78,6 +91,24 @@ const AdminDashboard = () => {
               <RefreshCw size={16} /> 새로 고침
             </button>
           </div>
+
+          <section className="ad-audit">
+            <h2 className="ad-audit-title">관리자 기록</h2>
+            <p className="ad-sub">관리자 계정으로 한 일이에요. 내가 하지 않은 로그인이나 삭제가 보이면 바로 비밀번호를 바꿔 주세요.</p>
+            {audit.length === 0 ? (
+              <p className="ad-note">아직 기록이 없어요.</p>
+            ) : (
+              <ul className="ad-audit-list">
+                {audit.map((log) => (
+                  <li key={log.id} className="ad-audit-item">
+                    <span className="badge">{AUDIT_LABEL[log.action] || log.action}</span>
+                    <span className="ad-audit-target">{log.target}</span>
+                    <span className="ad-audit-time">{log.createdAt}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <p className="ad-note">
             메일 남은 발송량은 여기서 볼 수 없어요(서버의 메일 키는 발송 전용). Brevo 대시보드에서 확인해 주세요.

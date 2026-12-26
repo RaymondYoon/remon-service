@@ -3,6 +3,7 @@ package com.remon.config;
 import com.remon.ratelimit.RateLimitFilter;
 import com.remon.security.JwtAuthenticationFilter;
 import com.remon.security.JwtTokenProvider;
+import com.remon.security.SessionGuard;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,18 +29,38 @@ public class SecurityConfig {
     private final JwtTokenProvider jwtTokenProvider;
     private final RateLimitFilter rateLimitFilter;
     private final List<String> allowedOrigins;
+    private final SessionGuard sessionGuard;
 
     public SecurityConfig(JwtTokenProvider jwtTokenProvider, RateLimitFilter rateLimitFilter,
+                          org.springframework.beans.factory.ObjectProvider<SessionGuard> sessionGuard,
                           @Value("${cors.allowed-origins:https://remon-service.vercel.app}") List<String> allowedOrigins) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.rateLimitFilter = rateLimitFilter;
         this.allowedOrigins = allowedOrigins;
+        this.sessionGuard = sessionGuard.getIfAvailable();
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                // 보안 헤더: HTTPS 고정(프록시 뒤라 요청이 http 로 보여도 항상 붙인다), 리퍼러 숨김,
+                // API 응답은 어떤 리소스도 불러오지 못하게 (공유 미리보기 HTML·Swagger 화면은 스크립트가 필요해 제외)
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .requestMatcher(request -> true)
+                                .maxAgeInSeconds(31536000)
+                                .includeSubDomains(true))
+                        .referrerPolicy(referrer -> referrer.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .addHeaderWriter(new org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter(
+                                request -> {
+                                    String uri = request.getRequestURI();
+                                    return !uri.startsWith("/share/") && !uri.startsWith("/swagger-ui") && !uri.startsWith("/v3/api-docs");
+                                },
+                                new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                                        "Content-Security-Policy",
+                                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -101,7 +122,7 @@ public class SecurityConfig {
                     response.getWriter().write("{\"error\":\"로그인이 필요합니다.\"}");
                 }))
                 .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider),
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, sessionGuard),
                         UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

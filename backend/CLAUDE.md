@@ -72,7 +72,7 @@ com.remon/
 ├── notification/       — 알림 (리뷰/팔로우 이벤트 자동 생성)
 ├── ratelimit/          — API 요청 제한 (bucket4j, RateLimitFilter)
 ├── review/             — 별점·리뷰 CRUD, 평균 평점
-├── security/           — JwtTokenProvider, JwtAuthenticationFilter
+├── security/           — JwtTokenProvider, JwtAuthenticationFilter, SessionGuard(끊긴 토큰 거절 — 토큰의 `ver` 와 user.token_version 비교)
 └── user/               — 회원가입, 로그인(JWT), 카카오 OAuth, 유저 프로필
     ├── controller/     AuthController, KakaoAuthController, UserController
     ├── entity/         User, RefreshToken, OAuthCode
@@ -88,7 +88,8 @@ com.remon/
 
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
-| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬) | email UNIQUE |
+| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다) | email UNIQUE |
+| `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
 | `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
@@ -110,11 +111,11 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | POST | `/api/users/register` | 회원가입 — 인증이 켜져 있으면 `emailCode` 필수 | 불필요 |
-| POST | `/api/users/login` | 로그인 → accessToken + refreshToken 반환 | 불필요 |
-| POST | `/api/users/logout` | 로그아웃 | 필요 |
+| POST | `/api/users/login` | 로그인 → accessToken + refreshToken 반환. 같은 이메일에 같은 IP 가 15분 동안 10번(전체 50번) 틀리면 15분 동안 429 `TOO_MANY_REQUESTS` (`AuthAbuseGuard`) | 불필요 |
+| POST | `/api/users/logout` | 로그아웃 — 리프레시 토큰 삭제 + 이미 발급한 액세스 토큰도 바로 끊는다(모든 기기) | 필요 |
 | POST | `/api/auth/refresh` | 재발급 → `{ accessToken, refreshToken }` (리프레시 토큰도 새로 바뀜) | refreshToken |
 | GET | `/api/auth/email-verification` | 이메일 가입에 인증번호가 필요한지 `{ required }` | 불필요 |
-| POST | `/api/auth/email-code` | 가입 인증번호 메일 발송 `{ email }` (204) — 1분에 한 번, 이미 가입된 이메일이면 400 | 불필요 |
+| POST | `/api/auth/email-code` | 가입 인증번호 메일 발송 `{ email }` (204) — 1분에 한 번·한 시간 5번. 이미 가입된 이메일이어도 똑같이 204(그 메일함으로 안내만 보낸다 — 가입 여부를 응답으로 알려 주지 않는다) | 불필요 |
 | POST | `/api/auth/password-reset/code` | 비밀번호 찾기 인증번호 메일 `{ email }` (204) — 가입하지 않은 이메일·1분 안 재요청도 똑같이 204(보내지 않음). 카카오로만 가입한 계정에는 안내 메일 | 불필요 |
 | POST | `/api/auth/password-reset` | `{ email, code, newPassword(8~72자) }` (204) — 인증번호가 맞으면 비밀번호를 바꾸고 그 계정의 리프레시 토큰을 모두 지운다 | 불필요 |
 | GET | `/api/auth/kakao` | 카카오 OAuth 시작 | 불필요 |
@@ -178,7 +179,7 @@ com.remon/
 ### 신고 · 공유 미리보기
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400. 책에 처리 전 신고가 3건 쌓이면 목록에서 가린다(`VISIBLE` 조건·`isListed` — 상세 주소로는 열림) | 필요 |
+| POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400. 하루 20건까지. 책에 처리 전 신고가 3건(가입한 지 24시간이 지난 계정의 것만 센다) 쌓이면 목록에서 가린다(`VISIBLE` 조건·`isListed` — 상세 주소로는 열림) | 필요 |
 | GET | `/api/reports/my` | 내가 한 신고 내역 (status OPEN/RESOLVED, 대상이 지워졌으면 제목 null) | 필요 |
 | GET | `/api/blocks` | 내가 숨긴 작가 목록 `[{ userId, nickname, avatar, blockedAt }]` | 필요 |
 | POST · DELETE | `/api/blocks/{userId}` | 작가 숨기기 / 해제 (204, 여러 번 눌러도 한 번만) — 숨기면 팔로우도 끊는다. 책 목록(`/api/books`, `cursor`, `explore`, `feed`, `sequels`)과 리뷰 목록에서 빠진다(쪽을 읽은 뒤 빼므로 쪽이 덜 찰 수 있음). 상세 주소로는 열린다 | 필요 |
@@ -205,6 +206,7 @@ com.remon/
 ### 관리자 (`/api/admin`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
+| GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
@@ -224,6 +226,10 @@ com.remon/
 - **이메일 인증번호** (`EmailVerificationService`): 6자리, SHA-256 해시로 저장, 10분 유효, 재요청 1분, 5번 틀리면 폐기. `VerificationMailSender.isConfigured()`(mail.api-key + mail.from, 또는 mail.log-only)일 때만 필수
 - **비밀번호 찾기** (`PasswordResetService`): 가입용과 같은 `email_verifications` 표를 쓴다(가입용은 가입 전 이메일, 찾기용은 가입된 이메일이라 겹치지 않는다). 가입 여부를 응답으로 알려 주지 않는다
 - **보호 엔드포인트**: `Authorization: Bearer <accessToken>` 헤더 필수
+- **토큰 바로 끊기** (`SessionGuard`): 액세스 토큰의 `ver` 가 `user.token_version` 과 다르면 로그인하지 않은 요청으로 다룬다(401). 로그아웃·비밀번호 재설정 때 `revokeAll`, 탈퇴 때 `accountDeleted`. 세대는 1분 동안 메모리에 기억(끊을 때는 바로 바꿈). `ver` 가 없는 예전 토큰은 0
+- **남용 방지** (`AuthAbuseGuard`, 서버 메모리): 로그인 실패 잠금, 같은 IP 가입 하루 `signup.max-per-ip-per-day`(기본 10, dev 1000)
+- **읽을 수 있는 책**: 책을 대상으로 하는 새 기능은 `Book.isReadableBy(userId)`(내 책이거나 완성된 공개 책)를 먼저 확인하고 아니면 `BookNotFoundException` — `OwnershipAccessTest` 에 한 줄 추가
+- **보안 헤더** (`SecurityConfig`): HSTS, `Referrer-Policy: no-referrer`, API 응답 CSP `default-src 'none'`(`/share/**`·Swagger 제외 — 스크립트가 필요)
 - 세션 정책: STATELESS
 - JWT secret: Base64 인코딩 적용
 - RefreshToken: DB 저장, 발급 시 deleteByEmail + flush 후 새로 save
@@ -238,7 +244,7 @@ com.remon/
 ```
 - 클라이언트는 `error`(메시지)를 표시하고, 분기가 필요하면 `code`를 사용한다
 - 도메인 오류는 `BusinessException(ErrorCode)` 로 던진다 — 상태 코드는 `ErrorCode`에 정의
-  (USER_NOT_FOUND·BOOK_NOT_FOUND·REVIEW_NOT_FOUND 404, ACCESS_DENIED 403, LEMON_INSUFFICIENT 400)
+  (USER_NOT_FOUND·BOOK_NOT_FOUND·REVIEW_NOT_FOUND 404, ACCESS_DENIED 403, LEMON_INSUFFICIENT 400, TOO_MANY_REQUESTS 429)
 - 이메일로 사용자 조회는 `userRepository.getByEmail(email)` (없으면 UserNotFoundException)
 - 아직 전용 예외가 없는 곳의 `IllegalStateException`/`IllegalArgumentException` 은 400 `INVALID_REQUEST`, `NoSuchElementException` 은 404 `NOT_FOUND`
 
@@ -287,6 +293,7 @@ Authorization: Bearer <token>
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
 - **이어 쓰기**: 요청에 `parentBookId` 를 넣으면 그 책의 다음 편으로 만든다 — 앞 편은 DONE 이고 공개(또는 내 책)여야 하며(아니면 400, 레몬 차감 전 확인), 앞 편 제목·본문(최대 8000자, 넘으면 뒷부분)을 `StoryPrompt.withPrevious` 로 프롬프트에 싣는다. 완성되면 앞 편 작가에게 `SEQUEL` 알림(본인이 이어 쓴 경우 제외). 앞 편 삭제 시 `detachSequels` 로 연결만 끊는다
+- 입력 정리(`StoryPrompt.clean`): 줄바꿈·제어 문자·`[TITLE]`/`[CONTENT]`·`===` 를 지운다 — 프롬프트에 새 지시 줄을 끼워 넣지 못하게
 - 입력 제한(`GenerateBookRequest`): 키워드 4개·각 20자, 분위기 2개, 주인공 3명, 성격 3개, 조연 4명, 시놉시스 200자 — 프롬프트에 그대로 들어가므로 서버에서도 막는다
 - 회원가입은 `provider`/`providerId` 를 받지 않는다(항상 local). 로그인·회원가입은 인증용 요청 한도(`ratelimit.auth-per-minute`)를 쓴다
 - 유저 엔티티는 응답으로 그대로 내보내지 않는다 (비밀번호 해시 포함) — 계정 정보는 `MeResponse`, 공개 프로필은 `UserProfileResponse`
@@ -421,6 +428,7 @@ CLOUDINARY_API_SECRET=...
 | 표지가 전부 생성되지 않음 (2026-12) | OpenAI 가 `gpt-image-1` 을 2026-10-23 종료 → `400 The model 'gpt-image-1' does not exist` (모델명이 코드에 하드코딩) | 모델을 `openai.image.model` 설정으로 분리, 기본값 `gpt-image-2.5-sunburst` (공식 deprecations 문서의 대체 모델) |
 | 평점순/조회수순 커서 페이지네이션 | 커서가 `b.id < :cursor` 조건 기반이라 ID 외 정렬 기준과 혼용 시 중복/누락 발생 | `sort=rating`·`sort=views` 는 커서를 "지금까지 받은 개수"로 써서 쪽 단위로 조회(쪽마다 5분 캐시) — 불러오는 사이 순위가 바뀌어 생기는 중복은 프론트에서 id 로 제거 |
 | 회원 탈퇴 500 (2026-12) | 리뷰·팔로우가 있는 계정은 `reviews`·`follows` 외래 키 때문에 `delete from user` 가 거부됨 (새 표를 만들 때마다 탈퇴 정리를 빠뜨리기 쉽다) | `AccountDeletionService` 로 모아 순서대로 삭제 — **user 를 가리키는 표를 새로 만들면 여기에 정리 코드를 추가**하고 `AccountDeletionServiceTest` 로 확인 |
+| 남의 비공개 책에 리뷰·서재·신고가 됨 (2026-12) | 상세 조회만 비공개를 확인하고, 책 id 를 받는 다른 API 는 확인하지 않았다 | `Book.isReadableBy` 로 통일, `OwnershipAccessTest` 로 고정 |
 | 카카오 OAuth 토큰이 URL에 노출 | redirect URL에 `accessToken`·`refreshToken` 쿼리 파라미터로 전달 → 브라우저 히스토리·서버 로그에 토큰 노출 | 단기 UUID 코드(30초 유효) 발급 후 URL에는 `code`만 포함 → 프론트가 `POST /api/auth/code-exchange`로 토큰 교환 |
 
 ---
