@@ -380,6 +380,67 @@
   font-weight: 700;
 }
 
+/* 마지막 쪽 — 다음에 읽을 책 */
+.read-rec-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-overlay);
+}
+
+.read-rec-panel {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+}
+
+.read-rec-panel .rec-list {
+  grid-template-columns: 1fr;
+}
+
+.read-rec-title {
+  margin: var(--space-1) 0 var(--space-4);
+  padding-right: var(--space-6);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.read-rec-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.read-rec-detail {
+  margin-top: var(--space-4);
+  width: 100%;
+  justify-content: center;
+}
+
 .read-nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;

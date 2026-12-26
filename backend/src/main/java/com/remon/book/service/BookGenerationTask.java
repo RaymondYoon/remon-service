@@ -1,5 +1,6 @@
 package com.remon.book.service;
 
+import com.remon.alert.OpsAlertService;
 import com.remon.book.ai.CoverImageGenerator;
 import com.remon.book.ai.GeneratedStory;
 import com.remon.book.ai.StoryPrompt;
@@ -41,13 +42,15 @@ public class BookGenerationTask {
     private final TaskExecutor executor;
     private final MeterRegistry meterRegistry;
     private final GenerationProgressHub progressHub;
+    private final OpsAlertService opsAlertService;
 
     public BookGenerationTask(BookRepository bookRepository, StoryTextGenerator textGenerator,
                               CoverImageGenerator coverImageGenerator, CloudinaryService cloudinaryService,
                               NotificationService notificationService, CacheManager cacheManager,
                               BookGenerationFailureService failureService,
                               @Qualifier(AsyncConfig.BOOK_GENERATION_EXECUTOR) TaskExecutor executor,
-                              MeterRegistry meterRegistry, GenerationProgressHub progressHub) {
+                              MeterRegistry meterRegistry, GenerationProgressHub progressHub,
+                              OpsAlertService opsAlertService) {
         this.bookRepository      = bookRepository;
         this.textGenerator       = textGenerator;
         this.coverImageGenerator = coverImageGenerator;
@@ -58,6 +61,7 @@ public class BookGenerationTask {
         this.executor            = executor;
         this.meterRegistry       = meterRegistry;
         this.progressHub         = progressHub;
+        this.opsAlertService     = opsAlertService;
     }
 
     /**
@@ -73,6 +77,7 @@ public class BookGenerationTask {
             log.warn("생성 작업 큐 포화로 거절 - bookId: {}", event.bookId());
             countResult("rejected");
             failureService.failAndRefund(event.bookId());
+            opsAlertService.record(OpsAlertService.Kind.GENERATION_FAILED, "책 " + event.bookId() + ": 작업 큐가 가득 참");
         }
     }
 
@@ -128,6 +133,7 @@ public class BookGenerationTask {
                 // 여기서도 실패하면 StaleGenerationRecoveryJob 이 나중에 다시 처리한다
                 log.error("실패 처리/환불 중 오류 - bookId: {}", bookId, refundError);
             }
+            opsAlertService.record(OpsAlertService.Kind.GENERATION_FAILED, "책 " + bookId + ": " + e.getMessage());
         }
     }
 
@@ -141,6 +147,7 @@ public class BookGenerationTask {
         Timer.Sample timer = Timer.start(meterRegistry);
         boolean saved = generateAndUploadCover(bookId, title, genre, content);
         timer.stop(meterRegistry.timer("remon.book.generation.cover", "result", saved ? "success" : "failed"));
+        if (!saved) opsAlertService.record(OpsAlertService.Kind.COVER_FAILED, "책 " + bookId + " 표지");
         return saved;
     }
 

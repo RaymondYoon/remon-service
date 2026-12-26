@@ -23,12 +23,13 @@ class StaleGenerationRecoveryJobTest {
 
     @Mock private BookRepository bookRepository;
     @Mock private BookGenerationFailureService failureService;
+    @Mock private com.remon.alert.OpsAlertService opsAlertService;
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
     private final Clock fixedClock = Clock.fixed(Instant.parse("2026-10-11T03:00:00Z"), ZONE);
 
     private StaleGenerationRecoveryJob newJob() {
-        return new StaleGenerationRecoveryJob(bookRepository, failureService, 15, fixedClock);
+        return new StaleGenerationRecoveryJob(bookRepository, failureService, 15, fixedClock, opsAlertService);
     }
 
     @Test

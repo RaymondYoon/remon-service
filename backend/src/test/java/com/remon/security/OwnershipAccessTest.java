@@ -85,6 +85,23 @@ class OwnershipAccessTest {
     }
 
     @Test
+    @DisplayName("추천 책에는 같은 작가의 공개 책만 나오고 비공개 책은 나오지 않는다")
+    void recommendationsSkipPrivateBooks() throws Exception {
+        book(owner, "공개 책 2", true);
+        entityManager.flush();
+
+        String body = mockMvc.perform(get("/api/books/" + publicBook.getId() + "/recommendations")
+                        .header("Authorization", "Bearer " + intruder))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(body).contains("공개 책 2").doesNotContain("비공개 책");
+        // 로그인하지 않아도 볼 수 있다
+        org.assertj.core.api.Assertions.assertThat(
+                mockMvc.perform(get("/api/books/" + publicBook.getId() + "/recommendations"))
+                        .andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("다른 사람의 비공개 책은 볼 수도, 고칠 수도, 지울 수도, 딸린 기능을 쓸 수도 없다")
     void privateBookIsOffLimits() throws Exception {
         Long id = privateBook.getId();
@@ -99,6 +116,7 @@ class OwnershipAccessTest {
         soft.assertThat(status(get("/api/books/" + id + "/reviews"), null)).as("리뷰 목록").isEqualTo(404);
         soft.assertThat(status(post("/api/books/" + id + "/reviews"), "{\"rating\":5,\"content\":\"몰래\"}")).as("리뷰 쓰기").isIn(400, 403, 404);
         soft.assertThat(status(post("/api/books/" + id + "/like"), null)).as("좋아요").isEqualTo(404);
+        soft.assertThat(status(get("/api/books/" + id + "/recommendations"), null)).as("추천 책").isEqualTo(404);
         soft.assertThat(status(post("/api/library"), "{\"bookId\":" + id + "}")).as("서재 담기").isIn(400, 403, 404);
         soft.assertThat(status(patch("/api/library/" + id + "/start-reading"), null)).as("읽기 시작").isIn(400, 403, 404);
         soft.assertThat(status(post("/api/reports"), "{\"targetType\":\"BOOK\",\"targetId\":" + id + ",\"reason\":\"SPAM\"}")).as("신고").isIn(400, 403, 404);

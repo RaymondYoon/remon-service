@@ -41,6 +41,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 ```
 com.remon/
 ├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성, 현황 숫자 `AdminStatsService`) — 서비스 계층만 호출
+├── alert/              — 운영 알림 (OpsAlertService — 생성·표지 실패가 몰리면 관리자에게 메일, 횟수는 서버 메모리)
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
 │   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini — 호출·나누어 쓰기·응답 해석)
 │   │                   StoryPrompts (프롬프트 문구 모음 — 문구는 여기서만 고친다)
@@ -150,6 +151,7 @@ com.remon/
 | POST | `/api/books/{id}/cover` | 내 책 표지 다시 만들기 — 레몬 1개, 202, 백그라운드. 실패하면 환불 (`CoverRegenerationService`) | 필요 |
 | GET | `/api/books/{id}/cover/status` | 표지 다시 만들기 상태 `{ status: IDLE/RUNNING/DONE/FAILED, coverImageUrl }` — 내 책만. 상태는 서버 메모리(30분) | 필요 |
 | GET | `/api/books/{id}/sequels` | 이 책을 이어 쓴 다음 편 목록 (공개·완성된 책, 작가 닉네임 포함) | 불필요 |
+| GET | `/api/books/{id}/recommendations` | 다음에 읽을 책 3권까지 — 같은 작가 한 권 먼저, 나머지는 같은 장르(좋아요·조회수 순). 내가 만든 책·읽기 시작한 책·숨긴 작가·이 책의 다음 편 제외. 읽을 수 없는 책은 404 | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) — 생성 중인 책은 본인만(403) | 필요 |
 | GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
 | POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
@@ -336,6 +338,7 @@ Authorization: Bearer <token>
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 없으면 관리자 계정 미생성, 기존 계정이 기본값(admin1234)이면 이 값으로 교체 | Railway 환경변수 |
 | `MAIL_API_KEY` / `MAIL_FROM` | 가입 인증번호 메일 (Brevo API 키 / 보내는 주소). 둘 다 있어야 이메일 인증이 켜진다 | Railway 환경변수 (선택) |
 | `MAIL_API_URL` / `MAIL_FROM_NAME` | 메일 API 주소(기본 Brevo) / 보내는 이름(기본 Remon) | 선택 |
+| `ALERT_EMAIL` | 운영 알림(생성·표지 실패가 몰릴 때)을 받을 주소 — 없으면 `MAIL_FROM` 으로 보낸다. 메일 설정이 없으면 알림도 꺼진다 | 선택 |
 | `FRONTEND_BASE_URL` | 공유 미리보기가 가리키는 웹 주소 (기본 `https://remon-service.vercel.app`) | 선택 |
 | `SWAGGER_ENABLED` | `true` 면 운영에서도 Swagger UI·API 문서를 연다 (기본 닫힘) | 선택 |
 | `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
@@ -395,6 +398,7 @@ CLOUDINARY_API_SECRET=...
   - `remon.book.generation` (counter, tag `result` = success / failed / rejected)
   - `remon.book.generation.text` (timer — Gemini 본문 생성 시간)
   - `remon.book.generation.cover` (timer, tag `result` = success / failed — 표지 생성+업로드 시간)
+- 운영 알림 (`alert/OpsAlertService`): `BookGenerationTask`(생성 실패·큐 거절·표지 실패)와 `StaleGenerationRecoveryJob`(멈춘 작업)이 `record(kind, 내용)` 을 부른다. `alert.window-minutes`(30) 동안 `alert.threshold`(3)건이면 메일 한 통, 같은 종류는 `alert.cooldown-minutes`(60) 동안 다시 보내지 않는다. 예외를 던지지 않는다. dev 는 표지를 만들지 않아 표지 실패로 세지만 받는 주소가 없어 아무 일도 없다
 - 예: `GET /actuator/metrics/remon.book.generation?tag=result:failed`
 
 ---

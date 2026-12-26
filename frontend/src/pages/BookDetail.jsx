@@ -14,10 +14,11 @@ import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import BookSeries from "../components/book/BookSeries";
 import BookSequels from "../components/book/BookSequels";
+import BookRecommendations from "../components/book/BookRecommendations";
 import BookReviews from "../components/book/BookReviews";
 import LikeButton from "../components/book/LikeButton";
 import ReportDialog from "../components/book/ReportDialog";
-import { getBookById, getSequels, getSeries, addToLibrary, adminDeleteBook } from "../api/bookApi";
+import { getBookById, getSequels, getSeries, getRecommendations, addToLibrary, adminDeleteBook } from "../api/bookApi";
 import { getReviews } from "../api/reviewApi";
 import { isLoggedIn, getUser, isAdmin } from "../utils/auth";
 import { useToast } from "../hooks/useToast";
@@ -44,6 +45,7 @@ const BookDetail = () => {
 
   const [reviews, setReviews] = useState([]);
   const [sequels, setSequels] = useState([]);
+  const [recommendations, setRecommendations] = useState([]);
   const [series, setSeries] = useState([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState(null); // { type, id, label } — 신고 창
@@ -72,6 +74,10 @@ const BookDetail = () => {
   useEffect(() => {
     getReviews(id)
       .then((res) => setReviews(res.data))
+      .catch(() => {});
+    setRecommendations([]);
+    getRecommendations(id)
+      .then((res) => setRecommendations(Array.isArray(res.data) ? res.data : []))
       .catch(() => {});
     setSequels([]);
     getSequels(id)
@@ -385,6 +391,15 @@ const BookDetail = () => {
       <BookSeries series={series} currentId={id} />
 
       {canContinue && <BookSequels bookId={id} sequels={sequels} />}
+
+      {recommendations.length > 0 && (
+        <Reveal as="section" className="rec-section" aria-labelledby="rec-title">
+          <p className="eyebrow">Read Next</p>
+          <h2 id="rec-title" className="section-title">이런 책은 어때요</h2>
+          <p className="rec-section-sub">같은 작가의 책과 비슷한 장르의 인기 책을 골랐어요.</p>
+          <BookRecommendations books={recommendations} authorId={book.publishedBy} />
+        </Reveal>
+      )}
 
       <BookReviews
         bookId={id}

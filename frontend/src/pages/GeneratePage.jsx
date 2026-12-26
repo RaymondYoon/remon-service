@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { generateBook, getBookById } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
-import { Sparkles, CornerDownRight, X, Eraser } from "lucide-react";
+import { Sparkles, CornerDownRight, X, Eraser, Dices } from "lucide-react";
 import { getUser } from "../utils/auth";
 import LemonFall from "../components/LemonFall";
 import PageHeader from "../components/ui/PageHeader";
@@ -17,6 +17,7 @@ import {
   GENRES, TONES, ENDINGS, VIEWPOINTS, PROTAGONIST_TRAITS,
   MAX_KEYWORDS, MAX_TONES, MAX_TRAITS, MAX_PROTAGONISTS, MAX_CHARACTERS,
 } from "../components/generate/generateOptions";
+import { pickStorySeed } from "../components/generate/storySeeds";
 import { getErrorMessage } from "../api/errors";
 import "./GeneratePage.css";
 
@@ -93,6 +94,16 @@ const GeneratePage = () => {
 
   const hasInput = keywords.length > 0 || synopsis.trim() !== "" || protagonistTraits.length > 0
     || characters.length > 0 || protagonistNames.some((n) => n.trim() !== "");
+
+  // 아이디어 뽑기 — 준비된 이야기 씨앗 하나로 키워드·장르·분위기·결말·성격·시놉시스를 채운다 (이름·조연·시점은 그대로)
+  const lastSeed = useRef(null);
+  const fillWithSeed = () => {
+    const seed = pickStorySeed(lastSeed.current);
+    lastSeed.current = seed;
+    setKeywordInput(""); setKeywords(seed.keywords); setGenre(seed.genre); setTones(seed.tones);
+    setEnding(seed.ending); setProtagonistTraits(seed.traits); setSynopsis(seed.synopsis);
+    setError("");
+  };
 
   const clearForm = () => {
     setKeywordInput(""); setKeywords([]); setGenre(GENRES[0]); setTones(["WARM"]); setEnding("HAPPY");
@@ -230,10 +241,19 @@ const GeneratePage = () => {
         eyebrow="New Story"
         title="나만의 이야기 만들기"
         sub="키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"
-        actions={hasInput && !loading && (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={clearForm}>
-            <Eraser size={15} /> 입력 지우기
-          </button>
+        actions={!loading && (
+          <>
+            {!sequelOf && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={fillWithSeed}>
+                <Dices size={15} /> 아이디어 뽑기
+              </button>
+            )}
+            {hasInput && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={clearForm}>
+                <Eraser size={15} /> 입력 지우기
+              </button>
+            )}
+          </>
         )}
       />
 

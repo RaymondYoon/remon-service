@@ -41,6 +41,7 @@ class BookGenerationTaskTest {
     @Mock private CacheManager cacheManager;
     @Mock private Cache cache;
     @Mock private BookGenerationFailureService failureService;
+    @Mock private com.remon.alert.OpsAlertService opsAlertService;
 
     private BookGenerationTask bookGenerationTask;
 
@@ -60,7 +61,8 @@ class BookGenerationTaskTest {
         return new BookGenerationTask(
                 bookRepository, textGenerator, coverImageGenerator, cloudinaryService,
                 notificationService, cacheManager, failureService, executor,
-                new io.micrometer.core.instrument.simple.SimpleMeterRegistry(), new GenerationProgressHub());
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry(), new GenerationProgressHub(),
+                opsAlertService);
     }
 
     private void givenTransitionsSucceed() {

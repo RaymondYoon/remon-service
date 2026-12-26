@@ -10,6 +10,11 @@ export const getSequels = async (id) => {
   return await axiosInstance.get(`/api/books/${id}/sequels`);
 };
 
+// 이 책을 읽은 사람에게 권할 책 (최대 3권 — 같은 작가·같은 장르)
+export const getRecommendations = async (id) => {
+  return await axiosInstance.get(`/api/books/${id}/recommendations`);
+};
+
 // 시리즈 — 첫 편부터 이 책까지 이어진 순서
 export const getSeries = async (id) => {
   return await axiosInstance.get(`/api/books/${id}/series`);

@@ -91,6 +91,25 @@ public class VerificationMailSender {
                 "<p>카카오로 가입한 계정이라 비밀번호가 없습니다.<br>로그인 화면에서 \"카카오로 시작하기\"를 눌러 주세요.</p>" + NOT_REQUESTED);
     }
 
+    /**
+     * 운영 알림 메일 (관리자에게) — 알림 때문에 원래 하던 일이 실패하면 안 되므로 예외를 던지지 않는다.
+     *
+     * @return 보냈으면(또는 log-only 로 남겼으면) true
+     */
+    public boolean sendOpsAlert(String email, String subject, String html) {
+        if (logOnly) {
+            log.info("[mail.log-only] 운영 알림 \"{}\" → {}", subject, MaskingUtil.maskEmail(email));
+            return true;
+        }
+        if (!isConfigured()) return false;
+        try {
+            send(email, subject, html);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** 제목에는 인증번호를 넣지 않는다 — 알림 미리보기·메일 목록에 번호가 그대로 보이기 때문 */
     private static final String NOT_REQUESTED =
             "<p style=\"font-size:13px;color:#71717a\">요청하지 않았다면 무시해 주세요.</p>";

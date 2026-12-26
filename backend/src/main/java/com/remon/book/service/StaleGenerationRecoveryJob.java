@@ -1,5 +1,6 @@
 package com.remon.book.service;
 
+import com.remon.alert.OpsAlertService;
 import com.remon.book.entity.BookStatus;
 import com.remon.book.repository.BookRepository;
 import org.slf4j.Logger;
@@ -32,15 +33,17 @@ public class StaleGenerationRecoveryJob {
     private final BookGenerationFailureService failureService;
     private final Duration staleAfter;
     private final Clock clock;
+    private final OpsAlertService opsAlertService;
 
     public StaleGenerationRecoveryJob(BookRepository bookRepository,
                                       BookGenerationFailureService failureService,
                                       @Value("${book.generation.stale-after-minutes:15}") long staleAfterMinutes,
-                                      Clock clock) {
+                                      Clock clock, OpsAlertService opsAlertService) {
         this.bookRepository = bookRepository;
         this.failureService = failureService;
         this.staleAfter     = Duration.ofMinutes(staleAfterMinutes);
         this.clock          = clock;
+        this.opsAlertService = opsAlertService;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -64,7 +67,10 @@ public class StaleGenerationRecoveryJob {
         int refunded = 0;
         for (Long bookId : staleIds) {
             try {
-                if (failureService.failAndRefund(bookId)) refunded++;
+                if (failureService.failAndRefund(bookId)) {
+                    refunded++;
+                    opsAlertService.record(OpsAlertService.Kind.GENERATION_FAILED, "책 " + bookId + ": 15분 넘게 멈춰 있어 실패 처리");
+                }
             } catch (Exception e) {
                 log.error("멈춘 생성 작업 복구 실패 - bookId: {}", bookId, e);
             }

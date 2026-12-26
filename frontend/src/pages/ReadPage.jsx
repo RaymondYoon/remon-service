@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import HTMLFlipBook from "react-pageflip";
-import { getBookById, getSequels, startReading, savePage, markAsDone } from "../api/bookApi";
+import { getBookById, getSequels, getRecommendations, startReading, savePage, markAsDone } from "../api/bookApi";
 import { isLoggedIn, getUser } from "../utils/auth";
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff, X, BookOpen } from "lucide-react";
 import usePagination from "../hooks/usePagination";
 import { useTheme } from "../hooks/useTheme";
 import EmptyState from "../components/ui/EmptyState";
+import BookRecommendations from "../components/book/BookRecommendations";
 import "./ReadPage.css";
 
 const SAVE_DEBOUNCE_MS = 1500;
@@ -109,6 +110,23 @@ const ReadPage = () => {
       .then((res) => setSequels(Array.isArray(res.data) ? res.data : []))
       .catch(() => {});
   }, [id]);
+
+  // 다 읽은 뒤 권할 책 — 마지막 쪽의 "다음에 읽을 책" 버튼으로 연다
+  const [recommendations, setRecommendations] = useState([]);
+  const [showRecommendations, setShowRecommendations] = useState(false);
+  useEffect(() => {
+    setRecommendations([]);
+    setShowRecommendations(false);
+    getRecommendations(id)
+      .then((res) => setRecommendations(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, [id]);
+  useEffect(() => {
+    if (!showRecommendations) return undefined;
+    const closeOnEscape = (e) => { if (e.key === "Escape") setShowRecommendations(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showRecommendations]);
 
   useEffect(() => {
     resetPagination();
@@ -326,6 +344,13 @@ const ReadPage = () => {
             <button className="read-nav-btn read-nav-btn--next-episode" onClick={goNextEpisode}>
               {sequels.length === 1 ? "다음 편 읽기" : `다음 편 ${sequels.length}개`} <ChevronRight size={18} />
             </button>
+          ) : isLastPage && recommendations.length > 0 ? (
+            <button
+              className="read-nav-btn read-nav-btn--next-episode"
+              onClick={() => setShowRecommendations(true)}
+            >
+              다음에 읽을 책 <ChevronRight size={18} />
+            </button>
           ) : (
             <button
               className="read-nav-btn"
@@ -338,6 +363,37 @@ const ReadPage = () => {
           )}
         </div>
       </div>
+
+      {showRecommendations && (
+        <div className="read-rec-backdrop" onClick={() => setShowRecommendations(false)}>
+          <div
+            className="read-rec-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="read-rec-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="read-rec-close"
+              onClick={() => setShowRecommendations(false)}
+              aria-label="닫기"
+            >
+              <X size={18} />
+            </button>
+            <p className="eyebrow">Read Next</p>
+            <h2 id="read-rec-title" className="read-rec-title">다 읽었어요! 다음엔 이런 책 어때요</h2>
+            <BookRecommendations books={recommendations} authorId={book.publishedBy} linkState={{ from }} />
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm read-rec-detail"
+              onClick={() => navigate(`/book/${id}`, { replace: true, state: { from } })}
+            >
+              <BookOpen size={15} /> 이 책 정보로 돌아가 리뷰 남기기
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -58,13 +58,13 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /admin/users     → AdminUsers.jsx      관리자 가입자 목록 — 이메일·닉네임 검색, 계정 정지/해제 (ProtectedRoute + 화면에서 isAdmin 확인)
 /admin/reports   → AdminReports.jsx    관리자 신고 목록 — 신고 수·"목록에서 가려짐" 표시 (ProtectedRoute + 화면에서 isAdmin 확인)
 /mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
-/book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
+/book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지), 마지막 쪽에서 "다음 편 읽기" 또는 "다음에 읽을 책"(추천 3권 창)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
 /forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
 /library         → MyLibrary.jsx       내 서재 + "좋아요" 탭(좋아요한 책) (ProtectedRoute)
 /my-books        → MyBooks.jsx         내가 만든 책 목록 + 반응 합계(조회수·좋아요·리뷰) (ProtectedRoute)
-/generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 (ProtectedRoute)
+/generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 + "아이디어 뽑기"(이야기 씨앗) (ProtectedRoute)
 /writing/:id     → WritingPage.jsx     실시간 집필 화면 — 생성 중인 본문을 SSE 로 표시 (ProtectedRoute)
 /explore         → ExplorePage.jsx     공개 책 탐색 + 작가 팔로우
 /feed            → FeedPage.jsx        팔로잉 피드 (ProtectedRoute)
@@ -92,7 +92,7 @@ src/
 │   ├── BookCard.jsx        — 책 카드 (React.memo, 표지·장르 배지·✓ 배지·생성 상태, `footer` 슬롯, `to`/`linkState`/`showAuthor`)
 │   ├── BookList.jsx        — `BookGrid`, `BookGridSkeleton`, `revealDelay` + 기본 `BookList`(로딩/오류/빈 상태 포함)
 │   ├── ui/                 — 공통 UI: Reveal(스크롤 등장), BentoCard(글로우·틸트), SegmentedTabs(알약 탭), PageHeader, EmptyState
-│   ├── book/               — 책 상세 구역: BookSeries(시리즈 순서), BookSequels(이어지는 이야기), BookReviews(리뷰 목록·작성), Stars — 스타일은 `pages/BookDetail.css`
+│   ├── book/               — 책 상세 구역: BookSeries(시리즈 순서), BookSequels(이어지는 이야기), BookRecommendations(다음에 읽을 책 — 책 상세·읽기 화면 공용, 자체 CSS `rec-`), BookReviews(리뷰 목록·작성), Stars — 스타일은 `pages/BookDetail.css`
 │   ├── auth/AuthLayout.jsx — 로그인·회원가입 공통 레이아웃 (브랜드 카드 + 폼 카드)
 │   ├── Avatar.jsx          — 프로필 캐릭터(SVG 11종, 기본 레몬) + `AVATARS` 목록 — 키는 백엔드 `Avatar` 와 같아야 함. 캐릭터 색은 그림 고유 고정값
 │   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
@@ -104,6 +104,7 @@ src/
 │   ├── Footer.jsx
 │   └── generate/           — GeneratePage 섹션 컴포넌트
 │       ├── generateOptions.js — 장르·분위기·결말·시점·성격 상수와 최대 개수
+│       ├── storySeeds.js   — "아이디어 뽑기" 가 채워 넣는 준비된 설정 27개 (값은 generateOptions 와 맞아야 함 — storySeeds.test.js 가 확인)
 │       ├── LemonPanel.jsx, GenerateField.jsx, ChipGroup.jsx
 │       └── KeywordInput.jsx, NameListInput.jsx (주인공/조연)
 ├── context/

@@ -91,6 +91,12 @@ public class BookController {
         return bookService.getSequels(id, viewerEmail(authentication));
     }
 
+    /** 이 책을 읽은 사람에게 권할 책 (최대 3권 — 같은 작가·같은 장르) */
+    @GetMapping("/{id}/recommendations")
+    public List<BookSummaryResponse> getRecommendations(@PathVariable Long id, Authentication authentication) {
+        return bookService.getRecommendations(id, viewerEmail(authentication));
+    }
+
     /** 시리즈 — 첫 편부터 이 책까지 이어진 순서 (이 책 포함) */
     @GetMapping("/{id}/series")
     public List<BookSummaryResponse> getSeries(@PathVariable Long id) {

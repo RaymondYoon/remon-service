@@ -97,6 +97,18 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             + " AND (" + VISIBLE + " OR b.publishedBy = :userId) ORDER BY l.id DESC")
     List<Book> findLikedBooks(@Param("userId") Long userId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
+    /** 같은 작가의 다른 책 — 목록에 보이는 책만, 좋아요·조회수가 많은 순 (추천용) */
+    @Query("SELECT b FROM Book b WHERE b.publishedBy = :authorId AND b.id <> :exceptId AND " + VISIBLE
+            + " ORDER BY b.likeCount DESC, b.viewCount DESC, b.id DESC")
+    List<Book> findOtherBooksByAuthor(@Param("authorId") Long authorId, @Param("exceptId") Long exceptId,
+                                      @Param("doneStatus") BookStatus doneStatus, Limit limit);
+
+    /** 같은 장르의 다른 책 — 목록에 보이는 책만, 좋아요·조회수가 많은 순 (추천용) */
+    @Query("SELECT b FROM Book b WHERE b.genre = :genre AND b.id <> :exceptId AND " + VISIBLE
+            + " ORDER BY b.likeCount DESC, b.viewCount DESC, b.id DESC")
+    List<Book> findOtherBooksByGenre(@Param("genre") String genre, @Param("exceptId") Long exceptId,
+                                     @Param("doneStatus") BookStatus doneStatus, Limit limit);
+
     /** 이 책을 이어 쓴 다음 편들 (공개·완성된 것만, 쓴 순서대로) */
     @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true AND b.reportHidden = false"
             + " AND b.status = :doneStatus ORDER BY b.id ASC")

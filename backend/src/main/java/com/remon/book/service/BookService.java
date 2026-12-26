@@ -19,6 +19,7 @@ import com.remon.block.UserBlockRepository;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.service.LemonService;
 import com.remon.like.BookLikeRepository;
+import com.remon.library.entity.ReadingStatus;
 import com.remon.library.repository.UserBookRepository;
 import com.remon.notification.repository.NotificationRepository;
 import com.remon.review.repository.ReviewRepository;
@@ -417,6 +418,53 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getSequels(Long id, String viewerEmail) {
         return toSummaries(withoutBlocked(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), viewerEmail), true);
+    }
+
+    private static final int RECOMMENDATION_COUNT = 3;
+    private static final Limit RECOMMENDATION_POOL = Limit.of(30);
+
+    /**
+     * 이 책을 다 읽은 사람에게 권할 책 (최대 3권) — 같은 작가의 책 한 권을 먼저, 나머지는 같은 장르에서
+     * 좋아요·조회수가 많은 순으로 고른다. 내가 만든 책, 이미 읽기 시작한 책, 숨긴 작가의 책,
+     * 이 책의 다음 편(따로 보여 준다)은 뺀다.
+     */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getRecommendations(Long id, String viewerEmail) {
+        Book book = bookRepository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
+        Long viewerId = viewerEmail == null ? null
+                : userRepository.findByEmail(viewerEmail).map(User::getId).orElse(null);
+        if (!book.isReadableBy(viewerId)) throw new BookNotFoundException(id);
+
+        Set<Long> alreadyRead = viewerId == null ? Set.of()
+                : userBookRepository
+                        .findByUserIdAndStatusIn(viewerId, Set.of(ReadingStatus.READING, ReadingStatus.DONE))
+                        .stream().map(ub -> ub.getBook().getId()).collect(Collectors.toSet());
+
+        List<Book> sameAuthor = book.getPublishedBy() == null ? List.of()
+                : recommendable(bookRepository.findOtherBooksByAuthor(
+                        book.getPublishedBy(), id, BookStatus.DONE, RECOMMENDATION_POOL), id, viewerId, viewerEmail, alreadyRead);
+        List<Book> sameGenre = book.getGenre() == null ? List.of()
+                : recommendable(bookRepository.findOtherBooksByGenre(
+                        book.getGenre(), id, BookStatus.DONE, RECOMMENDATION_POOL), id, viewerId, viewerEmail, alreadyRead);
+
+        Map<Long, Book> picked = new java.util.LinkedHashMap<>();
+        if (!sameAuthor.isEmpty()) picked.put(sameAuthor.get(0).getId(), sameAuthor.get(0));
+        for (List<Book> pool : List.of(sameGenre, sameAuthor)) {
+            for (Book candidate : pool) {
+                if (picked.size() >= RECOMMENDATION_COUNT) break;
+                picked.putIfAbsent(candidate.getId(), candidate);
+            }
+        }
+        return toSummaries(List.copyOf(picked.values()), true);
+    }
+
+    private List<Book> recommendable(List<Book> books, Long bookId, Long viewerId, String viewerEmail,
+                                     Set<Long> alreadyRead) {
+        return withoutBlocked(books, viewerEmail).stream()
+                .filter(b -> !alreadyRead.contains(b.getId()))
+                .filter(b -> viewerId == null || !viewerId.equals(b.getPublishedBy()))
+                .filter(b -> !bookId.equals(b.getParentBookId()))
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)

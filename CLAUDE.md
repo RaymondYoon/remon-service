@@ -138,6 +138,7 @@ remon-service/
 - 좋아요(책 상세 하트, 홈 "좋아요순", 서재 "좋아요" 탭, 작가에게 알림) · 신고(책·리뷰 → 관리자 `/admin/reports`, 신고 3건이 쌓인 책은 관리자가 확인할 때까지 목록에서 가림) — 웹
 - 관리자 화면(`/admin` — 가입자·책·생성 실패·신고 현황, 가입자 목록·계정 정지 `/admin/users`) — 웹
 - 홈 "읽던 책 이어서 읽기", 내 책 반응 합계(조회수·좋아요·리뷰), 만들기 화면 입력 임시 저장 — 웹
+- 다음 책 추천(책 상세 "이런 책은 어때요", 읽기 화면 마지막 쪽 "다음에 읽을 책" — 같은 작가·같은 장르 3권) · 만들기 화면 "아이디어 뽑기"(준비된 이야기 씨앗, AI 호출 없음) — 웹
 - 작가 숨기기(숨긴 작가의 책·리뷰가 목록에서 빠짐) · 신고/숨김 관리 화면(`/mypage/safety`) — 웹
 - 목록 카드에 "「앞 편」 다음 이야기" 표시, 표지는 Cloudinary 변환 주소로 줄여서 불러온다(`utils/cover.js`)
 - 공유 미리보기: 메신저에 책 링크를 붙이면 책 제목·소개·표지가 뜬다 (`frontend/vercel.json` → 백엔드 `/share/book/{id}`)
@@ -159,6 +160,7 @@ remon-service/
 - Flyway(V1~V14) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
+- 서버 오류 알림: 책 생성·표지 실패가 30분에 3건 쌓이면 관리자에게 메일(`OpsAlertService` — 받는 주소 `ALERT_EMAIL`, 없으면 `MAIL_FROM`)
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
 
 ---
@@ -215,6 +217,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] 공유 미리보기 · 표지 다시 만들기 · 좋아요 · 신고 (웹) / [ ] 앱에도 적용
 - [x] 작가 숨기기 · 내 신고 내역 (웹) / [ ] 앱에도 적용
 - [x] 비밀번호 찾기 (웹 `/forgot-password`) / [ ] 앱에도 적용
+- [x] 다음 책 추천 · 아이디어 뽑기 (웹) / [ ] 앱에도 적용
 - [ ] 보안 남은 것: 토큰을 httpOnly 쿠키로(커스텀 도메인 또는 Vercel 프록시 필요) · 관리자 2단계 인증 · 의존성 경고(Dependabot) 켜기
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)
