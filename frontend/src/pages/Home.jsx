@@ -91,8 +91,10 @@ const PopularList = ({ books }) => {
 const Home = () => {
   const location = useLocation();
   const loggedIn = isLoggedIn();
-  const [query, setQuery] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  // 책 상세의 키워드를 누르면 /?q=키워드 로 온다
+  const initialQuery = useMemo(() => new URLSearchParams(location.search).get("q")?.trim() || "", [location.search]);
+  const [query, setQuery] = useState(initialQuery);
+  const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [genre, setGenre] = useState(ALL);
   const [sort, setSort] = useState("latest");
   const [libraryIds, setLibraryIds] = useState(new Set());
@@ -118,6 +120,12 @@ const Home = () => {
       .then((res) => setLemon(res.data))
       .catch(() => {});
   }, [loggedIn]);
+
+  useEffect(() => {
+    if (!initialQuery) return;
+    setQuery(initialQuery);
+    listRef.current?.scrollIntoView({ block: "start" });
+  }, [initialQuery]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchTerm(query.trim()), 300);
@@ -204,7 +212,7 @@ const Home = () => {
             <input
               type="search"
               className="input hb-search-input"
-              placeholder="책 제목 또는 작가 검색"
+              placeholder="제목 · 작가 · 장르 · 키워드 검색"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="책 검색"

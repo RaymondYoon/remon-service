@@ -76,6 +76,22 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("처리 전 신고가 3건 쌓인 책은 목록에서 가리고, 2건까지는 그대로 둔다")
+    void autoHidesAfterThreeReports() {
+        givenReporter();
+        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(reportRepository.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.BOOK, 1L, ReportStatus.OPEN))
+                .thenReturn(2L);
+        reportService.report(EMAIL, new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null));
+        verify(bookRepository, never()).setReportHidden(1L, true);
+
+        when(reportRepository.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.BOOK, 1L, ReportStatus.OPEN))
+                .thenReturn(3L);
+        reportService.report(EMAIL, new ReportRequest(ReportTargetType.BOOK, 1L, ReportReason.SPAM, null));
+        verify(bookRepository).setReportHidden(1L, true);
+    }
+
+    @Test
     @DisplayName("목록에서 대상이 지워진 신고는 처리된 것으로 바꾸고 뺀다")
     void listSkipsDeletedTargets() {
         Report alive = new Report(7L, ReportTargetType.BOOK, 1L, ReportReason.HATE, null);
@@ -107,5 +123,7 @@ class ReportServiceTest {
 
         assertThat(first.getStatus()).isEqualTo(ReportStatus.RESOLVED);
         assertThat(second.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        // 문제 없다고 처리하면 가려졌던 책이 다시 보인다
+        verify(bookRepository).setReportHidden(1L, false);
     }
 }

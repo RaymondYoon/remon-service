@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { BookOpen, Library, Trash2, BookMarked, BookCheck, Compass, CloudOff } from "lucide-react";
+import { BookOpen, Library, Trash2, BookMarked, BookCheck, Compass, CloudOff, Heart } from "lucide-react";
 import BookCard from "../components/BookCard";
 import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
 import PageHeader from "../components/ui/PageHeader";
@@ -8,7 +8,7 @@ import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
-import { getMyLibrary, updateBookStatus, deleteFromLibrary } from "../api/bookApi";
+import { getMyLibrary, getLikedBooks, updateBookStatus, deleteFromLibrary } from "../api/bookApi";
 import { getUser } from "../utils/auth";
 import "./MyLibrary.css";
 
@@ -17,6 +17,7 @@ const TABS = [
   { key: "READING", label: "읽는 중" },
   { key: "SAVED",   label: "읽고 싶어요" },
   { key: "DONE",    label: "완독" },
+  { key: "LIKED",   label: "좋아요" },
 ];
 
 const STATUS_OPTIONS = [
@@ -35,6 +36,14 @@ const MyLibrary = () => {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("ALL");
   const [statusUpdating, setStatusUpdating] = useState(new Set());
+  const [likedBooks, setLikedBooks] = useState([]);
+
+  // 좋아요한 책은 서재와 따로 불러온다 (서재에 담지 않은 책도 있다)
+  useEffect(() => {
+    getLikedBooks()
+      .then((res) => setLikedBooks(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchLibrary = async () => {
@@ -97,7 +106,11 @@ const MyLibrary = () => {
     [books, activeTab]
   );
 
-  const countOf = (key) => (key === "ALL" ? books.length : books.filter((b) => b.status === key).length);
+  const countOf = (key) => {
+    if (key === "LIKED") return likedBooks.length;
+    return key === "ALL" ? books.length : books.filter((b) => b.status === key).length;
+  };
+  const showLiked = activeTab === "LIKED";
   const doneCount = countOf("DONE");
   const donePct = books.length ? Math.round((doneCount / books.length) * 100) : 0;
 
@@ -167,6 +180,22 @@ const MyLibrary = () => {
 
       {loading ? (
         <BookGridSkeleton count={5} />
+      ) : showLiked ? (
+        likedBooks.length === 0 ? (
+          <EmptyState
+            icon={Heart}
+            title="아직 좋아요한 책이 없어요"
+            desc="책 상세에서 하트를 누르면 여기에 모여요."
+          />
+        ) : (
+          <BookGrid>
+            {likedBooks.map((book, i) => (
+              <Reveal key={book.id} delay={revealDelay(i)}>
+                <BookCard book={book} to={`/book/${book.id}`} />
+              </Reveal>
+            ))}
+          </BookGrid>
+        )
       ) : error ? (
         <EmptyState icon={CloudOff} title={error} />
       ) : filteredBooks.length === 0 ? (

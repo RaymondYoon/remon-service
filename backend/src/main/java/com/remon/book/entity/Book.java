@@ -72,6 +72,11 @@ public class Book {
     @Column(name = "lemon_refunded", nullable = false)
     private boolean lemonRefunded = false;
 
+    // 신고가 쌓여 관리자가 확인할 때까지 목록에서 가린 책
+    @Builder.Default
+    @Column(name = "report_hidden", nullable = false, columnDefinition = "boolean default false not null")
+    private boolean reportHidden = false;
+
     /** 작가가 제목·본문을 고친다 (null 인 값은 그대로 둔다) */
     public void edit(String newTitle, String newContent) {
         if (newTitle != null) this.title = newTitle;

@@ -44,16 +44,17 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 
 ## 라우팅 구조
 ```
-/                → Home.jsx            벤토 히어로(검색·추천 책·레몬·만드는 법·많이 읽힌 책 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
+/                → Home.jsx            벤토 히어로(검색 — 제목·작가·장르·키워드, `/?q=` 로 검색어 전달·추천 책·레몬·만드는 법·많이 읽힌 책 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/edit   → BookEdit.jsx        내 책 고치기 — 표지 다시 만들기·제목·본문·공개 설정 (ProtectedRoute)
-/admin/reports   → AdminReports.jsx    관리자 신고 목록 (ProtectedRoute + 화면에서 isAdmin 확인)
+/admin           → AdminDashboard.jsx  관리자 화면 — 가입자·책·생성 실패·신고 현황 (ProtectedRoute + 화면에서 isAdmin 확인)
+/admin/reports   → AdminReports.jsx    관리자 신고 목록 — 신고 수·"목록에서 가려짐" 표시 (ProtectedRoute + 화면에서 isAdmin 확인)
 /mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
 /forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
-/library         → MyLibrary.jsx       내 서재 (ProtectedRoute)
+/library         → MyLibrary.jsx       내 서재 + "좋아요" 탭(좋아요한 책) (ProtectedRoute)
 /my-books        → MyBooks.jsx         내가 만든 책 목록 (ProtectedRoute)
 /generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 (ProtectedRoute)
 /writing/:id     → WritingPage.jsx     실시간 집필 화면 — 생성 중인 본문을 SSE 로 표시 (ProtectedRoute)

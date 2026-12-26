@@ -18,6 +18,10 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
 
+    long countByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
+
+    long countByStatus(ReportStatus status);
+
     @Modifying
     @Query("DELETE FROM Report r WHERE r.reporterId = :userId")
     void deleteByReporterId(@Param("userId") Long userId);

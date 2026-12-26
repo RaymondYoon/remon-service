@@ -53,7 +53,8 @@ public class ShareController {
     }
 
     private static boolean isListed(Book book) {
-        return book.isPublic() && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
+        return book.isPublic() && !book.isReportHidden()
+                && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
     }
 
     /** "작가 · 장르 — 본문 첫머리" */

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CloudOff, Flag, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, CloudOff, EyeOff, Flag, ShieldCheck, Trash2 } from "lucide-react";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import { REPORT_REASON_LABEL } from "../components/book/ReportDialog";
@@ -70,7 +70,8 @@ const AdminReports = () => {
 
   return (
     <div className="page ar-page">
-      <PageHeader eyebrow="Admin" title="신고 목록" sub="아직 처리하지 않은 신고예요. 확인한 뒤 삭제하거나 처리 완료로 표시해 주세요." />
+      <Link to="/admin" className="ar-back"><ArrowLeft size={15} /> 관리자 화면</Link>
+      <PageHeader eyebrow="Admin" title="신고 목록" sub="아직 처리하지 않은 신고예요. 신고가 3건 쌓인 책은 확인할 때까지 목록에서 가려져요 — 문제 없으면 처리 완료를 눌러 다시 보이게 해 주세요." />
 
       {loading ? (
         <EmptyState loading title="불러오는 중..." />
@@ -89,6 +90,8 @@ const AdminReports = () => {
               <div className="ar-item-head">
                 <span className="badge badge--primary"><Flag size={12} /> {REPORT_REASON_LABEL[r.reason] || r.reason}</span>
                 <span className="badge">{r.targetType === "REVIEW" ? "리뷰" : "책"}</span>
+                {r.reportCount > 1 && <span className="badge">신고 {r.reportCount}건</span>}
+                {r.hidden && <span className="badge badge--lemon"><EyeOff size={12} /> 목록에서 가려짐</span>}
                 <span className="ar-date">{r.createdAt}</span>
               </div>
               <Link to={`/book/${r.bookId}`} className="ar-target">「{r.targetTitle}」</Link>

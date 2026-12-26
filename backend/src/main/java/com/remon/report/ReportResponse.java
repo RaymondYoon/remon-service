@@ -12,5 +12,8 @@ public record ReportResponse(
         String reason,
         String detail,
         String reporterNickname,
+        long reportCount,     // 같은 대상에 들어온 처리 전 신고 수
+        boolean hidden,       // 신고가 쌓여 목록에서 가려진 책인지
+
         String createdAt) {
 }

@@ -56,6 +56,51 @@ class BookRepositoryTest {
     }
 
     @Test
+    @DisplayName("findVisibleBooks - 장르와 키워드(description)로도 찾는다")
+    void findVisibleBooks_장르_키워드() {
+        Long tagged = bookRepository.save(Book.builder().title("달빛 서점").author("레몬").isAiGenerated(true)
+                .status(BookStatus.DONE).genre("판타지").description("키워드: 마법사, 도서관").build()).getId();
+
+        assertThat(bookRepository.findVisibleBooks("판타지", BookStatus.DONE, Limit.of(200)))
+                .extracting(Book::getId).containsExactly(tagged);
+        assertThat(bookRepository.findVisibleBooks("도서관", BookStatus.DONE, Limit.of(200)))
+                .extracting(Book::getId).containsExactly(tagged);
+    }
+
+    @Test
+    @DisplayName("setReportHidden - 가린 책은 목록에서 빠지고, 풀면 다시 보인다")
+    void reportHidden() {
+        assertThat(bookRepository.setReportHidden(doneAi, true)).isEqualTo(1);
+        em.clear();
+        assertThat(bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200)))
+                .extracting(Book::getId).containsExactly(manual);
+        assertThat(bookRepository.findPublicBooks(Limit.of(200))).extracting(Book::getId).doesNotContain(doneAi);
+        assertThat(bookRepository.countByReportHiddenTrue()).isEqualTo(1);
+
+        bookRepository.setReportHidden(doneAi, false);
+        em.clear();
+        assertThat(bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200)))
+                .extracting(Book::getId).containsExactlyInAnyOrder(doneAi, manual);
+    }
+
+    @Test
+    @DisplayName("findLikedBooks - 최근에 누른 것부터, 남의 비공개 책은 빼고 내 비공개 책은 넣는다")
+    void findLikedBooks() {
+        Long othersPrivate = bookRepository.save(Book.builder().title("남의 비공개").author("남").isAiGenerated(true)
+                .status(BookStatus.DONE).isPublic(false).publishedBy(99L).build()).getId();
+        Long minePrivate = bookRepository.save(Book.builder().title("내 비공개").author("나").isAiGenerated(true)
+                .status(BookStatus.DONE).isPublic(false).publishedBy(7L).build()).getId();
+        for (Long id : List.of(doneAi, othersPrivate, minePrivate, manual)) {
+            em.persist(new com.remon.like.BookLike(id, 7L));
+        }
+        em.persist(new com.remon.like.BookLike(pendingAi, 8L));
+        em.flush();
+
+        assertThat(bookRepository.findLikedBooks(7L, BookStatus.DONE, Limit.of(200)))
+                .extracting(Book::getId).containsExactly(manual, minePrivate, doneAi);
+    }
+
+    @Test
     @DisplayName("findVisibleBooksPage - 페이지 내용과 전체 개수")
     void findVisibleBooksPage() {
         Page<Book> page = bookRepository.findVisibleBooksPage(null, BookStatus.DONE, PageRequest.of(0, 1));

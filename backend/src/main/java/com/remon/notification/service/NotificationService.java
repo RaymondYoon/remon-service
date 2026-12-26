@@ -40,6 +40,20 @@ public class NotificationService {
         notificationRepository.save(notification);
     }
 
+    /** 좋아요 알림 — 같은 사람이 같은 책에 눌렀다 취소했다 다시 눌러도 한 번만 보낸다 */
+    public void createLikeNotification(Long receiverId, Long senderId, String message, Long bookId) {
+        if (receiverId == null || receiverId.equals(senderId)) return;
+        if (notificationRepository.existsByReceiverIdAndSenderIdAndTypeAndBookId(
+                receiverId, senderId, NotificationType.LIKE, bookId)) return;
+        notificationRepository.save(Notification.builder()
+                .receiverId(receiverId)
+                .senderId(senderId)
+                .type(NotificationType.LIKE)
+                .message(message)
+                .bookId(bookId)
+                .build());
+    }
+
     public void createBookNotification(Long userId, NotificationType type, String message, Long bookId) {
         Notification notification = Notification.builder()
                 .receiverId(userId)

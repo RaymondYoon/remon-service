@@ -17,6 +17,13 @@ public class AdminController {
 
     private final BookService bookService;
     private final ReviewService reviewService;
+    private final AdminStatsService adminStatsService;
+
+    /** 관리자 화면용 숫자 모음 */
+    @GetMapping("/stats")
+    public AdminStatsResponse getStats() {
+        return adminStatsService.getStats();
+    }
 
     @DeleteMapping("/books/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

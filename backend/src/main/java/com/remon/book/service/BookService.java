@@ -392,7 +392,8 @@ public class BookService {
 
     /** 다른 사람에게 보이는 책인지 (공개 + 완성) */
     private static boolean isListed(Book book) {
-        return book.isPublic() && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
+        return book.isPublic() && !book.isReportHidden()
+                && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
     }
 
     /** 열람자 식별 값(로그인 사용자는 "u:이메일")이 이 책을 만든 사람인지 */
@@ -468,6 +469,14 @@ public class BookService {
         List<Long> followingIds = followRepository.findFollowingIds(user.getId());
         if (followingIds.isEmpty()) return List.of();
         return toSummaries(withoutBlocked(bookRepository.findFeedBooks(followingIds, LIST_LIMIT), email), true);
+    }
+
+    /** 내가 좋아요한 책 (최근에 누른 것부터) */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getLikedBooks(String email) {
+        User user = userRepository.getByEmail(email);
+        return toSummaries(withoutBlocked(
+                bookRepository.findLikedBooks(user.getId(), BookStatus.DONE, LIST_LIMIT), email), true);
     }
 
     /** 열람자가 숨긴 작가의 책을 뺀다 (로그인하지 않았거나 숨긴 작가가 없으면 그대로) */

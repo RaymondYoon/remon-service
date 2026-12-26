@@ -182,6 +182,10 @@ const BookDetail = () => {
 
   const authorName = book.authorNickname || book.author;
   const readState = { state: { from } };
+  // 만든 책의 소개는 "키워드: a, b" 꼴 — 키워드마다 눌러서 같은 키워드의 책을 찾을 수 있게 한다
+  const descKeywords = /^키워드:/.test(book.description || "")
+    ? book.description.replace(/^키워드:\s*/, "").split(",").map((kw) => kw.trim()).filter(Boolean)
+    : null;
   const shown = paragraphs.slice(0, previewOpen ? PREVIEW_EXPANDED : PREVIEW_COLLAPSED);
 
   return (
@@ -239,11 +243,25 @@ const BookDetail = () => {
           {book.keywords && book.keywords.length > 0 && (
             <div className="bd-keywords">
               {(Array.isArray(book.keywords) ? book.keywords : book.keywords.split(","))
-                .map((kw, i) => <span key={i} className="detail-keyword">#{kw.trim()}</span>)}
+                .map((kw, i) => (
+                  <Link key={i} to={`/?q=${encodeURIComponent(kw.trim())}`} className="detail-keyword" title="이 키워드로 찾기">
+                    #{kw.trim()}
+                  </Link>
+                ))}
             </div>
           )}
 
-          {book.description && <p className="bd-desc">{book.description}</p>}
+          {descKeywords ? (
+            <div className="bd-keywords">
+              {descKeywords.map((kw) => (
+                <Link key={kw} to={`/?q=${encodeURIComponent(kw)}`} className="detail-keyword" title="이 키워드로 찾기">
+                  #{kw}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            book.description && <p className="bd-desc">{book.description}</p>
+          )}
 
           <div className="bd-actions">
             {book.content && (

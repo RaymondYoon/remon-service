@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
@@ -22,5 +23,12 @@ public class BusinessTime {
 
     public LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    /** 서비스 시간대의 오늘 0시 — created_at 처럼 서버 시간대로 저장된 시각과 비교할 수 있게 서버 시간대 값으로 돌려준다 */
+    public LocalDateTime startOfToday() {
+        return today().atStartOfDay(clock.getZone())
+                .withZoneSameInstant(ZoneId.systemDefault())
+                .toLocalDateTime();
     }
 }

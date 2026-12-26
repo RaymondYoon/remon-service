@@ -4,6 +4,7 @@ import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
 import com.remon.book.repository.BookRepository;
 import com.remon.exception.BookNotFoundException;
+import com.remon.notification.service.NotificationService;
 import com.remon.user.entity.Role;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
@@ -32,12 +33,13 @@ class LikeServiceTest {
     @Mock private BookLikeRepository likeRepository;
     @Mock private BookRepository bookRepository;
     @Mock private UserRepository userRepository;
+    @Mock private NotificationService notificationService;
     @InjectMocks private LikeService likeService;
 
     @BeforeEach
     void setUp() {
         when(userRepository.getByEmail(EMAIL))
-                .thenReturn(User.builder().id(7L).email(EMAIL).provider("local").role(Role.USER).build());
+                .thenReturn(User.builder().id(7L).email(EMAIL).nickname("독자").provider("local").role(Role.USER).build());
     }
 
     private void givenBook(boolean isPublic, BookStatus status, Long publishedBy) {
@@ -59,6 +61,7 @@ class LikeServiceTest {
         assertThat(response.likeCount()).isEqualTo(1L);
         verify(likeRepository).save(any(BookLike.class));
         verify(bookRepository).incrementLikeCount(1L);
+        verify(notificationService).createLikeNotification(99L, 7L, "독자님이 '책'을(를) 좋아해요.", 1L);
     }
 
     @Test
@@ -71,6 +74,7 @@ class LikeServiceTest {
         assertThat(likeService.like(EMAIL, 1L).likeCount()).isEqualTo(3L);
         verify(likeRepository, never()).save(any());
         verify(bookRepository, never()).incrementLikeCount(1L);
+        verify(notificationService, never()).createLikeNotification(any(), any(), any(), any());
     }
 
     @Test

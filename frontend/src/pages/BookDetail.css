@@ -171,6 +171,11 @@
 .detail-keyword {
   font-size: 13px;
   color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.detail-keyword:hover {
+  color: var(--color-primary);
 }
 
 .bd-desc {

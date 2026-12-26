@@ -228,8 +228,8 @@ const MyPage = () => {
           </form>
           <div className="mp-account-actions">
             {isAdmin() && (
-              <Link to="/admin/reports" className="btn btn--secondary btn--sm">
-                <Flag size={15} /> 신고 목록
+              <Link to="/admin" className="btn btn--secondary btn--sm">
+                <Flag size={15} /> 관리자 화면
               </Link>
             )}
             <Link to="/mypage/safety" className="btn btn--secondary btn--sm">

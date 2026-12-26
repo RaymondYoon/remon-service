@@ -46,6 +46,24 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("createLikeNotification - 같은 사람이 같은 책에 다시 눌러도 한 번만, 내 책에 내가 누르면 보내지 않는다")
+    void createLikeNotification() {
+        notificationService.createLikeNotification(1L, 1L, "내 좋아요", 5L);
+        notificationService.createLikeNotification(null, 2L, "작가 없는 책", 5L);
+        verify(notificationRepository, never()).save(any());
+
+        when(notificationRepository.existsByReceiverIdAndSenderIdAndTypeAndBookId(1L, 2L, NotificationType.LIKE, 5L))
+                .thenReturn(false, true);
+        notificationService.createLikeNotification(1L, 2L, "좋아해요", 5L);
+        notificationService.createLikeNotification(1L, 2L, "좋아해요", 5L);
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getType()).isEqualTo(NotificationType.LIKE);
+        assertThat(captor.getValue().getBookId()).isEqualTo(5L);
+    }
+
+    @Test
     @DisplayName("createNotification - 자기 자신에게 보내는 알림은 만들지 않는다 (내 책에 내가 리뷰)")
     void createNotification_자기_자신() {
         notificationService.createNotification(1L, 1L, NotificationType.REVIEW, "내 리뷰");

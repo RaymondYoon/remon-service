@@ -5,6 +5,7 @@ import com.remon.book.entity.BookStatus;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -20,13 +21,16 @@ import java.util.Optional;
 public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 공통 JPQL 조건 ─────────────────────────────────────────────────────
-    // 목록 노출 대상: 공개된 책 중 수동 등록 책 또는 생성 완료(DONE)된 AI 책
-    String VISIBLE = "(b.isPublic = true AND (b.isAiGenerated = false OR b.status = :doneStatus))";
-    // 키워드 검색: 제목/작가 (keyword 가 null 이면 조건 무시)
+    // 목록 노출 대상: 공개된 책 중 수동 등록 책 또는 생성 완료(DONE)된 AI 책 — 신고가 쌓여 가려진 책은 뺀다
+    String VISIBLE = "(b.isPublic = true AND b.reportHidden = false"
+            + " AND (b.isAiGenerated = false OR b.status = :doneStatus))";
+    // 키워드 검색: 제목/작가/장르/키워드(description 에 "키워드: a, b" 로 들어 있다) — keyword 가 null 이면 조건 무시
     String KEYWORD_MATCH = """
             (:keyword IS NULL
              OR LOWER(b.title)  LIKE LOWER(CONCAT('%', :keyword, '%'))
-             OR LOWER(b.author) LIKE LOWER(CONCAT('%', :keyword, '%')))""";
+             OR LOWER(b.author) LIKE LOWER(CONCAT('%', :keyword, '%'))
+             OR LOWER(b.genre)  LIKE LOWER(CONCAT('%', :keyword, '%'))
+             OR LOWER(b.description) LIKE LOWER(CONCAT('%', :keyword, '%')))""";
     String VISIBLE_AND_KEYWORD = " WHERE " + VISIBLE + " AND " + KEYWORD_MATCH;
 
     // ── 목록 조회 ──────────────────────────────────────────────────────────
@@ -85,11 +89,16 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b FROM Book b WHERE b.publishedBy = :userId AND b.isAiGenerated = true ORDER BY b.publishedDate DESC")
     List<Book> findMyGeneratedBooks(@Param("userId") Long userId, Limit limit);
 
-    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') ORDER BY b.publishedDate DESC")
+    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND b.reportHidden = false AND (b.isAiGenerated = false OR b.status = 'DONE') ORDER BY b.publishedDate DESC")
     List<Book> findPublicBooks(Limit limit);
 
+    /** 내가 좋아요한 책 (최근에 누른 것부터) — 다른 사람 책은 목록에 보이는 것만, 내 책은 그대로 */
+    @Query("SELECT b FROM Book b, BookLike l WHERE l.bookId = b.id AND l.userId = :userId"
+            + " AND (" + VISIBLE + " OR b.publishedBy = :userId) ORDER BY l.id DESC")
+    List<Book> findLikedBooks(@Param("userId") Long userId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
+
     /** 이 책을 이어 쓴 다음 편들 (공개·완성된 것만, 쓴 순서대로) */
-    @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true"
+    @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true AND b.reportHidden = false"
             + " AND b.status = :doneStatus ORDER BY b.id ASC")
     List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
@@ -105,7 +114,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("UPDATE Book b SET b.parentBookId = null WHERE b.parentBookId = :parentId")
     int detachSequels(@Param("parentId") Long parentId);
 
-    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND (b.isAiGenerated = false OR b.status = 'DONE') AND b.publishedBy IN :userIds ORDER BY b.publishedDate DESC")
+    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND b.reportHidden = false AND (b.isAiGenerated = false OR b.status = 'DONE') AND b.publishedBy IN :userIds ORDER BY b.publishedDate DESC")
     List<Book> findFeedBooks(@Param("userIds") List<Long> userIds, Limit limit);
 
     @Query("SELECT b FROM Book b WHERE b.status = :status AND b.coverImageUrl IS NULL")
@@ -180,6 +189,23 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("UPDATE Book b SET b.likeCount = b.likeCount - 1 WHERE b.likeCount > 0"
             + " AND b.id IN (SELECT l.bookId FROM BookLike l WHERE l.userId = :userId)")
     void decrementLikeCountsOf(@Param("userId") Long userId);
+
+    /** 신고가 쌓인 책을 목록에서 가리거나(true) 다시 보이게(false) 한다 — 순위 캐시도 비운다 */
+    @Modifying
+    @Transactional
+    @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
+    @Query("UPDATE Book b SET b.reportHidden = :hidden WHERE b.id = :id AND b.reportHidden <> :hidden")
+    int setReportHidden(@Param("id") Long id, @Param("hidden") boolean hidden);
+
+    // ── 관리자 통계 ─────────────────────────────────────────────────────────
+
+    long countByCreatedAtGreaterThanEqual(LocalDateTime since);
+
+    long countByStatusAndCreatedAtGreaterThanEqual(BookStatus status, LocalDateTime since);
+
+    long countByStatusIn(Collection<BookStatus> statuses);
+
+    long countByReportHiddenTrue();
 
     @Query("SELECT b.likeCount FROM Book b WHERE b.id = :id")
     Optional<Long> findLikeCount(@Param("id") Long id);

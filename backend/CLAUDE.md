@@ -40,7 +40,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 ## 패키지 구조
 ```
 com.remon/
-├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성) — 서비스 계층만 호출
+├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성, 현황 숫자 `AdminStatsService`) — 서비스 계층만 호출
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
 │   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini — 호출·나누어 쓰기·응답 해석)
 │   │                   StoryPrompts (프롬프트 문구 모음 — 문구는 여기서만 고친다)
@@ -64,7 +64,7 @@ com.remon/
 ├── follow/             — 팔로우/언팔로우, 팔로워·팔로잉 목록
 ├── lemon/              — 레몬 시스템 (하루 2개 충전 — 서비스 시간대 자정 기준, 책 생성 시 소모)
 ├── like/               — 책 좋아요 (BookLike, LikeService, LikeController) — 수는 book.like_count 에 함께 둔다
-├── report/             — 책·리뷰 신고, 내 신고 내역, 관리자 신고 목록·처리
+├── report/             — 책·리뷰 신고, 내 신고 내역, 관리자 신고 목록·처리. 책에 처리 전 신고가 3건(`ReportService.AUTO_HIDE_THRESHOLD`) 쌓이면 `book.report_hidden` 을 켠다
 ├── block/              — 작가 숨기기 (UserBlock, BlockService, BlockController) — 목록에서 빼는 일은 BookService·ReviewService 가 UserBlockRepository 로 한다
 ├── share/              — 공유 미리보기 HTML (ShareController — 메신저 미리보기 봇용 og 태그)
 ├── library/            — 내 서재 (사용자-책 관계, 독서 상태 추적)
@@ -89,11 +89,11 @@ com.remon/
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
 | `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬) | email UNIQUE |
-| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
+| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
-| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/BOOK_GENERATED/SEQUEL — 책 삭제 시 함께 삭제 |
+| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
 | `user_lemons` | userId (PK), lemonCount, lastChargeDate | 유저 1명당 1행 |
 | `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
@@ -136,15 +136,16 @@ com.remon/
 ### 책 (`/api/books`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| GET | `/api/books` | 책 목록 (keyword, page, size 쿼리) | 불필요 |
+| GET | `/api/books` | 책 목록 (keyword, page, size 쿼리) — keyword 는 제목·작가·장르·키워드(description)에서 찾는다 | 불필요 |
 | GET | `/api/books/my` | 내가 만든 책 목록 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
+| GET | `/api/books/liked` | 내가 좋아요한 책 (최근에 누른 것부터 — 남의 비공개·가려진 책 제외). `SecurityConfig` 에서 `/api/books/*` permitAll 보다 먼저 선언 | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views\|likes` — rating/views/likes 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계). 미완성·비공개 책은 만든 사람 외에는 404 | 불필요 |
 | GET | `/api/books/{id}/series` | 시리즈 — 첫 편부터 이 책까지 순서대로 (공개·완성된 책만, 중간이 비공개면 거기부터) | 불필요 |
 | PATCH | `/api/books/{id}` | 내 책 수정 `{ title, content, isPublic }` — 보낸 값만 바꿈, 완성된 내 책만 (남의 책 403, 미완성 400) | 필요 |
-| POST · DELETE | `/api/books/{id}/like` | 좋아요 / 취소 → `{ liked, likeCount }` (여러 번 눌러도 한 번만 반영, 남의 비공개·미완성 책은 404) | 필요 |
+| POST · DELETE | `/api/books/{id}/like` | 좋아요 / 취소 → `{ liked, likeCount }` (여러 번 눌러도 한 번만 반영, 남의 비공개·미완성 책은 404). 처음 누르면 작가에게 `LIKE` 알림 | 필요 |
 | POST | `/api/books/{id}/cover` | 내 책 표지 다시 만들기 — 레몬 1개, 202, 백그라운드. 실패하면 환불 (`CoverRegenerationService`) | 필요 |
 | GET | `/api/books/{id}/cover/status` | 표지 다시 만들기 상태 `{ status: IDLE/RUNNING/DONE/FAILED, coverImageUrl }` — 내 책만. 상태는 서버 메모리(30분) | 필요 |
 | GET | `/api/books/{id}/sequels` | 이 책을 이어 쓴 다음 편 목록 (공개·완성된 책, 작가 닉네임 포함) | 불필요 |
@@ -177,12 +178,12 @@ com.remon/
 ### 신고 · 공유 미리보기
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400 | 필요 |
+| POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400. 책에 처리 전 신고가 3건 쌓이면 목록에서 가린다(`VISIBLE` 조건·`isListed` — 상세 주소로는 열림) | 필요 |
 | GET | `/api/reports/my` | 내가 한 신고 내역 (status OPEN/RESOLVED, 대상이 지워졌으면 제목 null) | 필요 |
 | GET | `/api/blocks` | 내가 숨긴 작가 목록 `[{ userId, nickname, avatar, blockedAt }]` | 필요 |
 | POST · DELETE | `/api/blocks/{userId}` | 작가 숨기기 / 해제 (204, 여러 번 눌러도 한 번만) — 숨기면 팔로우도 끊는다. 책 목록(`/api/books`, `cursor`, `explore`, `feed`, `sequels`)과 리뷰 목록에서 빠진다(쪽을 읽은 뒤 빼므로 쪽이 덜 찰 수 있음). 상세 주소로는 열린다 | 필요 |
-| GET | `/api/admin/reports` | 처리 전 신고 목록 (대상이 지워진 신고는 자동으로 닫힘) | 필요 (ADMIN) |
-| PATCH | `/api/admin/reports/{id}/resolve` | 처리 완료 — 같은 대상의 다른 신고도 함께 닫는다 (204) | 필요 (ADMIN) |
+| GET | `/api/admin/reports` | 처리 전 신고 목록 (대상이 지워진 신고는 자동으로 닫힘) — `reportCount`(같은 대상의 처리 전 신고 수), `hidden`(가려진 책) 포함 | 필요 (ADMIN) |
+| PATCH | `/api/admin/reports/{id}/resolve` | 처리 완료 — 같은 대상의 다른 신고도 함께 닫고, 가려졌던 책은 다시 보이게 한다 (204) | 필요 (ADMIN) |
 | GET | `/share/book/{id}` | 공유 미리보기 HTML(og 태그). 웹의 `/book/:id` 중 미리보기 봇 요청만 `frontend/vercel.json` 이 여기로 넘긴다. 비공개·미완성·없는 책은 기본 안내 | 불필요 |
 
 ### 팔로우 (`/api/follow`)
@@ -204,6 +205,7 @@ com.remon/
 ### 관리자 (`/api/admin`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
+| GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
 | POST | `/api/admin/books/{id}/cover` | 책 한 권 표지 (재)생성 — DONE 책만, 기존 표지 덮어씀 (202, 백그라운드) | 필요 (ADMIN) |

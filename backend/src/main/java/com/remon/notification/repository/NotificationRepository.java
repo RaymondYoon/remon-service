@@ -1,6 +1,7 @@
 package com.remon.notification.repository;
 
 import com.remon.notification.entity.Notification;
+import com.remon.notification.entity.NotificationType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -18,6 +19,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.receiverId = :receiverId AND n.isRead = false")
     void markAllAsReadByReceiverId(Long receiverId);
+
+    boolean existsByReceiverIdAndSenderIdAndTypeAndBookId(Long receiverId, Long senderId, NotificationType type, Long bookId);
 
     @Modifying
     @Query("DELETE FROM Notification n WHERE n.bookId = :bookId")

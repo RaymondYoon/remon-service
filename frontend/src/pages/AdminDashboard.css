@@ -1,0 +1,78 @@
+/* 관리자 화면 */
+.ad-page {
+  max-width: 920px;
+}
+
+.ad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.ad-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ad-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 20px 22px;
+  min-width: 0;
+}
+
+.ad-card--warn .ad-num {
+  color: var(--color-primary);
+}
+
+.ad-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.ad-num {
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 3.4vw, 38px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-sub {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+.ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--space-6);
+}
+
+.ad-note {
+  margin: var(--space-5) 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+@media (max-width: 760px) {
+  .ad-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .ad-card {
+    padding: 16px;
+  }
+}

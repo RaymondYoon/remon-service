@@ -154,6 +154,12 @@ public class BookController {
         return bookService.getPublicBooks(viewerEmail(authentication));
     }
 
+    /** 내가 좋아요한 책 */
+    @GetMapping("/liked")
+    public List<BookSummaryResponse> getLikedBooks(Authentication authentication) {
+        return bookService.getLikedBooks(authentication.getName());
+    }
+
     @GetMapping("/feed")
     public List<BookSummaryResponse> getFeedBooks(Authentication authentication) {
         return bookService.getFeedBooks(authentication.getName());

@@ -25,6 +25,16 @@ export const getBookById = async (id) => {
   return await axiosInstance.get(`/api/books/${id}`);
 };
 
+// 내가 좋아요한 책 (인증 필요)
+export const getLikedBooks = async () => {
+  return await axiosInstance.get("/api/books/liked");
+};
+
+// 어드민 전용 — 관리자 화면 숫자 모음
+export const getAdminStats = async () => {
+  return await axiosInstance.get("/api/admin/stats");
+};
+
 // 내 서재 조회 (인증 필요)
 export const getMyLibrary = async () => {
   return await axiosInstance.get("/api/library");

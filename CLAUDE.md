@@ -132,10 +132,11 @@ remon-service/
 - 서재: SAVED/READING/DONE 상태, 마지막 페이지 저장, 탭 필터, 홈 ✓ 배지(읽기 시작한 책)
 
 ### 탐색 · 소셜
-- 홈: 최신순·평점순·조회수순 모두 무한 스크롤(평점순/조회수순은 쪽마다 Redis 5분 캐시), 스켈레톤 로딩, 제목·작가 검색
+- 홈: 최신순·평점순·조회수순 모두 무한 스크롤(평점순/조회수순은 쪽마다 Redis 5분 캐시), 스켈레톤 로딩, 제목·작가·장르·키워드 검색
 - 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개, 내 책에는 불가) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
-- 알림: REVIEW / FOLLOW / BOOK_GENERATED / SEQUEL, 헤더 뱃지 + 드롭다운
-- 좋아요(책 상세 하트, 홈 "좋아요순") · 신고(책·리뷰 → 관리자 `/admin/reports`) — 웹
+- 알림: REVIEW / FOLLOW / LIKE / BOOK_GENERATED / SEQUEL, 헤더 뱃지 + 드롭다운
+- 좋아요(책 상세 하트, 홈 "좋아요순", 서재 "좋아요" 탭, 작가에게 알림) · 신고(책·리뷰 → 관리자 `/admin/reports`, 신고 3건이 쌓인 책은 관리자가 확인할 때까지 목록에서 가림) — 웹
+- 관리자 화면(`/admin` — 가입자·책·생성 실패·신고 현황) — 웹
 - 작가 숨기기(숨긴 작가의 책·리뷰가 목록에서 빠짐) · 신고/숨김 관리 화면(`/mypage/safety`) — 웹
 - 목록 카드에 "「앞 편」 다음 이야기" 표시, 표지는 Cloudinary 변환 주소로 줄여서 불러온다(`utils/cover.js`)
 - 공유 미리보기: 메신저에 책 링크를 붙이면 책 제목·소개·표지가 뜬다 (`frontend/vercel.json` → 백엔드 `/share/book/{id}`)
@@ -151,7 +152,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V11) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V12) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
