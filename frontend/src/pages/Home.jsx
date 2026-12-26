@@ -22,6 +22,7 @@ const SORT_OPTIONS = [
   { value: "latest", label: "최신순", title: "새로 나온 이야기" },
   { value: "rating", label: "평점순", title: "평점 높은 책 TOP 12" },
   { value: "views", label: "조회수순", title: "많이 읽힌 책 TOP 12" },
+  { value: "likes", label: "좋아요순", title: "좋아요 많은 책 TOP 12" },
 ];
 
 const STEPS = [

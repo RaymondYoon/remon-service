@@ -175,6 +175,16 @@ public class BookGenerationTask {
         }
     }
 
+    /**
+     * 표지를 다시 만들어 저장한다 (호출한 스레드에서 실행) — 작가의 "표지 다시 만들기" 용.
+     * @return 새 표지를 저장했으면 true
+     */
+    public boolean regenerateCover(Long bookId, String title, String genre, String content) {
+        boolean saved = saveCoverImage(bookId, title, genre, content);
+        if (saved) evictSortedBookCaches();
+        return saved;
+    }
+
     private void sendGeneratedNotification(Long bookId) {
         Long publisherId = bookRepository.findPublisherId(bookId).orElse(null);
         if (publisherId == null) return;

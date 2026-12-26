@@ -59,6 +59,13 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             Pageable pageable
     );
 
+    @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD + " ORDER BY b.likeCount DESC, b.id DESC")
+    List<Book> findBooksSortedByLikes(
+            @Param("keyword") String keyword,
+            @Param("doneStatus") BookStatus doneStatus,
+            Pageable pageable
+    );
+
     @Cacheable("books-rating")
     @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD
             + " ORDER BY (SELECT COALESCE(AVG(r.rating), 0.0) FROM Review r WHERE r.book.id = b.id) DESC, b.id DESC")
@@ -143,6 +150,26 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Transactional
     @Query("UPDATE Book b SET b.viewCount = b.viewCount + 1 WHERE b.id = :bookId")
     void incrementViewCount(@Param("bookId") Long bookId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Book b SET b.likeCount = b.likeCount + 1 WHERE b.id = :bookId")
+    void incrementLikeCount(@Param("bookId") Long bookId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Book b SET b.likeCount = b.likeCount - 1 WHERE b.id = :bookId AND b.likeCount > 0")
+    void decrementLikeCount(@Param("bookId") Long bookId);
+
+    /** 탈퇴하는 사람이 눌렀던 좋아요만큼 각 책의 좋아요 수를 줄인다 (좋아요 기록을 지우기 전에 호출) */
+    @Modifying
+    @Transactional
+    @Query("UPDATE Book b SET b.likeCount = b.likeCount - 1 WHERE b.likeCount > 0"
+            + " AND b.id IN (SELECT l.bookId FROM BookLike l WHERE l.userId = :userId)")
+    void decrementLikeCountsOf(@Param("userId") Long userId);
+
+    @Query("SELECT b.likeCount FROM Book b WHERE b.id = :id")
+    Optional<Long> findLikeCount(@Param("id") Long id);
 
     @Modifying
     @Transactional

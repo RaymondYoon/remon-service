@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { clearAuth, updateStoredUser } from "../utils/auth";
+import { clearAuth, updateStoredUser, isAdmin } from "../utils/auth";
 import { getLemonInfo, updateNickname, updateAvatar, getMe } from "../api/userApi";
 import useCurrentUser from "../hooks/useCurrentUser";
 import Avatar, { AVATARS, DEFAULT_AVATAR } from "../components/Avatar";
 import { deleteAccount } from "../api/bookApi";
 import { getFollowers, getFollowing } from "../api/followApi";
 import { useToast } from "../hooks/useToast";
-import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings, Download } from "lucide-react";
+import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings, Download, Flag } from "lucide-react";
 import LemonTree from "../components/LemonTree";
 import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
@@ -227,6 +227,11 @@ const MyPage = () => {
             </div>
           </form>
           <div className="mp-account-actions">
+            {isAdmin() && (
+              <Link to="/admin/reports" className="btn btn--secondary btn--sm">
+                <Flag size={15} /> 신고 목록
+              </Link>
+            )}
             {showInstall && (
               <button type="button" className="btn btn--secondary btn--sm" onClick={handleInstall}>
                 <Download size={15} /> 앱으로 설치

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Star, Trash2, MessageSquareText } from "lucide-react";
+import { Star, Trash2, MessageSquareText, Flag } from "lucide-react";
 import Avatar from "../Avatar";
 import Reveal from "../ui/Reveal";
 import EmptyState from "../ui/EmptyState";
@@ -13,7 +13,7 @@ import { getErrorMessage } from "../../api/errors";
  * 독자 리뷰 — 목록 + 작성 폼.
  * 리뷰 목록은 상세 화면의 숫자 카드도 쓰므로 부모가 갖고, 여기서는 onChange 로 바꾼다.
  */
-const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, admin, isMine }) => {
+const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, admin, isMine, onReport }) => {
   const [myRating, setMyRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [content, setContent] = useState("");
@@ -126,6 +126,11 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
               {me && (review.userId === me.id || admin) && (
                 <button type="button" className="review-delete-btn" onClick={() => handleDelete(review.id)}>
                   <Trash2 size={13} /> 삭제
+                </button>
+              )}
+              {onReport && (!me || review.userId !== me.id) && (
+                <button type="button" className="review-delete-btn" onClick={() => onReport(review)}>
+                  <Flag size={13} /> 신고
                 </button>
               )}
             </Reveal>

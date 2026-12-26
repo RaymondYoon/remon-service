@@ -119,3 +119,32 @@ export const adminDeleteBook = async (bookId) => {
 export const adminDeleteReview = async (reviewId) => {
   return await axiosInstance.delete(`/api/admin/reviews/${reviewId}`);
 };
+
+// 좋아요 / 취소 (인증 필요) → { liked, likeCount }
+export const likeBook = async (bookId) => {
+  return await axiosInstance.post(`/api/books/${bookId}/like`);
+};
+export const unlikeBook = async (bookId) => {
+  return await axiosInstance.delete(`/api/books/${bookId}/like`);
+};
+
+// 내 책 표지 다시 만들기 (레몬 1개, 202) / 진행 상태 { status: IDLE|RUNNING|DONE|FAILED, coverImageUrl }
+export const regenerateCover = async (bookId) => {
+  return await axiosInstance.post(`/api/books/${bookId}/cover`);
+};
+export const getCoverStatus = async (bookId) => {
+  return await axiosInstance.get(`/api/books/${bookId}/cover/status`);
+};
+
+// 책·리뷰 신고 (인증 필요) — { targetType: "BOOK"|"REVIEW", targetId, reason, detail }
+export const reportContent = async (data) => {
+  return await axiosInstance.post("/api/reports", data);
+};
+
+// 어드민 전용 — 처리 전 신고 목록 / 처리 완료
+export const getReports = async () => {
+  return await axiosInstance.get("/api/admin/reports");
+};
+export const resolveReport = async (reportId) => {
+  return await axiosInstance.patch(`/api/admin/reports/${reportId}/resolve`);
+};

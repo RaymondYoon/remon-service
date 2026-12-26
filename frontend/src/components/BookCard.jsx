@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Check, Eye, Star, Loader, CircleAlert } from "lucide-react";
+import { Check, Eye, Heart, Star, Loader, CircleAlert } from "lucide-react";
 import DefaultCover from "./DefaultCover";
 import { formatCount } from "../utils/format";
 import "./BookCard.css";
@@ -83,7 +83,7 @@ const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAut
               <span className="book-author">{authorName}</span>
             )
           )}
-          {(book.averageRating != null || book.viewCount > 0) && (
+          {(book.averageRating != null || book.viewCount > 0 || book.likeCount > 0) && (
             <div className="book-meta">
               {book.averageRating != null && (
                 <span className="book-meta-item">
@@ -93,6 +93,11 @@ const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAut
               {book.viewCount > 0 && (
                 <span className="book-meta-item">
                   <Eye size={12} /> {formatCount(book.viewCount)}
+                </span>
+              )}
+              {book.likeCount > 0 && (
+                <span className="book-meta-item">
+                  <Heart size={12} /> {formatCount(book.likeCount)}
                 </span>
               )}
             </div>

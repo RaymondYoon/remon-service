@@ -17,6 +17,7 @@ import com.remon.book.entity.BookStatus;
 import com.remon.book.repository.BookRepository;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.service.LemonService;
+import com.remon.like.BookLikeRepository;
 import com.remon.library.repository.UserBookRepository;
 import com.remon.notification.repository.NotificationRepository;
 import com.remon.review.repository.ReviewRepository;
@@ -56,6 +57,7 @@ public class BookService {
     private final BusinessTime businessTime;
     private final ViewCountGuard viewCountGuard;
     private final GenerationProgressHub progressHub;
+    private final BookLikeRepository bookLikeRepository;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
@@ -63,7 +65,7 @@ public class BookService {
                        ReviewRepository reviewRepository, NotificationRepository notificationRepository,
                        LemonService lemonService, BookGenerationTask bookGenerationTask,
                        BusinessTime businessTime, ViewCountGuard viewCountGuard,
-                       GenerationProgressHub progressHub) {
+                       GenerationProgressHub progressHub, BookLikeRepository bookLikeRepository) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -76,6 +78,7 @@ public class BookService {
         this.businessTime           = businessTime;
         this.viewCountGuard         = viewCountGuard;
         this.progressHub            = progressHub;
+        this.bookLikeRepository     = bookLikeRepository;
     }
 
     public BookResponse createBook(BookRequest request){
@@ -246,6 +249,7 @@ public class BookService {
         reviewRepository.deleteByBookId(bookId);
         userBookRepository.deleteByBookId(bookId);
         notificationRepository.deleteByBookId(bookId);
+        bookLikeRepository.deleteByBookId(bookId);
         bookRepository.detachSequels(bookId);
         bookRepository.delete(book);
         eventPublisher.publishEvent(new BookDeletedEvent(bookId, book.getCoverImageUrl()));
@@ -273,6 +277,8 @@ public class BookService {
                         .orElse(null);
         BookResponse response = buildResponse(book, avgRating, authorAvatar);
         attachParent(response, book, viewerKey);
+        Long viewerId = viewerId(viewerKey);
+        response.setLikedByMe(viewerId != null && bookLikeRepository.existsByBookIdAndUserId(id, viewerId));
         return response;
     }
 
@@ -313,6 +319,7 @@ public class BookService {
         BookResponse response = buildResponse(book, reviewRepository.findAverageRatingByBookId(bookId),
                 Avatar.orDefault(user.getAvatar()));
         attachParent(response, book, VIEWER_USER_PREFIX + email);
+        response.setLikedByMe(bookLikeRepository.existsByBookIdAndUserId(bookId, user.getId()));
         return response;
     }
 
@@ -341,12 +348,16 @@ public class BookService {
 
     /** 열람자 식별 값(로그인 사용자는 "u:이메일")이 이 책을 만든 사람인지 */
     private boolean isPublisher(Book book, String viewerKey) {
-        if (viewerKey == null || !viewerKey.startsWith(VIEWER_USER_PREFIX) || book.getPublishedBy() == null) {
-            return false;
-        }
+        if (book.getPublishedBy() == null) return false;
+        return book.getPublishedBy().equals(viewerId(viewerKey));
+    }
+
+    /** 열람자 식별 값이 로그인 사용자의 것이면 그 사용자 id, 아니면 null */
+    private Long viewerId(String viewerKey) {
+        if (viewerKey == null || !viewerKey.startsWith(VIEWER_USER_PREFIX)) return null;
         return userRepository.findByEmail(viewerKey.substring(VIEWER_USER_PREFIX.length()))
-                .map(viewer -> viewer.getId().equals(book.getPublishedBy()))
-                .orElse(false);
+                .map(User::getId)
+                .orElse(null);
     }
 
     /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
@@ -368,18 +379,22 @@ public class BookService {
 
     /**
      * latest: id 커서 기반 무한 스크롤 (cursor = 마지막 책 id).
-     * rating / views: 순위 기반 무한 스크롤 (cursor = 지금까지 받은 개수) — 쪽마다 5분 캐시.
+     * rating / views / likes: 순위 기반 무한 스크롤 (cursor = 지금까지 받은 개수) — rating·views 는 쪽마다 5분 캐시.
      */
     @Transactional(readOnly = true)
     public BookCursorResponse getBooksCursor(String keyword, Long cursor, int size, String sort) {
         String kw = normalizeKeyword(keyword);
         boolean byRating = "rating".equals(sort);
 
-        if (byRating || "views".equals(sort)) {
+        boolean byLikes = "likes".equals(sort);
+
+        if (byRating || byLikes || "views".equals(sort)) {
             long offset = cursor == null ? 0 : Math.max(0, cursor);
             PageRequest page = PageRequest.of((int) (offset / size), size);
             List<Book> books = byRating
                     ? bookRepository.findBooksSortedByRating(kw, BookStatus.DONE, page)
+                    : byLikes
+                    ? bookRepository.findBooksSortedByLikes(kw, BookStatus.DONE, page)
                     : bookRepository.findBooksSortedByViews(kw, BookStatus.DONE, page);
             boolean hasMore = books.size() == size;
             Long nextCursor = hasMore ? (long) page.getPageNumber() * size + books.size() : null;
@@ -464,6 +479,7 @@ public class BookService {
                 .authorAvatar(author == null ? null : Avatar.orDefault(author.getAvatar()))
                 .averageRating(avgRating)
                 .viewCount(book.getViewCount())
+                .likeCount(book.getLikeCount())
                 .parentBookId(book.getParentBookId())
                 .build();
     }
@@ -494,6 +510,7 @@ public class BookService {
                 .publishedBy(book.getPublishedBy())
                 .averageRating(avgRating)
                 .viewCount(book.getViewCount())
+                .likeCount(book.getLikeCount())
                 .build();
     }
 }

@@ -65,8 +65,18 @@ public class ReviewService {
         return response;
     }
 
+    /** 리뷰 목록 — 비공개·미완성 책의 리뷰는 만든 사람에게만 보인다 (viewerEmail 은 비로그인이면 null) */
     @Transactional(readOnly = true)
-    public List<ReviewResponse> getReviews(Long bookId) {
+    public List<ReviewResponse> getReviews(Long bookId, String viewerEmail) {
+        Book book = bookRepository.findById(bookId).orElse(null);
+        if (book != null) {
+            boolean listed = book.isPublic()
+                    && (!book.isAiGenerated() || book.getStatus() == com.remon.book.entity.BookStatus.DONE);
+            boolean mine = viewerEmail != null && book.getPublishedBy() != null
+                    && userRepository.findByEmail(viewerEmail)
+                            .map(viewer -> viewer.getId().equals(book.getPublishedBy())).orElse(false);
+            if (!listed && !mine) throw new BookNotFoundException(bookId);
+        }
         return reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, Limit.of(100)).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());

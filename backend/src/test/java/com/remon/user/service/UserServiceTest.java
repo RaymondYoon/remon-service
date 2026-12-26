@@ -32,13 +32,20 @@ class UserServiceTest {
     @Mock
     private BookRepository bookRepository;
 
+    @Mock
+    private com.remon.like.BookLikeRepository bookLikeRepository;
+
+    @Mock
+    private com.remon.report.ReportRepository reportRepository;
+
     private BCryptPasswordEncoder passwordEncoder;
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder();
-        userService = new UserService(userRepository, passwordEncoder, userBookRepository, bookRepository);
+        userService = new UserService(userRepository, passwordEncoder, userBookRepository, bookRepository,
+                bookLikeRepository, reportRepository);
     }
 
     // ── 로그인 ──────────────────────────────────────────────────────────────

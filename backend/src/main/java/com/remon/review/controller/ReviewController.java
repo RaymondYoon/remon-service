@@ -29,8 +29,10 @@ public class ReviewController {
     }
 
     @GetMapping
-    public List<ReviewResponse> getReviews(@PathVariable Long bookId) {
-        return reviewService.getReviews(bookId);
+    public List<ReviewResponse> getReviews(@PathVariable Long bookId, Authentication authentication) {
+        boolean loggedIn = authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+        return reviewService.getReviews(bookId, loggedIn ? authentication.getName() : null);
     }
 
     @DeleteMapping("/{reviewId}")

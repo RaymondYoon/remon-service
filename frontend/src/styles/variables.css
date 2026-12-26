@@ -41,6 +41,9 @@
   --color-divider: #ecebe5;
 
   /* 상태 */
+  --color-like: #c8385a;
+  --color-like-bg: #fdf1f4;
+  --color-like-border: #f4c6d1;
   --color-error: #b42318;
   --color-error-bg: #fef3f2;
   --color-error-border: #fecdca;
@@ -163,6 +166,9 @@
   --color-border-input: #34343b;
   --color-divider: #1f1f24;
 
+  --color-like: #f2849c;
+  --color-like-bg: #2c161c;
+  --color-like-border: #5a2634;
   --color-error: #f97066;
   --color-error-bg: #2a1515;
   --color-error-border: #55201c;

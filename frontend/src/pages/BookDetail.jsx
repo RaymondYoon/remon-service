@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, CloudOff, PenLine, CornerDownRight, Lock,
+  ArrowLeft, BookOpen, Plus, Check, Share2, Star, Clock, Eye, Quote, ChevronDown, Sparkles, Trash2, CloudOff, PenLine, CornerDownRight, Lock, Flag, Heart,
 } from "lucide-react";
 import DefaultCover from "../components/DefaultCover";
 import BentoCard from "../components/ui/BentoCard";
@@ -14,6 +14,8 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import BookSeries from "../components/book/BookSeries";
 import BookSequels from "../components/book/BookSequels";
 import BookReviews from "../components/book/BookReviews";
+import LikeButton from "../components/book/LikeButton";
+import ReportDialog from "../components/book/ReportDialog";
 import { getBookById, getSequels, getSeries, addToLibrary, adminDeleteBook } from "../api/bookApi";
 import { getReviews } from "../api/reviewApi";
 import { isLoggedIn, getUser, isAdmin } from "../utils/auth";
@@ -43,6 +45,7 @@ const BookDetail = () => {
   const [sequels, setSequels] = useState([]);
   const [series, setSeries] = useState([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null); // { type, id, label } — 신고 창
 
   const loggedIn = isLoggedIn();
   const me = getUser();
@@ -97,6 +100,11 @@ const BookDetail = () => {
     } catch {
       showToast("책 삭제에 실패했습니다.", "error");
     }
+  };
+
+  const openReport = (target) => {
+    if (!isLoggedIn()) { navigate("/login"); return; }
+    setReportTarget(target);
   };
 
   const handleShare = async () => {
@@ -242,6 +250,7 @@ const BookDetail = () => {
               {addSuccess ? <Check size={18} /> : <Plus size={18} />}
               {addLoading ? "담는 중…" : addSuccess ? "서재에 담김" : "서재에 담기"}
             </button>
+            <LikeButton bookId={id} liked={book.likedByMe} count={book.likeCount} />
             <button type="button" className="icon-btn icon-btn--outline bd-share" onClick={handleShare} aria-label="공유하기" title="공유하기">
               <Share2 size={18} />
             </button>
@@ -253,6 +262,16 @@ const BookDetail = () => {
             <Link to={`/book/${id}/edit`} className="btn btn--ghost btn--sm bd-edit">
               <PenLine size={14} /> 제목·본문 고치기 · 공개 설정
             </Link>
+          )}
+
+          {!isMine && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm bd-report"
+              onClick={() => openReport({ type: "BOOK", id: Number(id), label: `「${book.title}」` })}
+            >
+              <Flag size={14} /> 신고
+            </button>
           )}
 
           {admin && (
@@ -277,7 +296,7 @@ const BookDetail = () => {
           <BentoCard className="bd-stat">
             <span className="bd-stat-label"><Eye size={14} /> 조회수</span>
             <span className="bd-stat-value">{formatCount(book.viewCount)}</span>
-            <span className="bd-stat-sub">24시간 1회 집계</span>
+            <span className="bd-stat-sub"><Heart size={11} aria-hidden="true" /> 좋아요 {formatCount(book.likeCount || 0)}</span>
           </BentoCard>
         </div>
 
@@ -337,7 +356,14 @@ const BookDetail = () => {
         me={me}
         admin={admin}
         isMine={isMine}
+        onReport={(review) => openReport({
+          type: "REVIEW",
+          id: review.id,
+          label: `${review.nickname}님의 리뷰`,
+        })}
       />
+
+      <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );
 };

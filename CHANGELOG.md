@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-26 — 공유 미리보기 · 표지 다시 만들기 · 좋아요 · 신고
+- **공유 미리보기**: `GET /share/book/{id}` 가 책 제목·소개·표지가 담긴 HTML(og 태그)을 준다. `frontend/vercel.json` 이 `/book/:id` 요청 중 메신저 미리보기 봇(카카오톡·페이스북·트위터·슬랙·디스코드 등)의 것만 이 주소로 넘긴다 — 사람은 그대로 웹 화면. 비공개·미완성 책은 기본 안내만
+- **표지 다시 만들기**: `POST /api/books/{id}/cover`(내 책, 레몬 1개, 202) · `GET /api/books/{id}/cover/status`(IDLE/RUNNING/DONE/FAILED) — 실패하면 레몬 환불. 웹 고치기 화면 위쪽의 "표지" 칸
+- **좋아요**: `POST·DELETE /api/books/{id}/like` → `{ liked, likeCount }`, 책 응답에 `likeCount`·`likedByMe`, 목록 정렬 `sort=likes`. 웹 책 상세의 하트 버튼, 홈 "좋아요순", 카드의 하트 수 (V10 — `book.like_count`, `book_likes`)
+- **신고**: `POST /api/reports`(책·리뷰, 한 사람이 같은 대상 한 번) · 관리자 `GET /api/admin/reports`, `PATCH /api/admin/reports/{id}/resolve`(같은 대상의 신고를 함께 닫음). 웹 책 상세·리뷰의 "신고", 관리자용 `/admin/reports`(마이페이지에 링크) (V10 — `reports`)
+- **비공개 책의 리뷰**: 비공개·미완성 책의 리뷰 목록은 만든 사람 외에는 404
+- 탈퇴 시 좋아요 기록(좋아요 수 포함)·신고 기록 정리
+
 ## 2026-12-25 — 카카오 로그인: 예전 이메일 계정 연결
 - **문제**: 12-23 에 "같은 이메일 계정을 자동으로 합치지 않기"로 바꾸면서, 예전 자동 연결로 카카오 로그인을 쓰던 이메일 가입 계정이 `email_exists` 로 막혔다
 - **수정**: `kakao.link-accounts-created-before`(기본 2026-12-24) 전에 만든 이메일 계정은 카카오가 이메일을 확인해 준 경우 같은 계정에 카카오를 묶는다(비밀번호 유지). 그 뒤에 만든 계정·관리자·이미 카카오에 묶인 계정은 그대로 합치지 않는다

@@ -30,6 +30,7 @@ const FeedPage = lazy(() => import("./pages/FeedPage"));
 const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
 const MyPage = lazy(() => import("./pages/MyPage"));
 const BookEdit = lazy(() => import("./pages/BookEdit"));
+const AdminReports = lazy(() => import("./pages/AdminReports"));
 
 function App() {
   const toastState = useToastState();
@@ -67,6 +68,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <BookEdit />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute>
+                  <AdminReports />
                 </ProtectedRoute>
               }
             />

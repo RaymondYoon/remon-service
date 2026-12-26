@@ -27,9 +27,15 @@ public class UserService {
     private final BCryptPasswordEncoder bCryptPasswordEncoder;
     private final UserBookRepository userBookRepository;
     private final BookRepository bookRepository;
+    private final com.remon.like.BookLikeRepository bookLikeRepository;
+    private final com.remon.report.ReportRepository reportRepository;
 
     public UserService(UserRepository userRepository, BCryptPasswordEncoder bCryptPasswordEncoder,
-                       UserBookRepository userBookRepository, BookRepository bookRepository){
+                       UserBookRepository userBookRepository, BookRepository bookRepository,
+                       com.remon.like.BookLikeRepository bookLikeRepository,
+                       com.remon.report.ReportRepository reportRepository){
+        this.bookLikeRepository = bookLikeRepository;
+        this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
         this.userBookRepository = userBookRepository;
@@ -154,6 +160,10 @@ public class UserService {
         log.info("회원 탈퇴 요청: {}", MaskingUtil.maskEmail(email));
         User user = userRepository.getByEmail(email);
         userBookRepository.deleteByUserId(user.getId());
+        // 좋아요: 각 책의 좋아요 수를 먼저 줄이고 기록을 지운다
+        bookRepository.decrementLikeCountsOf(user.getId());
+        bookLikeRepository.deleteByUserId(user.getId());
+        reportRepository.deleteByReporterId(user.getId());
         userRepository.delete(user);
         log.info("회원 탈퇴 완료: {}", MaskingUtil.maskEmail(email));
     }

@@ -63,6 +63,9 @@ com.remon/
 │                       BookNotFoundException, ErrorResponse
 ├── follow/             — 팔로우/언팔로우, 팔로워·팔로잉 목록
 ├── lemon/              — 레몬 시스템 (하루 2개 충전 — 서비스 시간대 자정 기준, 책 생성 시 소모)
+├── like/               — 책 좋아요 (BookLike, LikeService, LikeController) — 수는 book.like_count 에 함께 둔다
+├── report/             — 책·리뷰 신고, 관리자 신고 목록·처리
+├── share/              — 공유 미리보기 HTML (ShareController — 메신저 미리보기 봇용 og 태그)
 ├── library/            — 내 서재 (사용자-책 관계, 독서 상태 추적)
 ├── logging/            — 로그 마스킹 처리 (MaskingMessageConverter, MaskingUtil)
 ├── notification/       — 알림 (리뷰/팔로우 이벤트 자동 생성)
@@ -92,6 +95,8 @@ com.remon/
 | `user_lemons` | userId (PK), lemonCount, lastChargeDate | 유저 1명당 1행 |
 | `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
+| `book_likes` | id, book_id, user_id, created_at | UNIQUE(book_id, user_id) — V10. 책의 `like_count`(V10)와 함께 바뀐다 |
+| `reports` | id, reporter_id, target_type(BOOK/REVIEW), target_id, reason, detail, status(OPEN/RESOLVED), created_at, resolved_at | UNIQUE(reporter_id, target_type, target_id) — V10 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -130,10 +135,13 @@ com.remon/
 | GET | `/api/books/my` | 내가 만든 책 목록 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
-| GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views` — rating/views 는 상위 size개) | 불필요 |
+| GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views\|likes` — rating/views/likes 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계). 미완성·비공개 책은 만든 사람 외에는 404 | 불필요 |
 | GET | `/api/books/{id}/series` | 시리즈 — 첫 편부터 이 책까지 순서대로 (공개·완성된 책만, 중간이 비공개면 거기부터) | 불필요 |
 | PATCH | `/api/books/{id}` | 내 책 수정 `{ title, content, isPublic }` — 보낸 값만 바꿈, 완성된 내 책만 (남의 책 403, 미완성 400) | 필요 |
+| POST · DELETE | `/api/books/{id}/like` | 좋아요 / 취소 → `{ liked, likeCount }` (여러 번 눌러도 한 번만 반영, 남의 비공개·미완성 책은 404) | 필요 |
+| POST | `/api/books/{id}/cover` | 내 책 표지 다시 만들기 — 레몬 1개, 202, 백그라운드. 실패하면 환불 (`CoverRegenerationService`) | 필요 |
+| GET | `/api/books/{id}/cover/status` | 표지 다시 만들기 상태 `{ status: IDLE/RUNNING/DONE/FAILED, coverImageUrl }` — 내 책만. 상태는 서버 메모리(30분) | 필요 |
 | GET | `/api/books/{id}/sequels` | 이 책을 이어 쓴 다음 편 목록 (공개·완성된 책, 작가 닉네임 포함) | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) — 생성 중인 책은 본인만(403) | 필요 |
 | GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
@@ -157,9 +165,17 @@ com.remon/
 ### 리뷰 & 별점 (`/api/books/{bookId}/reviews`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| GET | `/api/books/{bookId}/reviews` | 리뷰 목록 | 불필요 |
+| GET | `/api/books/{bookId}/reviews` | 리뷰 목록 — 비공개·미완성 책은 만든 사람 외에는 404 | 불필요 |
 | POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5, 내용 1000자 이하) — 내가 만든 책·완성되지 않은 책은 400 | 필요 |
 | DELETE | `/api/books/{bookId}/reviews/{reviewId}` | 리뷰 삭제 | 필요 |
+
+### 신고 · 공유 미리보기
+| Method | Endpoint | 설명 | Auth |
+|--------|----------|------|------|
+| POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400 | 필요 |
+| GET | `/api/admin/reports` | 처리 전 신고 목록 (대상이 지워진 신고는 자동으로 닫힘) | 필요 (ADMIN) |
+| PATCH | `/api/admin/reports/{id}/resolve` | 처리 완료 — 같은 대상의 다른 신고도 함께 닫는다 (204) | 필요 (ADMIN) |
+| GET | `/share/book/{id}` | 공유 미리보기 HTML(og 태그). 웹의 `/book/:id` 중 미리보기 봇 요청만 `frontend/vercel.json` 이 여기로 넘긴다. 비공개·미완성·없는 책은 기본 안내 | 불필요 |
 
 ### 팔로우 (`/api/follow`)
 | Method | Endpoint | 설명 | Auth |
@@ -297,6 +313,7 @@ Authorization: Bearer <token>
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 없으면 관리자 계정 미생성, 기존 계정이 기본값(admin1234)이면 이 값으로 교체 | Railway 환경변수 |
 | `MAIL_API_KEY` / `MAIL_FROM` | 가입 인증번호 메일 (Brevo API 키 / 보내는 주소). 둘 다 있어야 이메일 인증이 켜진다 | Railway 환경변수 (선택) |
 | `MAIL_API_URL` / `MAIL_FROM_NAME` | 메일 API 주소(기본 Brevo) / 보내는 이름(기본 Remon) | 선택 |
+| `FRONTEND_BASE_URL` | 공유 미리보기가 가리키는 웹 주소 (기본 `https://remon-service.vercel.app`) | 선택 |
 | `SWAGGER_ENABLED` | `true` 면 운영에서도 Swagger UI·API 문서를 연다 (기본 닫힘) | 선택 |
 | `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
 

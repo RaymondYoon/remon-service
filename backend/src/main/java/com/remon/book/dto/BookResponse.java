@@ -30,6 +30,10 @@ public class BookResponse {
     private String authorAvatar;
     private Double averageRating;
     private Long viewCount;
+    private long likeCount;
+    /** 지금 보는 사람이 좋아요를 눌렀는지 (비로그인은 false) */
+    @lombok.Setter
+    private boolean likedByMe;
 
     // 이어 쓰기: 앞 편 (없으면 null)
     @lombok.Setter

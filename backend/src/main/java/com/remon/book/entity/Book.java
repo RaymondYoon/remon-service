@@ -53,6 +53,11 @@ public class Book {
     @Column(columnDefinition = "bigint default 0")
     private Long viewCount = 0L;
 
+    // 좋아요 수 — 좋아요순 정렬용 (실제 기록은 book_likes)
+    @Builder.Default
+    @Column(name = "like_count", nullable = false, columnDefinition = "bigint default 0 not null")
+    private long likeCount = 0L;
+
     // 이어 쓰기: 이 책이 다음 편으로 이어받은 책 (null = 독립된 책)
     @Column(name = "parent_book_id")
     private Long parentBookId;

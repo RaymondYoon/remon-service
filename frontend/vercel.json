@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/book/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|TelegramBot|WhatsApp|LinkedInBot|Pinterestbot|Yeti|Daum).*"
+        }
+      ],
+      "destination": "https://remon-service-production.up.railway.app/share/book/:id"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

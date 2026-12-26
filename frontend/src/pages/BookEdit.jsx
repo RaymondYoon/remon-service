@@ -4,6 +4,7 @@ import { ArrowLeft, CloudOff, Globe, Lock, Save } from "lucide-react";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
+import CoverRegenerate from "../components/book/CoverRegenerate";
 import { getBookById, updateBook } from "../api/bookApi";
 import { getErrorMessage } from "../api/errors";
 import { getUser } from "../utils/auth";
@@ -97,6 +98,8 @@ const BookEdit = () => {
         <ArrowLeft size={16} /> 책으로 돌아가기
       </button>
       <PageHeader eyebrow="Edit" title="내 책 고치기" sub="제목과 본문을 다듬고, 다른 사람에게 보일지 정할 수 있어요." />
+
+      <CoverRegenerate book={book} />
 
       <form className="card edit-form" onSubmit={handleSave}>
         <div className="edit-field">

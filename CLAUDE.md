@@ -120,6 +120,7 @@ remon-service/
 
 ### 내 책 고치기
 - 완성된 내 책의 제목·본문 수정, 공개/나만 보기 전환 (웹 `/book/:id/edit`). 비공개 책은 모든 목록에서 빠지고 본인만 볼 수 있다
+- 표지 다시 만들기 (레몬 1개, 실패하면 환불) — 같은 화면
 
 ### 레몬
 - 하루 2개(`MAX_DAILY=2`) 충전 — 서비스 시간대(Asia/Seoul) 자정 기준, 생성 시 1개 소모(비관적 락으로 동시 요청 중복 차감 방지), 생성 실패 시 환불, 관리자(ADMIN)는 무제한
@@ -134,6 +135,8 @@ remon-service/
 - 홈: 최신순·평점순·조회수순 모두 무한 스크롤(평점순/조회수순은 쪽마다 Redis 5분 캐시), 스켈레톤 로딩, 제목·작가 검색
 - 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개, 내 책에는 불가) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
 - 알림: REVIEW / FOLLOW / BOOK_GENERATED / SEQUEL, 헤더 뱃지 + 드롭다운
+- 좋아요(책 상세 하트, 홈 "좋아요순") · 신고(책·리뷰 → 관리자 `/admin/reports`) — 웹
+- 공유 미리보기: 메신저에 책 링크를 붙이면 책 제목·소개·표지가 뜬다 (`frontend/vercel.json` → 백엔드 `/share/book/{id}`)
 
 ### 계정 · 보안
 - 이메일 + 카카오 OAuth(30초 단기 코드 교환 방식, state 확인), JWT Access 15분 / Refresh 7일(쓸 때마다 교체), 401 시 자동 재발급
@@ -145,7 +148,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V9) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V10) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
@@ -201,6 +204,8 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] 목록 API 개수 제한 (책 목록·내 책·탐색·피드 200, 이어 쓴 책 50, 리뷰 100, 알림 50)
 - [x] Swagger 운영 비공개 (`SWAGGER_ENABLED=true` 로 열 수 있음)
 - [x] 시리즈 한눈에 보기 · 내 책 고치기/비공개 (웹) / [ ] 앱에도 적용
+- [x] 공유 미리보기 · 표지 다시 만들기 · 좋아요 · 신고 (웹) / [ ] 앱에도 적용
+- [ ] 비밀번호 찾기 (메일 발송 설정이 먼저 필요)
 - [ ] 보안 남은 것: 토큰 평문 저장
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)
 - [ ] 앱 EAS Build 설정 및 스토어 배포 (iOS/Android)

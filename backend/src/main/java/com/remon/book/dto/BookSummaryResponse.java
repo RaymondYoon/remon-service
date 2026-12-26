@@ -33,6 +33,7 @@ public class BookSummaryResponse {
     private String authorAvatar;
     private Double averageRating;
     private Long viewCount;
+    private long likeCount;
     /** 이어 쓰기: 앞 편 id (없으면 null) */
     private Long parentBookId;
 }
