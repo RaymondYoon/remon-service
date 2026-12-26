@@ -33,6 +33,7 @@ const MyPage = lazy(() => import("./pages/MyPage"));
 const BookEdit = lazy(() => import("./pages/BookEdit"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const SafetyPage = lazy(() => import("./pages/SafetyPage"));
 
 function App() {
@@ -88,6 +89,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute>
+                  <AdminUsers />
                 </ProtectedRoute>
               }
             />

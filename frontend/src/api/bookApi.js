@@ -35,6 +35,11 @@ export const getAdminStats = async () => {
   return await axiosInstance.get("/api/admin/stats");
 };
 
+// 어드민 전용 — 가입자 목록 (최근 가입한 사람부터 200명, keyword = 이메일·닉네임)
+export const getAdminUsers = async (keyword) => {
+  return await axiosInstance.get("/api/admin/users", { params: keyword ? { keyword } : {} });
+};
+
 // 어드민 전용 — 관리자가 한 일 기록 (최근 50개)
 export const getAdminAudit = async () => {
   return await axiosInstance.get("/api/admin/audit");

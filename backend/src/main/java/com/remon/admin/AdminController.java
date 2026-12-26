@@ -23,6 +23,12 @@ public class AdminController {
     private final AdminStatsService adminStatsService;
     private final AdminAuditService adminAuditService;
 
+    /** 가입자 목록 (최근 가입한 사람부터 200명, keyword = 이메일·닉네임) */
+    @GetMapping("/users")
+    public List<AdminUserResponse> getUsers(@RequestParam(required = false) String keyword) {
+        return adminStatsService.getUsers(keyword);
+    }
+
     /** 관리자가 한 일 기록 (최근 50개) */
     @GetMapping("/audit")
     public List<AdminAuditResponse> getAuditLogs() {

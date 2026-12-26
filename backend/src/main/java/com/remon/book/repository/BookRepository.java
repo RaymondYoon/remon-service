@@ -199,6 +199,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 관리자 통계 ─────────────────────────────────────────────────────────
 
+    /** [만든 사람 id, 책 수] — 가입자 목록에 붙일 책 수 */
+    @Query("SELECT b.publishedBy, COUNT(b) FROM Book b WHERE b.publishedBy IN :userIds GROUP BY b.publishedBy")
+    List<Object[]> countBooksByPublishers(@Param("userIds") Collection<Long> userIds);
+
     long countByCreatedAtGreaterThanEqual(LocalDateTime since);
 
     long countByStatusAndCreatedAtGreaterThanEqual(BookStatus status, LocalDateTime since);

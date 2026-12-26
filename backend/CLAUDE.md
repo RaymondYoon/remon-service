@@ -206,6 +206,7 @@ com.remon/
 ### 관리자 (`/api/admin`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
+| GET | `/api/admin/users` | 가입자 목록 `?keyword=`(이메일·닉네임) — 최근 가입한 사람부터 200명 `[{ id, email, nickname, avatar, provider, role, joinedAt, bookCount }]` | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |

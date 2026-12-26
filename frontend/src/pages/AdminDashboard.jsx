@@ -46,7 +46,7 @@ const AdminDashboard = () => {
   }
 
   const cards = stats && [
-    { icon: Users, label: "가입자", value: stats.users, sub: `오늘 +${stats.newUsersToday} · 최근 7일 +${stats.newUsersWeek}` },
+    { icon: Users, label: "가입자", value: stats.users, sub: `오늘 +${stats.newUsersToday} · 최근 7일 +${stats.newUsersWeek} · 눌러서 목록 보기`, to: "/admin/users" },
     { icon: BookOpen, label: "책", value: stats.books, sub: `오늘 +${stats.booksToday} · 만드는 중 ${stats.generating}` },
     { icon: CloudOff, label: "오늘 생성 실패", value: stats.failedToday, sub: "실패한 책은 레몬이 자동 환불돼요", warn: stats.failedToday > 0 },
     { icon: Flag, label: "처리할 신고", value: stats.openReports, sub: "눌러서 신고 목록 보기", to: "/admin/reports", warn: stats.openReports > 0 },

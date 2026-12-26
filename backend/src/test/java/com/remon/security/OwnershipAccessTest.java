@@ -124,6 +124,7 @@ class OwnershipAccessTest {
         soft.assertThat(status(get("/api/users"), null)).as("전체 사용자 목록").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/stats"), null)).as("관리자 통계").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/audit"), null)).as("관리자 기록").isEqualTo(403);
+        soft.assertThat(status(get("/api/admin/users"), null)).as("관리자 가입자 목록").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/reports"), null)).as("관리자 신고 목록").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/books/" + publicBook.getId()), null)).as("관리자 책 삭제").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/reviews/" + ownersReview.getId()), null)).as("관리자 리뷰 삭제").isEqualTo(403);
@@ -135,6 +136,22 @@ class OwnershipAccessTest {
         org.assertj.core.api.Assertions.assertThat(reviewRepository.findById(ownersReview.getId())).isPresent();
         org.assertj.core.api.Assertions.assertThat(notificationRepository.findById(ownersNotification.getId())).get()
                 .extracting(Notification::isRead).isEqualTo(false);
+    }
+
+    @Test
+    @DisplayName("관리자는 가입자 목록을 보고 이메일·닉네임으로 찾을 수 있다 (비밀번호는 내보내지 않는다)")
+    void adminUserList() throws Exception {
+        User admin = userRepository.save(User.builder().email("admin-idor@test.com").password("x").provider("local")
+                .nickname("관리자").role(Role.ADMIN).build());
+        String token = jwtTokenProvider.generateToken(admin.getEmail(), "ADMIN", 0);
+
+        String all = mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(all).contains("owner-idor@test.com", "\"bookCount\":2").doesNotContain("password");
+
+        String found = mockMvc.perform(get("/api/admin/users").param("keyword", "침입").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(found).contains("intruder-idor@test.com").doesNotContain("owner-idor@test.com");
     }
 
     @Test

@@ -21,6 +21,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     boolean existsByNickname(String nickname);
 
+    /** 관리자용 가입자 목록 — 최근 가입한 사람부터, keyword 가 있으면 이메일·닉네임에서 찾는다 */
+    @Query("SELECT u FROM User u WHERE :keyword IS NULL"
+            + " OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))"
+            + " OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')) ORDER BY u.id DESC")
+    java.util.List<User> searchForAdmin(@Param("keyword") String keyword, org.springframework.data.domain.Limit limit);
+
     /** since 이후에 가입한 사람 수 (관리자 통계) */
     @Query("SELECT COUNT(u) FROM User u WHERE u.created_at >= :since")
     long countCreatedSince(@Param("since") LocalDateTime since);
