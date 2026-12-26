@@ -59,6 +59,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/code-exchange").permitAll()
                         // 가입용 이메일 인증번호 (인증 불필요)
                         .requestMatchers("/api/auth/email-code", "/api/auth/email-verification").permitAll()
+                        .requestMatchers("/api/auth/password-reset", "/api/auth/password-reset/code").permitAll()
                         // 공유 미리보기 (메신저 링크 미리보기 봇용 HTML)
                         .requestMatchers(HttpMethod.GET, "/share/**").permitAll()
                         // Actuator health check

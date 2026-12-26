@@ -23,4 +23,9 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     @Query("SELECT f.following.id FROM Follow f WHERE f.follower.id = :followerId")
     List<Long> findFollowingIds(@Param("followerId") Long followerId);
+
+    /** 탈퇴한 사람이 한 팔로우와 그 사람을 향한 팔로우를 모두 지운다 */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM Follow f WHERE f.follower.id = :userId OR f.following.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }

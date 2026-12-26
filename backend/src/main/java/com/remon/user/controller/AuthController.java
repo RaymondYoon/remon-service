@@ -8,6 +8,8 @@ import com.remon.user.entity.User;
 import com.remon.user.service.RefreshTokenService;
 import com.remon.user.service.UserService;
 import com.remon.user.service.EmailVerificationService;
+import com.remon.user.service.PasswordResetService;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,11 +28,14 @@ public class AuthController {
     private final JwtTokenProvider jwtTokenProvider;
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
     public AuthController(RefreshTokenService refreshTokenService,
                           JwtTokenProvider jwtTokenProvider,
                           UserService userService,
-                          EmailVerificationService emailVerificationService) {
+                          EmailVerificationService emailVerificationService,
+                          PasswordResetService passwordResetService) {
+        this.passwordResetService = passwordResetService;
         this.refreshTokenService = refreshTokenService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.userService = userService;
@@ -68,5 +73,25 @@ public class AuthController {
     }
 
     public record EmailCodeRequest(@NotBlank @Email String email) {
+    }
+
+    /** 비밀번호 찾기: 인증번호 메일 요청 — 가입하지 않은 이메일이어도 똑같이 204 */
+    @PostMapping("/password-reset/code")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendPasswordResetCode(@Valid @RequestBody EmailCodeRequest request) {
+        passwordResetService.requestCode(request.email());
+    }
+
+    /** 비밀번호 찾기: 인증번호가 맞으면 새 비밀번호로 바꾼다 (그 계정의 다른 로그인은 끊긴다) */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+        passwordResetService.reset(request.email(), request.code(), request.newPassword());
+    }
+
+    public record PasswordResetRequest(
+            @NotBlank @Email String email,
+            @NotBlank @Size(max = 10) String code,
+            @NotBlank @Size(min = 8, max = 72, message = "비밀번호는 8자 이상 72자 이하여야 합니다.") String newPassword) {
     }
 }

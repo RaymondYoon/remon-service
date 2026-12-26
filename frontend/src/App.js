@@ -19,6 +19,7 @@ const Home = lazy(() => import("./pages/Home"));
 const BookDetail = lazy(() => import("./pages/BookDetail"));
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const MyLibrary = lazy(() => import("./pages/MyLibrary"));
 const MyBooks = lazy(() => import("./pages/MyBooks"));
 const OAuthCallback = lazy(() => import("./pages/OAuthCallback"));
@@ -61,6 +62,7 @@ function App() {
             <Route path="/book/:id/read" element={<ReadPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/oauth-callback" element={<OAuthCallback />} />
 
             {/* 인증 필요 라우트 */}

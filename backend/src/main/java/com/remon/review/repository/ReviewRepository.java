@@ -24,4 +24,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Object[]> findAverageRatingsByBookIds(@Param("bookIds") List<Long> bookIds);
 
     void deleteByBookId(Long bookId);
+
+    /** 탈퇴한 사람이 쓴 리뷰를 모두 지운다 */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM Review r WHERE r.user.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }

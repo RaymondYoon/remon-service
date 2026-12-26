@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-27 — 비밀번호 찾기 · 회원 탈퇴 수정
+- **회원 탈퇴 버그**: 리뷰를 썼거나 팔로우 기록이 있는 계정은 `reviews`·`follows` 의 외래 키 때문에 계정 삭제가 DB 에서 거부돼 500 이 났다(로그인 토큰만 먼저 지워져 로그아웃된 것처럼 보였다). `AccountDeletionService` 가 한 트랜잭션에서 내가 만든 책(딸린 리뷰·서재·좋아요·알림·표지) → 내 리뷰·팔로우·알림·좋아요·신고·숨김·서재 → 레몬·인증번호·로그인 토큰 → 계정 순으로 지운다. 실패하면 아무것도 지워지지 않는다
+- **비밀번호 찾기**: `POST /api/auth/password-reset/code`(인증번호 메일, 가입하지 않은 이메일이어도 204) · `POST /api/auth/password-reset` `{ email, code, newPassword }`. 바꾸면 그 계정의 리프레시 토큰을 모두 지운다. 카카오로만 가입한 계정(비밀번호 없음)에는 인증번호 대신 "카카오로 로그인" 안내 메일. 웹 `/forgot-password`, 로그인 화면에 링크(메일 설정이 있을 때만)
+- 운영에 메일 발송 설정 완료(Brevo — `MAIL_API_KEY`, `MAIL_FROM`): 이메일 가입 인증번호가 켜졌다. Brevo 의 "Authorized IPs" 차단은 꺼 둔다(Railway 서버 IP 가 바뀌므로)
+
 ## 2026-12-26 — 표지 가볍게 · 작가 숨기기 · 내 신고 내역 · 표지 주인공
 - **느린 화면**: 표지 원본(1024x1536 PNG, 약 1.8MB)을 목록·상세에 그대로 쓰던 것이 원인. 웹은 `utils/cover.js` 의 `coverUrl(url, 폭)` 로 Cloudinary 변환 주소(`f_auto,q_auto,w_폭`)를 쓴다 — 카드 한 장 약 20KB. 백엔드는 응답 압축(`server.compression`)을 켬
 - **표지 주인공**: 본문 앞 100자만 보고 그려 주인공 성별이 바뀌던 문제. 그리기 전에 Gemini 로 장면 설명(영어 — 주인공 성별·나이대·겉모습·배경)을 뽑아(`StoryTextGenerator.describeCover`, 문구는 `StoryPrompts.coverBrief`) 그림 요청에 쓴다. 실패하면 본문 앞 700자. 성별을 알 수 없으면 사람 대신 사물·풍경

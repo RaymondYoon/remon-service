@@ -31,6 +31,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 목록 조회 ──────────────────────────────────────────────────────────
 
+    /** 한 사람이 만든 모든 책 (상태·공개 여부와 상관없이) — 탈퇴 시 정리용 */
+    List<Book> findByPublishedBy(Long publishedBy);
+
     /** [id, title] — 목록에 보이는(공개·완성) 책만 */
     @Query("SELECT b.id, b.title FROM Book b WHERE b.id IN :ids AND " + VISIBLE)
     List<Object[]> findListedTitles(@Param("ids") Collection<Long> ids, @Param("doneStatus") BookStatus doneStatus);

@@ -111,13 +111,13 @@ const MyPage = () => {
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm("정말 탈퇴하시겠어요? 모든 데이터가 삭제되며 되돌릴 수 없습니다.")) return;
+    if (!window.confirm("정말 탈퇴하시겠어요? 내가 만든 책과 리뷰, 서재, 팔로우까지 모두 삭제되며 되돌릴 수 없습니다.")) return;
     try {
       await deleteAccount();
       clearAuth();
       navigate("/login");
-    } catch {
-      showToast("탈퇴에 실패했습니다. 다시 시도해주세요.", "error");
+    } catch (err) {
+      showToast(getErrorMessage(err, "탈퇴에 실패했습니다. 다시 시도해주세요."), "error");
     }
   };
 

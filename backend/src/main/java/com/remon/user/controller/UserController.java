@@ -38,10 +38,13 @@ public class UserController {
     private final FollowRepository followRepository;
     private final LemonService lemonService;
     private final EmailVerificationService emailVerificationService;
+    private final com.remon.user.service.AccountDeletionService accountDeletionService;
 
     public UserController(UserService userService, JwtTokenProvider jwtTokenProvider,
                           RefreshTokenService refreshTokenService, FollowRepository followRepository,
-                          LemonService lemonService, EmailVerificationService emailVerificationService) {
+                          LemonService lemonService, EmailVerificationService emailVerificationService,
+                          com.remon.user.service.AccountDeletionService accountDeletionService) {
+        this.accountDeletionService = accountDeletionService;
         this.emailVerificationService = emailVerificationService;
         this.userService = userService;
         this.jwtTokenProvider = jwtTokenProvider;
@@ -124,8 +127,7 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAccount(Authentication authentication) {
         String email = authentication.getName();
-        refreshTokenService.deleteByEmail(email);
-        userService.deleteAccount(email);
+        accountDeletionService.delete(email);
     }
 
     @GetMapping("/me/lemon")

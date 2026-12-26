@@ -49,10 +49,37 @@ public class EmailVerificationService {
             throw new IllegalStateException(UserService.existingAccountMessage(existing));
         });
 
+        String code = issue(email);
+        if (code == null) {
+            throw new IllegalStateException("인증번호를 방금 보냈어요. 1분 뒤에 다시 요청해 주세요.");
+        }
+        mailSender.sendCode(email, code, CODE_VALID_MINUTES);
+    }
+
+    /**
+     * 비밀번호 찾기용 인증번호를 보낸다 (가입된 이메일에만 — 호출부가 확인).
+     * 가입용과 같은 표를 쓴다: 가입용은 가입 전 이메일, 찾기용은 가입된 이메일이라 서로 겹치지 않는다.
+     * @param passwordless 비밀번호가 없는 계정(카카오로만 가입) — 인증번호 대신 카카오로 로그인하라는 안내를 보낸다
+     * @return 방금(1분 안에) 이미 보냈으면 false — 보내지 않는다
+     */
+    public boolean sendPasswordResetCode(String rawEmail, boolean passwordless) {
+        String email = normalize(rawEmail);
+        String code = issue(email);
+        if (code == null) return false;
+        if (passwordless) {
+            mailSender.sendKakaoLoginNotice(email);
+        } else {
+            mailSender.sendPasswordResetCode(email, code, CODE_VALID_MINUTES);
+        }
+        return true;
+    }
+
+    /** 새 인증번호를 만들어 저장한다. @return 인증번호, 다시 받기 대기 시간(1분) 안이면 null */
+    private String issue(String email) {
         LocalDateTime now = LocalDateTime.now();
         EmailVerification verification = repository.findByEmail(email).orElse(null);
         if (verification != null && verification.getSentAt().plusSeconds(RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-            throw new IllegalStateException("인증번호를 방금 보냈어요. 1분 뒤에 다시 요청해 주세요.");
+            return null;
         }
 
         String code = String.format("%06d", random.nextInt(1_000_000));
@@ -64,7 +91,7 @@ public class EmailVerificationService {
             verification.renew(hash(email, code), expiresAt, now);
         }
         repository.save(verification);
-        mailSender.sendCode(email, code, CODE_VALID_MINUTES);
+        return code;
     }
 
     /** 인증번호 확인 — 맞으면 그대로 두고(가입이 끝나면 {@link #consume}), 틀리면 횟수를 올린다 */

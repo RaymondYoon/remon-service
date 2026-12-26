@@ -222,6 +222,12 @@ public class BookService {
         deleteWithRelations(book);
     }
 
+    /** 한 사람이 만든 책을 모두 삭제 — 회원 탈퇴용 (만드는 중인 책도 포함) */
+    @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
+    public void deleteAllBooksOf(Long userId) {
+        bookRepository.findByPublishedBy(userId).forEach(this::deleteWithRelations);
+    }
+
     /**
      * 표지가 없는 DONE 책 전체에 대해 백그라운드 표지 생성을 시작한다 (관리자).
      * @return 대상 책 수

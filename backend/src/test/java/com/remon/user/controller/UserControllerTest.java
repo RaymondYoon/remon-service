@@ -73,6 +73,9 @@ class UserControllerTest {
     @MockitoBean
     private com.remon.user.service.EmailVerificationService emailVerificationService;
 
+    @MockitoBean
+    private com.remon.user.service.AccountDeletionService accountDeletionService;
+
     // @EnableJpaAuditing 활성화 후 @WebMvcTest 환경에서
     // "JPA metamodel must not be empty" 오류 방지
     @MockitoBean

@@ -78,6 +78,7 @@ com.remon/
     ├── entity/         User, RefreshToken, OAuthCode
     ├── repository/     UserRepository, RefreshTokenRepository, OAuthCodeRepository
     └── service/        UserService, KakaoAuthService, RefreshTokenService, OAuthCodeService,
+                        AccountDeletionService (회원 탈퇴), PasswordResetService (비밀번호 찾기),
                         OAuthCodeCleanupJob (만료 코드 10분마다 삭제)
 ```
 
@@ -114,6 +115,8 @@ com.remon/
 | POST | `/api/auth/refresh` | 재발급 → `{ accessToken, refreshToken }` (리프레시 토큰도 새로 바뀜) | refreshToken |
 | GET | `/api/auth/email-verification` | 이메일 가입에 인증번호가 필요한지 `{ required }` | 불필요 |
 | POST | `/api/auth/email-code` | 가입 인증번호 메일 발송 `{ email }` (204) — 1분에 한 번, 이미 가입된 이메일이면 400 | 불필요 |
+| POST | `/api/auth/password-reset/code` | 비밀번호 찾기 인증번호 메일 `{ email }` (204) — 가입하지 않은 이메일·1분 안 재요청도 똑같이 204(보내지 않음). 카카오로만 가입한 계정에는 안내 메일 | 불필요 |
+| POST | `/api/auth/password-reset` | `{ email, code, newPassword(8~72자) }` (204) — 인증번호가 맞으면 비밀번호를 바꾸고 그 계정의 리프레시 토큰을 모두 지운다 | 불필요 |
 | GET | `/api/auth/kakao` | 카카오 OAuth 시작 | 불필요 |
 | GET | `/api/auth/kakao/callback` | 카카오 OAuth 콜백 → 단기 코드 발급 후 redirect | 불필요 |
 | POST | `/api/auth/code-exchange` | 단기 코드(UUID) → accessToken + refreshToken 교환 | 불필요 |
@@ -128,7 +131,7 @@ com.remon/
 | GET | `/api/users/me/lemon` | 내 레몬 잔량 + 오늘 사용 횟수 | 필요 |
 | PATCH | `/api/users/me/nickname` | 닉네임 변경 | 필요 |
 | PATCH | `/api/users/me/avatar` | 프로필 캐릭터 변경 `{ "avatar": "cat" }` — `user.entity.Avatar` 의 키만 허용 (웹 `components/Avatar.jsx` 와 같은 키) | 필요 |
-| DELETE | `/api/users/me` | 계정 삭제 | 필요 |
+| DELETE | `/api/users/me` | 계정 삭제 — `AccountDeletionService`: 내가 만든 책과 리뷰·팔로우·알림·좋아요·신고·숨김·서재·레몬·토큰까지 한 트랜잭션에서 삭제 | 필요 |
 
 ### 책 (`/api/books`)
 | Method | Endpoint | 설명 | Auth |
@@ -217,6 +220,7 @@ com.remon/
 - **계정 합치지 않음**: 카카오 이메일로 이미 가입한 계정이 있으면 `EmailAlreadyRegisteredException` → `error=email_exists`
   - 예외: `kakao.link-accounts-created-before`(기본 2026-12-24) 전에 만든 이메일 계정은, 카카오가 이메일을 확인해 줬을 때(`is_email_valid`·`is_email_verified`) 같은 계정에 카카오를 묶는다(`User.linkKakao`, 비밀번호 유지) — 예전 자동 연결로 쓰던 사람이 로그인하지 못하게 되는 것을 막는다. 관리자·이미 카카오에 묶인 계정은 제외
 - **이메일 인증번호** (`EmailVerificationService`): 6자리, SHA-256 해시로 저장, 10분 유효, 재요청 1분, 5번 틀리면 폐기. `VerificationMailSender.isConfigured()`(mail.api-key + mail.from, 또는 mail.log-only)일 때만 필수
+- **비밀번호 찾기** (`PasswordResetService`): 가입용과 같은 `email_verifications` 표를 쓴다(가입용은 가입 전 이메일, 찾기용은 가입된 이메일이라 겹치지 않는다). 가입 여부를 응답으로 알려 주지 않는다
 - **보호 엔드포인트**: `Authorization: Bearer <accessToken>` 헤더 필수
 - 세션 정책: STATELESS
 - JWT secret: Base64 인코딩 적용
@@ -414,6 +418,7 @@ CLOUDINARY_API_SECRET=...
 | OpenAI API `429 / insufficient_quota` | OpenAI 계정 크레딧 소진 (billing limit 초과) — gpt-image-1 표지 생성 전체 실패 | `ImagenService` 예외 `catch`로 표지 실패해도 책은 DONE 유지됨. 크레딧 충전 또는 `ImagenService` 비활성화로 대응 |
 | 표지가 전부 생성되지 않음 (2026-12) | OpenAI 가 `gpt-image-1` 을 2026-10-23 종료 → `400 The model 'gpt-image-1' does not exist` (모델명이 코드에 하드코딩) | 모델을 `openai.image.model` 설정으로 분리, 기본값 `gpt-image-2.5-sunburst` (공식 deprecations 문서의 대체 모델) |
 | 평점순/조회수순 커서 페이지네이션 | 커서가 `b.id < :cursor` 조건 기반이라 ID 외 정렬 기준과 혼용 시 중복/누락 발생 | `sort=rating`·`sort=views` 는 커서를 "지금까지 받은 개수"로 써서 쪽 단위로 조회(쪽마다 5분 캐시) — 불러오는 사이 순위가 바뀌어 생기는 중복은 프론트에서 id 로 제거 |
+| 회원 탈퇴 500 (2026-12) | 리뷰·팔로우가 있는 계정은 `reviews`·`follows` 외래 키 때문에 `delete from user` 가 거부됨 (새 표를 만들 때마다 탈퇴 정리를 빠뜨리기 쉽다) | `AccountDeletionService` 로 모아 순서대로 삭제 — **user 를 가리키는 표를 새로 만들면 여기에 정리 코드를 추가**하고 `AccountDeletionServiceTest` 로 확인 |
 | 카카오 OAuth 토큰이 URL에 노출 | redirect URL에 `accessToken`·`refreshToken` 쿼리 파라미터로 전달 → 브라우저 히스토리·서버 로그에 토큰 노출 | 단기 UUID 코드(30초 유효) 발급 후 URL에는 `code`만 포함 → 프론트가 `POST /api/auth/code-exchange`로 토큰 교환 |
 
 ---

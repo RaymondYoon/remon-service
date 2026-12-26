@@ -52,6 +52,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
+/forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
 /library         → MyLibrary.jsx       내 서재 (ProtectedRoute)
 /my-books        → MyBooks.jsx         내가 만든 책 목록 (ProtectedRoute)
 /generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 (ProtectedRoute)

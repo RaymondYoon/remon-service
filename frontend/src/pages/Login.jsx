@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import AuthLayout from "../components/auth/AuthLayout";
-import { loginUser } from "../api/userApi";
+import { loginUser, getEmailVerificationRequired } from "../api/userApi";
 import { saveAuth } from "../utils/auth";
 import { getErrorMessage } from "../api/errors";
 
@@ -19,6 +19,14 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // 비밀번호 찾기는 메일을 보낼 수 있는 서버에서만 된다
+  const [canReset, setCanReset] = useState(false);
+
+  useEffect(() => {
+    getEmailVerificationRequired()
+      .then((res) => setCanReset(!!res.data?.required))
+      .catch(() => {});
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -81,6 +89,9 @@ function Login() {
         <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={loading}>
           {loading ? "로그인 중..." : "로그인"}
         </button>
+        {canReset && (
+          <Link to="/forgot-password" className="auth-forgot">비밀번호를 잊으셨나요?</Link>
+        )}
       </form>
 
       <div className="auth-divider">또는</div>

@@ -33,3 +33,11 @@ export const getEmailVerificationRequired = async () =>
 
 export const requestEmailCode = async (email) =>
   axiosInstance.post("/api/auth/email-code", { email });
+
+// 비밀번호 찾기: 인증번호 메일 요청 (가입하지 않은 이메일이어도 성공으로 응답한다)
+export const requestPasswordResetCode = async (email) =>
+  axiosInstance.post("/api/auth/password-reset/code", { email });
+
+// 비밀번호 찾기: 인증번호 + 새 비밀번호
+export const resetPassword = async ({ email, code, newPassword }) =>
+  axiosInstance.post("/api/auth/password-reset", { email, code, newPassword });

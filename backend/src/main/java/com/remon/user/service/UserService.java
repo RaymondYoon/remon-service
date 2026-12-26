@@ -1,7 +1,6 @@
 package com.remon.user.service;
 
 import com.remon.book.repository.BookRepository;
-import com.remon.library.repository.UserBookRepository;
 import com.remon.logging.MaskingUtil;
 import com.remon.user.entity.Role;
 import com.remon.user.entity.Avatar;
@@ -25,23 +24,12 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder bCryptPasswordEncoder;
-    private final UserBookRepository userBookRepository;
     private final BookRepository bookRepository;
-    private final com.remon.like.BookLikeRepository bookLikeRepository;
-    private final com.remon.report.ReportRepository reportRepository;
-    private final com.remon.block.UserBlockRepository userBlockRepository;
 
     public UserService(UserRepository userRepository, BCryptPasswordEncoder bCryptPasswordEncoder,
-                       UserBookRepository userBookRepository, BookRepository bookRepository,
-                       com.remon.like.BookLikeRepository bookLikeRepository,
-                       com.remon.report.ReportRepository reportRepository,
-                       com.remon.block.UserBlockRepository userBlockRepository){
-        this.userBlockRepository = userBlockRepository;
-        this.bookLikeRepository = bookLikeRepository;
-        this.reportRepository = reportRepository;
+                       BookRepository bookRepository){
         this.userRepository = userRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
-        this.userBookRepository = userBookRepository;
         this.bookRepository = bookRepository;
     }
 
@@ -159,16 +147,9 @@ public class UserService {
         userRepository.getByEmail(email).updateAvatar(avatar);
     }
 
-    public void deleteAccount(String email) {
-        log.info("회원 탈퇴 요청: {}", MaskingUtil.maskEmail(email));
-        User user = userRepository.getByEmail(email);
-        userBookRepository.deleteByUserId(user.getId());
-        // 좋아요: 각 책의 좋아요 수를 먼저 줄이고 기록을 지운다
-        bookRepository.decrementLikeCountsOf(user.getId());
-        bookLikeRepository.deleteByUserId(user.getId());
-        reportRepository.deleteByReporterId(user.getId());
-        userBlockRepository.deleteByUserId(user.getId());
-        userRepository.delete(user);
-        log.info("회원 탈퇴 완료: {}", MaskingUtil.maskEmail(email));
+    /** 비밀번호 찾기 — 인증번호 확인이 끝난 뒤 새 비밀번호로 바꾼다 (PasswordResetService) */
+    public void resetPassword(String email, String newPassword) {
+        userRepository.getByEmail(email).changePassword(bCryptPasswordEncoder.encode(newPassword));
+        log.info("비밀번호 재설정: {}", MaskingUtil.maskEmail(email));
     }
 }
