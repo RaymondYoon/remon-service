@@ -40,6 +40,14 @@ export const getAdminUsers = async (keyword) => {
   return await axiosInstance.get("/api/admin/users", { params: keyword ? { keyword } : {} });
 };
 
+// 어드민 전용 — 계정 정지 / 해제
+export const suspendUser = async (userId) => {
+  return await axiosInstance.post(`/api/admin/users/${userId}/suspend`);
+};
+export const unsuspendUser = async (userId) => {
+  return await axiosInstance.delete(`/api/admin/users/${userId}/suspend`);
+};
+
 // 어드민 전용 — 관리자가 한 일 기록 (최근 50개)
 export const getAdminAudit = async () => {
   return await axiosInstance.get("/api/admin/audit");

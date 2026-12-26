@@ -20,6 +20,7 @@ public class LibraryResponse {
     private ReadingStatus status;
     private int lastReadPage;
     private LocalDateTime savedAt;
+    private LocalDateTime lastReadAt;
 
     public static LibraryResponse from(UserBook userBook) {
         return LibraryResponse.builder()
@@ -32,6 +33,7 @@ public class LibraryResponse {
                 .status(userBook.getStatus())
                 .lastReadPage(userBook.getLastReadPage())
                 .savedAt(userBook.getSavedAt())
+                .lastReadAt(userBook.getLastReadAt())
                 .build();
     }
 }

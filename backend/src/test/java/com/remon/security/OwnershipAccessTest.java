@@ -125,6 +125,8 @@ class OwnershipAccessTest {
         soft.assertThat(status(get("/api/admin/stats"), null)).as("관리자 통계").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/audit"), null)).as("관리자 기록").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/users"), null)).as("관리자 가입자 목록").isEqualTo(403);
+        soft.assertThat(status(post("/api/admin/users/" + owner.getId() + "/suspend"), null)).as("계정 정지").isEqualTo(403);
+        soft.assertThat(status(delete("/api/admin/users/" + owner.getId() + "/suspend"), null)).as("정지 해제").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/reports"), null)).as("관리자 신고 목록").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/books/" + publicBook.getId()), null)).as("관리자 책 삭제").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/reviews/" + ownersReview.getId()), null)).as("관리자 리뷰 삭제").isEqualTo(403);
@@ -152,6 +154,44 @@ class OwnershipAccessTest {
         String found = mockMvc.perform(get("/api/admin/users").param("keyword", "침입").header("Authorization", "Bearer " + token))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         org.assertj.core.api.Assertions.assertThat(found).contains("intruder-idor@test.com").doesNotContain("owner-idor@test.com");
+    }
+
+    @Test
+    @DisplayName("관리자가 정지한 계정은 바로 로그아웃되고 로그인할 수 없다 — 해제하면 다시 된다. 관리자 계정은 정지할 수 없다")
+    void suspension() throws Exception {
+        User admin = userRepository.save(User.builder().email("admin2-idor@test.com").password("x").provider("local")
+                .nickname("관리자2").role(Role.ADMIN).build());
+        String adminToken = "Bearer " + jwtTokenProvider.generateToken(admin.getEmail(), "ADMIN", 0);
+        User target = userRepository.save(User.builder().email("bad-idor@test.com")
+                .password(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("password-1234"))
+                .provider("local").nickname("문제계정").role(Role.USER).build());
+        String targetToken = "Bearer " + jwtTokenProvider.generateToken(target.getEmail(), "USER", 0);
+        String loginBody = "{\"email\":\"bad-idor@test.com\",\"password\":\"password-1234\"}";
+        java.util.function.Supplier<Integer> me = () -> {
+            try {
+                return mockMvc.perform(get("/api/users/me").header("Authorization", targetToken)).andReturn().getResponse().getStatus();
+            } catch (Exception e) { throw new RuntimeException(e); }
+        };
+        java.util.function.Supplier<Integer> login = () -> {
+            try {
+                return mockMvc.perform(post("/api/users/login").contentType(MediaType.APPLICATION_JSON).content(loginBody))
+                        .andReturn().getResponse().getStatus();
+            } catch (Exception e) { throw new RuntimeException(e); }
+        };
+
+        org.assertj.core.api.Assertions.assertThat(me.get()).isEqualTo(200);
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(post("/api/admin/users/" + target.getId() + "/suspend")
+                .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(204);
+        org.assertj.core.api.Assertions.assertThat(me.get()).isEqualTo(401);
+        org.assertj.core.api.Assertions.assertThat(login.get()).isEqualTo(403);
+
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(delete("/api/admin/users/" + target.getId() + "/suspend")
+                .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(204);
+        org.assertj.core.api.Assertions.assertThat(me.get()).isEqualTo(200);
+        org.assertj.core.api.Assertions.assertThat(login.get()).isEqualTo(200);
+
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(post("/api/admin/users/" + admin.getId() + "/suspend")
+                .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(400);
     }
 
     @Test

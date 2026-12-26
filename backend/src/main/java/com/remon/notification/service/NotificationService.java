@@ -6,6 +6,7 @@ import com.remon.exception.ErrorCode;
 import com.remon.notification.dto.NotificationResponse;
 import com.remon.notification.entity.Notification;
 import com.remon.notification.entity.NotificationType;
+import com.remon.follow.repository.FollowRepository;
 import com.remon.notification.repository.NotificationRepository;
 import com.remon.user.entity.User;
 import com.remon.user.repository.UserRepository;
@@ -22,11 +23,32 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final FollowRepository followRepository;
+
+    /** 새 책 알림을 받는 팔로워 수 한도 (한 번에 너무 많은 행을 넣지 않도록) */
+    private static final int MAX_FOLLOWER_NOTIFICATIONS = 500;
 
     public NotificationService(NotificationRepository notificationRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository, FollowRepository followRepository) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.followRepository = followRepository;
+    }
+
+    /** 작가를 팔로우하는 사람들에게 새 책을 알린다 (exceptId 는 이미 다른 알림을 받은 사람 — 건너뛴다) */
+    public void notifyFollowersOfNewBook(Long authorId, String authorName, String title, Long bookId, Long exceptId) {
+        List<Notification> notifications = followRepository
+                .findFollowerIds(authorId, Limit.of(MAX_FOLLOWER_NOTIFICATIONS)).stream()
+                .filter(followerId -> !followerId.equals(authorId) && !followerId.equals(exceptId))
+                .map(followerId -> Notification.builder()
+                        .receiverId(followerId)
+                        .senderId(authorId)
+                        .type(NotificationType.NEW_BOOK)
+                        .message(authorName + "님이 새 책 '" + title + "'을(를) 냈어요.")
+                        .bookId(bookId)
+                        .build())
+                .collect(Collectors.toList());
+        notificationRepository.saveAll(notifications);
     }
 
     public void createNotification(Long receiverId, Long senderId, NotificationType type, String message) {

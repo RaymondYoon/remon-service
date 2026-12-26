@@ -4,7 +4,8 @@ import { generateBook, getBookById } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
-import { Sparkles, CornerDownRight, X } from "lucide-react";
+import { Sparkles, CornerDownRight, X, Eraser } from "lucide-react";
+import { getUser } from "../utils/auth";
 import LemonFall from "../components/LemonFall";
 import PageHeader from "../components/ui/PageHeader";
 import LemonPanel from "../components/generate/LemonPanel";
@@ -22,6 +23,18 @@ import "./GeneratePage.css";
 const GENRE_OPTIONS = GENRES.map((g) => ({ value: g, label: g }));
 const TRAIT_OPTIONS = PROTAGONIST_TRAITS.map((t) => ({ value: t, label: t }));
 const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value;
+
+// 쓰던 입력은 브라우저에 계정별로 임시 저장한다 (다른 화면에 다녀와도 남아 있게)
+const draftKey = () => `remon_generate_draft_${getUser()?.id ?? "anon"}`;
+const loadDraft = () => {
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey()) || "null");
+    return draft && typeof draft === "object" ? draft : null;
+  } catch {
+    return null;
+  }
+};
+const strings = (value, max) => (Array.isArray(value) ? value.filter((v) => typeof v === "string").slice(0, max) : null);
 
 const GeneratePage = () => {
   const navigate = useNavigate();
@@ -45,6 +58,48 @@ const GeneratePage = () => {
   const [error, setError]               = useState("");
   const [lemonTrigger, setLemonTrigger] = useState(0);
   const [lemonInfo, setLemonInfo] = useState({ lemonCount: 3, maxDaily: 3, usedToday: 0 });
+  const [draftReady, setDraftReady] = useState(false);
+
+  // 쓰던 입력 불러오기 (이어 쓰기는 앞 편 값으로 채우므로 건너뛴다) — 값은 지금 고를 수 있는 것만 받는다
+  useEffect(() => {
+    const draft = sequelOf ? null : loadDraft();
+    if (draft) {
+      const kws = strings(draft.keywords, MAX_KEYWORDS);
+      if (kws) setKeywords(kws);
+      if (GENRES.includes(draft.genre)) setGenre(draft.genre);
+      const ts = strings(draft.tones, MAX_TONES)?.filter((t) => TONES.some((o) => o.value === t));
+      if (ts?.length) setTones(ts);
+      if (ENDINGS.some((o) => o.value === draft.ending)) setEnding(draft.ending);
+      const names = strings(draft.protagonistNames, MAX_PROTAGONISTS);
+      if (names?.length) setProtagonistNames(names);
+      const chars = strings(draft.characters, MAX_CHARACTERS);
+      if (chars) setCharacters(chars);
+      if (typeof draft.synopsis === "string") setSynopsis(draft.synopsis.slice(0, 100));
+      if (VIEWPOINTS.some((o) => o.value === draft.viewpoint)) setViewpoint(draft.viewpoint);
+      const traits = strings(draft.protagonistTraits, MAX_TRAITS)?.filter((t) => PROTAGONIST_TRAITS.includes(t));
+      if (traits) setProtagonistTraits(traits);
+    }
+    setDraftReady(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!draftReady || sequelOf) return;
+    try {
+      localStorage.setItem(draftKey(), JSON.stringify({
+        keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, protagonistTraits,
+      }));
+    } catch { /* 저장 공간이 없으면 그냥 넘어간다 */ }
+  }, [draftReady, sequelOf, keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, protagonistTraits]);
+
+  const hasInput = keywords.length > 0 || synopsis.trim() !== "" || protagonistTraits.length > 0
+    || characters.length > 0 || protagonistNames.some((n) => n.trim() !== "");
+
+  const clearForm = () => {
+    setKeywordInput(""); setKeywords([]); setGenre(GENRES[0]); setTones(["WARM"]); setEnding("HAPPY");
+    setProtagonistNames([""]); setCharacters([]); setSynopsis(""); setViewpoint("3인칭"); setProtagonistTraits([]);
+    setError("");
+    try { localStorage.removeItem(draftKey()); } catch { /* 무시 */ }
+  };
 
   useEffect(() => {
     getLemonInfo()
@@ -156,6 +211,8 @@ const GeneratePage = () => {
         .then((res) => setLemonInfo(res.data))
         .catch(() => {});
       const bookId = response.data.id;
+      try { localStorage.removeItem(draftKey()); } catch { /* 무시 */ }
+      setDraftReady(false); // 이동하기 전에 다시 저장되지 않게
       startGeneration(bookId);
       navigate(`/writing/${bookId}`);
     } catch (err) {
@@ -173,6 +230,11 @@ const GeneratePage = () => {
         eyebrow="New Story"
         title="나만의 이야기 만들기"
         sub="키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"
+        actions={hasInput && !loading && (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={clearForm}>
+            <Eraser size={15} /> 입력 지우기
+          </button>
+        )}
       />
 
       {parentBook && (

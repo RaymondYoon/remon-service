@@ -88,13 +88,13 @@ com.remon/
 
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
-| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다) | email UNIQUE |
+| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다), suspended_at (V14 — 관리자가 정지한 시각, NULL = 정상) | email UNIQUE |
 | `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
 | `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
-| `user_books` | id, user_id, book_id, status, lastReadPage, savedAt | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
+| `user_books` | id, user_id, book_id, status, lastReadPage, savedAt, last_read_at (V14 — 마지막으로 읽은 시각) | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
-| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
+| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL/NEW_BOOK — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
 | `user_lemons` | userId (PK), lemonCount, lastChargeDate | 유저 1명당 1행 |
 | `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
@@ -207,6 +207,7 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/admin/users` | 가입자 목록 `?keyword=`(이메일·닉네임) — 최근 가입한 사람부터 200명 `[{ id, email, nickname, avatar, provider, role, joinedAt, bookCount }]` | 필요 (ADMIN) |
+| POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
@@ -273,7 +274,7 @@ Authorization: Bearer <token>
 - 모든 상태 변경은 **조건부 UPDATE** (`transitionStatus(id, from, to)`, `saveGeneratedText`는 GENERATING 일 때만) — 그 사이 FAILED 처리·삭제된 책을 덮어쓰거나 되살리지 않음
 - **실패 시**: `BookGenerationFailureService.failAndRefund` — FAILED 전환 + 레몬 1개 환불, `lemon_refunded` 플래그로 중복 환불 방지
 - **멈춘 작업 복구**: `StaleGenerationRecoveryJob` — 서버 시작 시 + 5분마다, `created_at` 이 15분보다 오래된 PENDING/GENERATING 을 FAILED + 환불 (`book.generation.stale-after-minutes`, `book.generation.recovery-interval-ms`)
-- 알림(`BOOK_GENERATED`)은 이미지 처리 완료 후 발송 (이미지 실패 시에도 발송, 책 자체는 완성)
+- 알림(`BOOK_GENERATED`)은 이미지 처리 완료 후 발송 (이미지 실패 시에도 발송, 책 자체는 완성). 이어서 공개 책이면 작가의 팔로워에게 `NEW_BOOK`(`NotificationService.notifyFollowersOfNewBook`, 500명까지)
 - 클라이언트는 `GET /api/books/{id}/status`를 폴링하여 완료 감지 — DONE 수신 시 coverImageUrl 포함된 완성 책
 - **실시간 스트리밍(SSE)**: `GeminiTextGenerator` 가 `streamGenerateContent?alt=sse` 로 받아 `StoryStreamParser`(`[TITLE]`/`[CONTENT]` 조각 해석) → `GenerationProgressHub`(책별 제목·본문 누적 + `SseEmitter` 구독자에게 전달) 로 흘려보낸다
   - 생성 도중 접속·재접속한 구독자는 `snapshot` 으로 지금까지의 내용을 먼저 받는다. 15초마다 keep-alive 주석 전송
@@ -290,6 +291,7 @@ Authorization: Bearer <token>
   - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
 - 표지 장면 설명: 그리기 전에 `StoryTextGenerator.describeCover`(Gemini, 문구는 `StoryPrompts.coverBrief`)로 주인공 성별·나이대·겉모습·배경을 영어 2~3문장으로 뽑아 그림 요청에 쓴다 — 본문 앞부분만 보고 그리면 주인공 성별이 바뀌던 문제 대응. 실패하면 본문 앞 700자
+- 목록 응답(`BookSummaryResponse`)의 `reviewCount` — 리뷰 수(평균 별점과 같은 쿼리에서 함께 읽는다)
 - 목록 응답(`BookSummaryResponse`)의 `parentTitle` — 이어 쓴 책의 앞 편 제목(공개·완성된 앞 편만, 한 번에 조회)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)

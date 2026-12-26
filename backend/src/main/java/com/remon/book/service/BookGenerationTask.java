@@ -200,24 +200,38 @@ public class BookGenerationTask {
         } catch (Exception e) {
             log.warn("책 생성 알림 발송 실패 - bookId: {}, message: {}", bookId, e.getMessage());
         }
-        sendSequelNotification(bookId, publisherId);
+        Long sequelNotified = sendSequelNotification(bookId, publisherId);
+        sendNewBookNotification(bookId, publisherId, sequelNotified);
     }
 
-    /** 다른 사람이 내 책을 이어 썼다면 앞 편 작가에게 알린다 */
-    private void sendSequelNotification(Long bookId, Long writerId) {
+    /** 이 작가를 팔로우하는 사람들에게 새 책을 알린다 (공개된 책만) */
+    private void sendNewBookNotification(Long bookId, Long publisherId, Long alreadyNotified) {
         try {
             Book book = bookRepository.findById(bookId).orElse(null);
-            if (book == null || book.getParentBookId() == null) return;
+            if (book == null || !book.isPublic() || book.getStatus() != BookStatus.DONE) return;
+            notificationService.notifyFollowersOfNewBook(publisherId, book.getAuthor(), book.getTitle(), bookId, alreadyNotified);
+        } catch (Exception e) {
+            log.warn("새 책 알림 발송 실패 - bookId: {}, message: {}", bookId, e.getMessage());
+        }
+    }
+
+    /** 다른 사람이 내 책을 이어 썼다면 앞 편 작가에게 알린다. @return 알림을 받은 사람 (없으면 null) */
+    private Long sendSequelNotification(Long bookId, Long writerId) {
+        try {
+            Book book = bookRepository.findById(bookId).orElse(null);
+            if (book == null || book.getParentBookId() == null) return null;
             Book parent = bookRepository.findById(book.getParentBookId()).orElse(null);
-            if (parent == null || parent.getPublishedBy() == null || parent.getPublishedBy().equals(writerId)) return;
+            if (parent == null || parent.getPublishedBy() == null || parent.getPublishedBy().equals(writerId)) return null;
             notificationService.createBookNotification(
                     parent.getPublishedBy(),
                     NotificationType.SEQUEL,
                     book.getAuthor() + "님이 '" + parent.getTitle() + "'의 다음 이야기를 썼어요.",
                     bookId
             );
+            return parent.getPublishedBy();
         } catch (Exception e) {
             log.warn("이어 쓰기 알림 발송 실패 - bookId: {}, message: {}", bookId, e.getMessage());
+            return null;
         }
     }
 

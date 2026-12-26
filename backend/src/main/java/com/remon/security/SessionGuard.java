@@ -12,7 +12,7 @@ import java.time.Duration;
 /**
  * 이미 발급한 액세스 토큰을 만료 전에 끊는다.
  * 토큰에는 발급 시점의 세대(User.tokenVersion)가 들어 있고, 계정의 지금 세대와 다르면 거절한다.
- * 탈퇴한 계정의 토큰도 여기서 걸러진다.
+ * 탈퇴한 계정·정지된 계정의 토큰도 여기서 걸러진다.
  * (요청마다 DB 를 읽지 않도록 세대를 1분 동안 기억한다 — 끊을 때는 기억한 값을 바로 바꾼다)
  */
 @Component
@@ -33,7 +33,8 @@ public class SessionGuard {
     /** 이 토큰이 아직 쓸 수 있는 세대인지 */
     public boolean isCurrent(String email, int tokenVersion) {
         Integer current = versions.get(email,
-                key -> userRepository.findByEmail(key).map(User::getTokenVersion).orElse(NO_ACCOUNT));
+                key -> userRepository.findByEmail(key).filter(user -> !user.isSuspended())
+                        .map(User::getTokenVersion).orElse(NO_ACCOUNT));
         return current != null && current == tokenVersion;
     }
 
@@ -46,8 +47,13 @@ public class SessionGuard {
         });
     }
 
-    /** 계정이 지워졌다 — 남은 토큰을 바로 거절한다 */
+    /** 계정이 지워졌거나 정지됐다 — 남은 토큰을 바로 거절한다 */
     public void accountDeleted(String email) {
         versions.put(email, NO_ACCOUNT);
+    }
+
+    /** 기억해 둔 값을 버린다 (정지 해제 — 다음 요청에서 DB 를 다시 읽는다) */
+    public void forget(String email) {
+        versions.invalidate(email);
     }
 }

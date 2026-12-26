@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Sparkles, Trash2, PenLine, CloudOff, Lock } from "lucide-react";
+import { Sparkles, Trash2, PenLine, CloudOff, Lock, BookOpen, Eye, Heart, Star } from "lucide-react";
+import BentoCard from "../components/ui/BentoCard";
+import { formatCount } from "../utils/format";
+import "./MyBooks.css";
 import BookCard from "../components/BookCard";
 import { BookGrid, BookGridSkeleton, revealDelay } from "../components/BookList";
 import PageHeader from "../components/ui/PageHeader";
@@ -43,6 +46,18 @@ const MyBooks = () => {
     }
   };
 
+  // 내 책 전체의 반응 — 완성된 책만 센다
+  const done = books.filter((b) => b.status === "DONE");
+  const sum = (key) => done.reduce((total, b) => total + (b[key] || 0), 0);
+  const reviewCount = sum("reviewCount");
+  const ratingSum = done.reduce((total, b) => total + (b.averageRating || 0) * (b.reviewCount || 0), 0);
+  const stats = [
+    { icon: BookOpen, label: "완성한 책", value: formatCount(done.length) },
+    { icon: Eye, label: "조회수", value: formatCount(sum("viewCount")) },
+    { icon: Heart, label: "좋아요", value: formatCount(sum("likeCount")) },
+    { icon: Star, label: "리뷰", value: formatCount(reviewCount), sub: reviewCount > 0 ? `평균 ${(ratingSum / reviewCount).toFixed(1)}점` : "아직 없어요" },
+  ];
+
   const createButton = (
     <button type="button" className="btn btn--primary" onClick={() => navigate("/generate")}>
       <Sparkles size={16} /> 새 책 만들기
@@ -57,6 +72,18 @@ const MyBooks = () => {
         sub={books.length > 0 ? `지금까지 ${books.length}권의 이야기를 썼어요` : "AI와 함께 쓴 나의 작품들"}
         actions={books.length > 0 && createButton}
       />
+
+      {!loading && !error && done.length > 0 && (
+        <section className="mb-stats" aria-label="내 책 반응">
+          {stats.map(({ icon: Icon, label, value, sub }) => (
+            <BentoCard key={label} className="mb-stat">
+              <span className="mb-stat-label"><Icon size={14} /> {label}</span>
+              <span className="mb-stat-num">{value}</span>
+              {sub && <span className="mb-stat-sub">{sub}</span>}
+            </BentoCard>
+          ))}
+        </section>
+      )}
 
       {loading ? (
         <BookGridSkeleton count={5} />

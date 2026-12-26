@@ -94,6 +94,10 @@ public class KakaoAuthController {
             redirectWithError(response, "email_exists");
             return;
         }
+        if (user.isSuspended()) {
+            redirectWithError(response, "suspended");
+            return;
+        }
         String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
 

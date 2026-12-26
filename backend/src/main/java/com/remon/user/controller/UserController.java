@@ -110,6 +110,10 @@ public class UserController {
             throw e;
         }
         authAbuseGuard.loginSucceeded(request.getEmail(), ip);
+        // 비밀번호가 맞을 때만 정지 사실을 알려 준다
+        if (user.isSuspended()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED, "이용이 정지된 계정입니다.");
+        }
         if (user.getRole() == Role.ADMIN) {
             eventPublisher.publishEvent(new AdminLoginEvent(user.getEmail(), ip));
         }

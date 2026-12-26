@@ -34,6 +34,7 @@ class NotificationServiceTest {
 
     @Mock private NotificationRepository notificationRepository;
     @Mock private UserRepository userRepository;
+    @Mock private com.remon.follow.repository.FollowRepository followRepository;
 
     @InjectMocks private NotificationService notificationService;
 
@@ -61,6 +62,22 @@ class NotificationServiceTest {
         verify(notificationRepository).save(captor.capture());
         assertThat(captor.getValue().getType()).isEqualTo(NotificationType.LIKE);
         assertThat(captor.getValue().getBookId()).isEqualTo(5L);
+    }
+
+    @Test
+    @DisplayName("notifyFollowersOfNewBook - 팔로워에게 새 책 알림을 보내고, 이미 다른 알림을 받은 사람은 건너뛴다")
+    void notifyFollowersOfNewBook() {
+        when(followRepository.findFollowerIds(org.mockito.ArgumentMatchers.eq(1L), any()))
+                .thenReturn(java.util.List.of(2L, 3L, 4L));
+
+        notificationService.notifyFollowersOfNewBook(1L, "작가", "새 책", 9L, 3L);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.List<Notification>> captor = ArgumentCaptor.forClass(java.util.List.class);
+        verify(notificationRepository).saveAll(captor.capture());
+        assertThat(captor.getValue()).extracting(Notification::getReceiverId).containsExactly(2L, 4L);
+        assertThat(captor.getValue().get(0).getType()).isEqualTo(NotificationType.NEW_BOOK);
+        assertThat(captor.getValue().get(0).getBookId()).isEqualTo(9L);
     }
 
     @Test

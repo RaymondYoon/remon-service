@@ -500,7 +500,8 @@ public class BookService {
 
     /** 평점(배치 조회)과 필요 시 작가 닉네임을 붙여 목록용 응답으로 변환 */
     private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname) {
-        Map<Long, Double> ratingCache = buildRatingCache(books);
+        Map<Long, Long> reviewCounts = new HashMap<>();
+        Map<Long, Double> ratingCache = buildRatingCache(books, reviewCounts);
         Map<Long, User> authorCache = withNickname ? buildAuthorCache(books) : Map.of();
         Map<Long, String> parentTitles = buildParentTitles(books);
         return books.stream()
@@ -508,7 +509,8 @@ public class BookService {
                 .map(b -> buildSummary(b,
                         b.getPublishedBy() == null ? null : authorCache.get(b.getPublishedBy()),
                         ratingCache.get(b.getId()),
-                        b.getParentBookId() == null ? null : parentTitles.get(b.getParentBookId())))
+                        b.getParentBookId() == null ? null : parentTitles.get(b.getParentBookId()),
+                        reviewCounts.getOrDefault(b.getId(), 0L)))
                 .collect(Collectors.toList());
     }
 
@@ -536,12 +538,16 @@ public class BookService {
                 .collect(Collectors.toMap(User::getId, u -> u));
     }
 
-    private Map<Long, Double> buildRatingCache(List<Book> books) {
+    /** @param reviewCounts 책별 리뷰 수를 함께 담아 준다 */
+    private Map<Long, Double> buildRatingCache(List<Book> books, Map<Long, Long> reviewCounts) {
         List<Long> bookIds = books.stream().map(Book::getId).collect(Collectors.toList());
         Map<Long, Double> map = new HashMap<>();
         if (bookIds.isEmpty()) return map;
         reviewRepository.findAverageRatingsByBookIds(bookIds)
-                .forEach(row -> map.put((Long) row[0], (Double) row[1]));
+                .forEach(row -> {
+                    map.put((Long) row[0], (Double) row[1]);
+                    if (row.length > 2 && row[2] != null) reviewCounts.put((Long) row[0], ((Number) row[2]).longValue());
+                });
         return map;
     }
 
@@ -549,8 +555,10 @@ public class BookService {
         return book.getStatus() != null ? book.getStatus().name() : BookStatus.DONE.name();
     }
 
-    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating, String parentTitle) {
+    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating, String parentTitle,
+                                             Long reviewCount) {
         return BookSummaryResponse.builder()
+                .reviewCount(reviewCount)
                 .id(book.getId())
                 .title(book.getTitle())
                 .author(book.getAuthor())

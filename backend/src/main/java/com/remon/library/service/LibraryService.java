@@ -85,6 +85,7 @@ public class LibraryService {
                             if (ub.getStatus() == ReadingStatus.SAVED) {
                                 ub.updateStatus(ReadingStatus.READING);
                             }
+                            ub.touchRead();
                         },
                         () -> {
                             Book book = bookRepository.findById(bookId)
@@ -96,6 +97,7 @@ public class LibraryService {
                                     .user(user)
                                     .book(book)
                                     .status(ReadingStatus.READING)
+                                    .lastReadAt(java.time.LocalDateTime.now())
                                     .build();
                             userBookRepository.save(newEntry);
                         }

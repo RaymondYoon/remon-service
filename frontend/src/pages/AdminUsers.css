@@ -103,6 +103,11 @@
   color: var(--color-text-secondary);
 }
 
+.au-suspended {
+  border-color: var(--color-error-border);
+  color: var(--color-error);
+}
+
 .au-date {
   font-size: 12px;
   color: var(--color-text-muted);

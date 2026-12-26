@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CloudOff, Search, Users } from "lucide-react";
+import { ArrowLeft, Ban, CloudOff, RotateCcw, Search, Users } from "lucide-react";
 import Avatar from "../components/Avatar";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminUsers } from "../api/bookApi";
+import { getAdminUsers, suspendUser, unsuspendUser } from "../api/bookApi";
+import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
 import "./AdminUsers.css";
@@ -15,7 +16,26 @@ const AdminUsers = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const showToast = useToast();
   const admin = isAdmin();
+
+  const toggleSuspend = async (u) => {
+    const message = u.suspended
+      ? `${u.nickname || u.email} 계정의 정지를 풀까요?`
+      : `${u.nickname || u.email} 계정을 정지할까요?\n로그인이 막히고, 지금 로그인된 기기도 바로 로그아웃돼요. (책과 리뷰는 그대로 남아요)`;
+    if (!window.confirm(message)) return;
+    setBusyId(u.id);
+    try {
+      if (u.suspended) await unsuspendUser(u.id); else await suspendUser(u.id);
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, suspended: !u.suspended } : x)));
+      showToast(u.suspended ? "정지를 풀었어요." : "계정을 정지했어요.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "처리하지 못했습니다."), "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   // 입력이 멈춘 뒤 0.3초 후에 찾는다
   useEffect(() => {
@@ -73,10 +93,21 @@ const AdminUsers = () => {
                   </span>
                 </Link>
                 <span className="au-meta">
+                  {u.suspended && <span className="badge au-suspended"><Ban size={12} /> 정지됨</span>}
                   {u.role === "ADMIN" && <span className="badge badge--primary">관리자</span>}
                   <span className={`badge${u.provider === "kakao" ? " badge--lemon" : ""}`}>{u.provider === "kakao" ? "카카오" : "이메일"}</span>
                   <span className="au-books">책 {u.bookCount}</span>
                   <span className="au-date">{u.joinedAt || "-"}</span>
+                  {u.role !== "ADMIN" && (
+                    <button
+                      type="button"
+                      className={`btn btn--sm ${u.suspended ? "btn--secondary" : "btn--danger"}`}
+                      onClick={() => toggleSuspend(u)}
+                      disabled={busyId === u.id}
+                    >
+                      {u.suspended ? <><RotateCcw size={14} /> 정지 해제</> : <><Ban size={14} /> 정지</>}
+                    </button>
+                  )}
                 </span>
               </li>
             ))}

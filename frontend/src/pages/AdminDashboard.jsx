@@ -17,6 +17,8 @@ const AUDIT_LABEL = {
   RESOLVE_REPORT: "신고 처리",
   GENERATE_COVER: "표지 생성",
   GENERATE_COVERS: "표지 일괄 생성",
+  SUSPEND_USER: "계정 정지",
+  UNSUSPEND_USER: "정지 해제",
 };
 
 /** 관리자: 서비스 현황 한눈에 보기 */

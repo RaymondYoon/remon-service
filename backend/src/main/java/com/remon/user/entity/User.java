@@ -57,6 +57,22 @@ public class User {
     @Column(name = "token_version", nullable = false, columnDefinition = "int default 0 not null")
     private int tokenVersion = 0;
 
+    /** 관리자가 정지한 시각 (null = 정상) — 정지된 계정은 로그인할 수 없다 */
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
+    public boolean isSuspended() {
+        return suspendedAt != null;
+    }
+
+    public void suspend() {
+        if (suspendedAt == null) this.suspendedAt = LocalDateTime.now();
+    }
+
+    public void unsuspend() {
+        this.suspendedAt = null;
+    }
+
     public void revokeTokens() {
         this.tokenVersion = this.tokenVersion + 1;
     }

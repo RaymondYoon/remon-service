@@ -45,7 +45,7 @@ public class AdminStatsService {
                 .map(u -> new AdminUserResponse(u.getId(), u.getEmail(), u.getNickname(), Avatar.orDefault(u.getAvatar()),
                         u.getProvider(), u.getRole().name(),
                         u.getCreated_at() == null ? null : u.getCreated_at().toLocalDate().toString(),
-                        bookCounts.getOrDefault(u.getId(), 0L)))
+                        bookCounts.getOrDefault(u.getId(), 0L), u.isSuspended()))
                 .toList();
     }
 

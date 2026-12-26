@@ -20,7 +20,8 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.book.id = :bookId")
     Double findAverageRatingByBookId(@Param("bookId") Long bookId);
 
-    @Query("SELECT r.book.id, AVG(r.rating) FROM Review r WHERE r.book.id IN :bookIds GROUP BY r.book.id")
+    /** [책 id, 평균 별점, 리뷰 수] */
+    @Query("SELECT r.book.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.book.id IN :bookIds GROUP BY r.book.id")
     List<Object[]> findAverageRatingsByBookIds(@Param("bookIds") List<Long> bookIds);
 
     void deleteByBookId(Long bookId);

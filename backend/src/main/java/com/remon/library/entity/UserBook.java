@@ -46,11 +46,20 @@ public class UserBook {
     @Column(nullable = false, updatable = false)
     private LocalDateTime savedAt;
 
+    /** 마지막으로 읽은 시각 (읽기 시작·쪽 저장 때 갱신) — 홈의 "이어서 읽기" 순서 */
+    @Column(name = "last_read_at")
+    private LocalDateTime lastReadAt;
+
+    public void touchRead() {
+        this.lastReadAt = LocalDateTime.now();
+    }
+
     public void updateStatus(ReadingStatus newStatus) {
         this.status = newStatus;
     }
 
     public void updateLastReadPage(int page) {
         this.lastReadPage = page;
+        touchRead();
     }
 }

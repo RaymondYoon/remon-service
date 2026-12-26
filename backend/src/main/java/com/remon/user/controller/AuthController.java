@@ -1,5 +1,7 @@
 package com.remon.user.controller;
 
+import com.remon.exception.BusinessException;
+import com.remon.exception.ErrorCode;
 import com.remon.security.JwtTokenProvider;
 import com.remon.user.dto.AccessTokenResponse;
 import com.remon.user.dto.RefreshRequest;
@@ -54,6 +56,9 @@ public class AuthController {
         RefreshToken refreshToken = refreshTokenService.rotate(request.getRefreshToken());
 
         User user = userService.getByEmail(refreshToken.getEmail());
+        if (user.isSuspended()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED, "이용이 정지된 계정입니다.");
+        }
 
         String newAccessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
         return ResponseEntity.ok(new AccessTokenResponse(newAccessToken, refreshToken.getToken()));

@@ -26,6 +26,7 @@ const FAILED_MESSAGE = "카카오 로그인에 실패했습니다. 다시 시도
 const ERROR_MESSAGES = {
   email_exists: "이미 이메일로 가입된 계정이 있어요. 이메일과 비밀번호로 로그인해 주세요.",
   cancelled: "카카오 로그인을 취소했어요.",
+  suspended: "이용이 정지된 계정입니다.",
   state: "로그인 요청이 만료됐어요. 처음부터 다시 시도해 주세요.",
 };
 

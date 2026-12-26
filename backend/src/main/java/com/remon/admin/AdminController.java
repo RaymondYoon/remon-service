@@ -22,6 +22,20 @@ public class AdminController {
     private final ReviewService reviewService;
     private final AdminStatsService adminStatsService;
     private final AdminAuditService adminAuditService;
+    private final AdminUserService adminUserService;
+
+    /** 계정 정지 — 로그인을 막고 이미 로그인된 기기도 끊는다 (관리자 계정은 정지할 수 없다) */
+    @PostMapping("/users/{id}/suspend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void suspendUser(@PathVariable Long id, Authentication authentication) {
+        adminUserService.suspend(authentication.getName(), id);
+    }
+
+    @DeleteMapping("/users/{id}/suspend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unsuspendUser(@PathVariable Long id, Authentication authentication) {
+        adminUserService.unsuspend(authentication.getName(), id);
+    }
 
     /** 가입자 목록 (최근 가입한 사람부터 200명, keyword = 이메일·닉네임) */
     @GetMapping("/users")

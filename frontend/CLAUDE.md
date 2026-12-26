@@ -55,7 +55,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/edit   → BookEdit.jsx        내 책 고치기 — 표지 다시 만들기·제목·본문·공개 설정 (ProtectedRoute)
 /admin           → AdminDashboard.jsx  관리자 화면 — 가입자·책·생성 실패·신고 현황 (ProtectedRoute + 화면에서 isAdmin 확인)
-/admin/users     → AdminUsers.jsx      관리자 가입자 목록 — 이메일·닉네임 검색 (ProtectedRoute + 화면에서 isAdmin 확인)
+/admin/users     → AdminUsers.jsx      관리자 가입자 목록 — 이메일·닉네임 검색, 계정 정지/해제 (ProtectedRoute + 화면에서 isAdmin 확인)
 /admin/reports   → AdminReports.jsx    관리자 신고 목록 — 신고 수·"목록에서 가려짐" 표시 (ProtectedRoute + 화면에서 isAdmin 확인)
 /mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
@@ -63,7 +63,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /signup          → Signup.jsx          회원가입
 /forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
 /library         → MyLibrary.jsx       내 서재 + "좋아요" 탭(좋아요한 책) (ProtectedRoute)
-/my-books        → MyBooks.jsx         내가 만든 책 목록 (ProtectedRoute)
+/my-books        → MyBooks.jsx         내가 만든 책 목록 + 반응 합계(조회수·좋아요·리뷰) (ProtectedRoute)
 /generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 (ProtectedRoute)
 /writing/:id     → WritingPage.jsx     실시간 집필 화면 — 생성 중인 본문을 SSE 로 표시 (ProtectedRoute)
 /explore         → ExplorePage.jsx     공개 책 탐색 + 작가 팔로우
@@ -181,6 +181,7 @@ src/
 - **서술 시점**: 3인칭(기본) / 1인칭
 - **주인공 성격** 17종, 최대 3개 (다시 누르면 해제)
 - 분량은 6000자 내외로 고정 (서버 프롬프트)
+- 입력은 localStorage `remon_generate_draft_{userId}` 에 임시 저장(이어 쓰기 제외) — 불러올 때 지금 고를 수 있는 값만 받는다. 제출하면 지운다
 - 제출 후 `startGeneration(bookId)` → `/writing/:id` 로 이동해 써지는 과정을 표시. 다른 페이지로 가도 `BookGenerationContext` 가 이어받아 토스트로 표시 (완료 판정은 상태 폴링 기준)
 
 ---

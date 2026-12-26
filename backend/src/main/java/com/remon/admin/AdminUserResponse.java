@@ -9,5 +9,6 @@ public record AdminUserResponse(
         String provider,   // local(이메일) / kakao
         String role,
         String joinedAt,   // yyyy-MM-dd (기록이 없는 예전 계정은 null)
-        long bookCount) {
+        long bookCount,
+        boolean suspended) {
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  Search, Sparkles, ArrowRight, Flame, TrendingUp, Hash, PenLine, ImageIcon, Star, Eye, CloudOff, X,
+  Search, Sparkles, ArrowRight, BookOpen, Flame, TrendingUp, Hash, PenLine, ImageIcon, Star, Eye, CloudOff, X,
 } from "lucide-react";
 import BookList from "../components/BookList";
 import BentoCard from "../components/ui/BentoCard";
@@ -11,7 +11,7 @@ import EmptyState from "../components/ui/EmptyState";
 import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import DefaultCover, { GENRE_KEYS } from "../components/DefaultCover";
 import useInfiniteBooks from "../hooks/useInfiniteBooks";
-import { getMyReadingBookIds, getBooksCursor } from "../api/bookApi";
+import { getMyReadingBookIds, getBooksCursor, getMyLibrary } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { GENRES } from "../components/generate/generateOptions";
 import { isLoggedIn } from "../utils/auth";
@@ -101,6 +101,7 @@ const Home = () => {
   const [featured, setFeatured] = useState(null);
   const [popular, setPopular] = useState([]);
   const [lemon, setLemon] = useState(null);
+  const [continueBook, setContinueBook] = useState(null);
   const sentinelRef = useRef(null);
   const listRef = useRef(null);
   const isFirstMount = useRef(true);
@@ -118,6 +119,15 @@ const Home = () => {
       .catch(() => {});
     getLemonInfo()
       .then((res) => setLemon(res.data))
+      .catch(() => {});
+    // 읽던 책 중 가장 최근에 읽은 것 (읽은 시각이 없는 예전 기록은 담은 시각으로)
+    getMyLibrary()
+      .then((res) => {
+        const reading = (Array.isArray(res.data) ? res.data : []).filter((b) => b.status === "READING");
+        const when = (b) => new Date(b.lastReadAt || b.savedAt || 0).getTime();
+        reading.sort((a, b) => when(b) - when(a));
+        setContinueBook(reading[0] ?? null);
+      })
       .catch(() => {});
   }, [loggedIn]);
 
@@ -312,6 +322,21 @@ const Home = () => {
           </BentoCard>
         </Reveal>
       </section>
+
+      {continueBook && (
+        <Link
+          to={`/book/${continueBook.bookId}/read`}
+          state={{ from: "/", lastReadPage: continueBook.lastReadPage ?? 0 }}
+          className="card home-continue"
+        >
+          <span className="home-continue-icon"><BookOpen size={18} /></span>
+          <span className="home-continue-text">
+            <span className="home-continue-label">읽던 책 이어서 읽기</span>
+            <span className="home-continue-title">{continueBook.title}</span>
+          </span>
+          <ArrowRight size={18} className="home-continue-arrow" aria-hidden="true" />
+        </Link>
+      )}
 
       {/* ── 전체 목록 ── */}
       <section ref={listRef} className="home-list" aria-labelledby="home-list-title">

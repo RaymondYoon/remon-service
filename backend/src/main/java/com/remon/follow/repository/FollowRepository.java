@@ -21,6 +21,9 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     long countByFollowerId(Long userId);
 
+    @Query("SELECT f.follower.id FROM Follow f WHERE f.following.id = :followingId ORDER BY f.id DESC")
+    List<Long> findFollowerIds(@Param("followingId") Long followingId, org.springframework.data.domain.Limit limit);
+
     @Query("SELECT f.following.id FROM Follow f WHERE f.follower.id = :followerId")
     List<Long> findFollowingIds(@Param("followerId") Long followerId);
 
