@@ -36,8 +36,13 @@ class AccountDeletionServiceTest {
     }
 
     private Book book(User author, String title) {
+        return book(author, title, null);
+    }
+
+    private Book book(User author, String title, Book parent) {
         return bookRepository.save(Book.builder().title(title).author(author.getNickname())
-                .publishedBy(author.getId()).isAiGenerated(true).status(BookStatus.DONE).price(0.0).build());
+                .publishedBy(author.getId()).isAiGenerated(true).status(BookStatus.DONE).price(0.0)
+                .parentBookId(parent == null ? null : parent.getId()).build());
     }
 
     @Test
@@ -59,9 +64,37 @@ class AccountDeletionServiceTest {
 
         assertThat(userRepository.findByEmail("leaver@test.com")).isEmpty();
         assertThat(bookRepository.findById(mine.getId())).isEmpty();
-        assertThat(reviewRepository.count()).isZero();
-        assertThat(followRepository.count()).isZero();
+        assertThat(reviewRepository.existsByBookIdAndUserId(others.getId(), leaver.getId())).isFalse();
+        assertThat(followRepository.existsByFollowerIdAndFollowingId(other.getId(), leaver.getId())).isFalse();
+        assertThat(followRepository.existsByFollowerIdAndFollowingId(leaver.getId(), other.getId())).isFalse();
         assertThat(userRepository.findByEmail("other@test.com")).isPresent();
         assertThat(bookRepository.findById(others.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("다른 사람이 이어 쓴 책은 '탈퇴한 사용자' 이름으로 남고, 나머지 내 책은 지워진다")
+    void delete_이어쓴책은_남긴다() {
+        User leaver = user("leaver2@test.com", "떠나는사람2");
+        User other = user("other2@test.com", "남는사람2");
+        Book first = book(leaver, "1편");                // 내 책 → 내가 이어 씀 → 남이 이어 씀: 남는다
+        Book second = book(leaver, "2편", first);         // 남이 이어 쓴 내 책: 남는다
+        Book third = book(other, "3편", second);          // 남의 책
+        Book tail = book(leaver, "4편", third);           // 남의 책을 내가 이어 쓴 마지막 편: 지워진다
+        Book alone = book(leaver, "혼자 쓴 책");           // 이어 쓴 사람이 없는 책: 지워진다
+        entityManager.flush();
+
+        accountDeletionService.delete("leaver2@test.com");
+        entityManager.flush();
+        entityManager.clear();
+
+        Book keptFirst = bookRepository.findById(first.getId()).orElseThrow();
+        Book keptSecond = bookRepository.findById(second.getId()).orElseThrow();
+        assertThat(keptFirst.getAuthor()).isEqualTo("탈퇴한 사용자");
+        assertThat(keptFirst.getPublishedBy()).isNull();
+        assertThat(keptSecond.getParentBookId()).isEqualTo(first.getId());
+        assertThat(bookRepository.findById(third.getId()).orElseThrow().getParentBookId()).isEqualTo(second.getId());
+        assertThat(bookRepository.findById(tail.getId())).isEmpty();
+        assertThat(bookRepository.findById(alone.getId())).isEmpty();
+        assertThat(userRepository.findByEmail("leaver2@test.com")).isEmpty();
     }
 }

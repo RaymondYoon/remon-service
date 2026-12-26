@@ -111,7 +111,7 @@ const MyPage = () => {
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm("정말 탈퇴하시겠어요? 내가 만든 책과 리뷰, 서재, 팔로우까지 모두 삭제되며 되돌릴 수 없습니다.")) return;
+    if (!window.confirm("정말 탈퇴하시겠어요? 내가 만든 책과 리뷰, 서재, 팔로우까지 모두 삭제되며 되돌릴 수 없습니다.\n(다른 사람이 다음 편을 이어 쓴 책은 '탈퇴한 사용자' 이름으로 남습니다.)")) return;
     try {
       await deleteAccount();
       clearAuth();

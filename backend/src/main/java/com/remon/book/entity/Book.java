@@ -78,6 +78,12 @@ public class Book {
         if (newContent != null) this.content = newContent;
     }
 
+    /** 작가가 탈퇴했지만 남겨 두는 책 — 이름을 바꾸고 계정과의 연결을 끊는다 */
+    public void orphan(String authorLabel) {
+        this.author = authorLabel;
+        this.publishedBy = null;
+    }
+
     public void changeVisibility(boolean isPublic) {
         this.isPublic = isPublic;
     }

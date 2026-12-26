@@ -131,7 +131,7 @@ com.remon/
 | GET | `/api/users/me/lemon` | 내 레몬 잔량 + 오늘 사용 횟수 | 필요 |
 | PATCH | `/api/users/me/nickname` | 닉네임 변경 | 필요 |
 | PATCH | `/api/users/me/avatar` | 프로필 캐릭터 변경 `{ "avatar": "cat" }` — `user.entity.Avatar` 의 키만 허용 (웹 `components/Avatar.jsx` 와 같은 키) | 필요 |
-| DELETE | `/api/users/me` | 계정 삭제 — `AccountDeletionService`: 내가 만든 책과 리뷰·팔로우·알림·좋아요·신고·숨김·서재·레몬·토큰까지 한 트랜잭션에서 삭제 | 필요 |
+| DELETE | `/api/users/me` | 계정 삭제 — `AccountDeletionService`: 내가 만든 책과 리뷰·팔로우·알림·좋아요·신고·숨김·서재·레몬·토큰까지 한 트랜잭션에서 삭제. 단, 다른 사람이 다음 편을 쓴 공개 책은 작가 이름을 "탈퇴한 사용자"로 바꿔 남긴다(`publishedBy` NULL — `BookService.deleteAllBooksOf`) | 필요 |
 
 ### 책 (`/api/books`)
 | Method | Endpoint | 설명 | Auth |

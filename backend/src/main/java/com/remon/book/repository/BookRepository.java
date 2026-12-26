@@ -93,6 +93,12 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             + " AND b.status = :doneStatus ORDER BY b.id ASC")
     List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
+    /** [앞 편 id, 다음 편 id, 다음 편을 쓴 사람] — 주어진 책들을 이어 쓴 완성된 다음 편 */
+    @Query("SELECT b.parentBookId, b.id, b.publishedBy FROM Book b"
+            + " WHERE b.parentBookId IN :parentIds AND b.status = :doneStatus")
+    List<Object[]> findSequelLinks(@Param("parentIds") Collection<Long> parentIds,
+                                   @Param("doneStatus") BookStatus doneStatus);
+
     /** 앞 편이 삭제될 때 다음 편들을 독립된 책으로 돌린다 */
     @Modifying
     @Transactional

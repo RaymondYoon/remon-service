@@ -222,10 +222,48 @@ public class BookService {
         deleteWithRelations(book);
     }
 
-    /** 한 사람이 만든 책을 모두 삭제 — 회원 탈퇴용 (만드는 중인 책도 포함) */
+    /** 탈퇴한 사람의 책 중 남겨 두는 책에 붙는 작가 이름 */
+    public static final String WITHDRAWN_AUTHOR = "탈퇴한 사용자";
+
+    /**
+     * 회원 탈퇴 시 그 사람이 만든 책 정리 (만드는 중인 책도 포함).
+     * 다른 사람이 다음 편을 쓴 공개 책은 시리즈가 끊기지 않게 남긴다 — 작가 이름을 "탈퇴한 사용자"로 바꾸고 계정과의 연결을 끊는다.
+     * (내 책 A → 내 책 B → 남의 책 C 처럼 이어진 경우 A·B 를 모두 남긴다) 나머지 책은 삭제한다.
+     */
     @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
     public void deleteAllBooksOf(Long userId) {
-        bookRepository.findByPublishedBy(userId).forEach(this::deleteWithRelations);
+        List<Book> books = bookRepository.findByPublishedBy(userId);
+        if (books.isEmpty()) return;
+        Set<Long> kept = booksToKeep(books, userId);
+        for (Book book : books) {
+            if (kept.contains(book.getId())) {
+                book.orphan(WITHDRAWN_AUTHOR);
+            } else {
+                deleteWithRelations(book);
+            }
+        }
+    }
+
+    /** 남길 책: 공개·완성된 책 중, 다른 사람이 쓴 다음 편이 있거나 남기기로 한 내 책이 다음 편인 것 */
+    private Set<Long> booksToKeep(List<Book> books, Long userId) {
+        Map<Long, Book> mine = books.stream()
+                .filter(b -> b.isPublic() && b.getStatus() == BookStatus.DONE)
+                .collect(Collectors.toMap(Book::getId, b -> b));
+        Set<Long> kept = new java.util.HashSet<>();
+        if (mine.isEmpty()) return kept;
+        List<Object[]> links = bookRepository.findSequelLinks(mine.keySet(), BookStatus.DONE);
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Object[] link : links) {
+                Long parentId = (Long) link[0];
+                Long childId = (Long) link[1];
+                Long childAuthor = (Long) link[2];
+                boolean childStays = !userId.equals(childAuthor) || kept.contains(childId);
+                if (childStays && kept.add(parentId)) changed = true;
+            }
+        }
+        return kept;
     }
 
     /**

@@ -22,7 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원 탈퇴 — 계정과 그 계정이 남긴 것을 한 트랜잭션에서 모두 지운다.
+ * 회원 탈퇴 — 계정과 그 계정이 남긴 것을 한 트랜잭션에서 모두 지운다
+ * (다른 사람이 다음 편을 쓴 공개 책만 "탈퇴한 사용자" 이름으로 남긴다 — BookService.deleteAllBooksOf).
  * (리뷰·팔로우는 user 를 외래 키로 가리켜서, 먼저 지우지 않으면 계정 삭제가 DB 에서 거부된다.
  *  중간에 실패하면 로그인 토큰을 포함해 아무것도 지워지지 않는다)
  */
@@ -54,6 +55,7 @@ public class AccountDeletionService {
         Long userId = user.getId();
 
         // 내가 만든 책 (책에 달린 리뷰·서재·좋아요·알림, 표지 그림 포함)
+        // — 다른 사람이 이어 쓴 책만 "탈퇴한 사용자" 이름으로 남는다
         bookService.deleteAllBooksOf(userId);
 
         // 내가 남의 책·사람에게 남긴 것
