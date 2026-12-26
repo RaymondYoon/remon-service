@@ -7,7 +7,7 @@ import Avatar, { AVATARS, DEFAULT_AVATAR } from "../components/Avatar";
 import { deleteAccount } from "../api/bookApi";
 import { getFollowers, getFollowing } from "../api/followApi";
 import { useToast } from "../hooks/useToast";
-import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings, Download, Flag } from "lucide-react";
+import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings, Download, Flag, EyeOff } from "lucide-react";
 import LemonTree from "../components/LemonTree";
 import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
@@ -232,6 +232,9 @@ const MyPage = () => {
                 <Flag size={15} /> 신고 목록
               </Link>
             )}
+            <Link to="/mypage/safety" className="btn btn--secondary btn--sm">
+              <EyeOff size={15} /> 신고 · 숨김 관리
+            </Link>
             {showInstall && (
               <button type="button" className="btn btn--secondary btn--sm" onClick={handleInstall}>
                 <Download size={15} /> 앱으로 설치

@@ -56,7 +56,7 @@ class BookControllerResponseTest {
     @DisplayName("GET /api/books/cursor → { books, nextCursor, hasMore }, 목록에는 content 없음, aiGenerated 키 유지")
     void cursor_응답_키() throws Exception {
         BookSummaryResponse book = BookSummaryResponse.builder().id(5L).title("t").isAiGenerated(true).build();
-        when(bookService.getBooksCursor(any(), any(), anyInt(), any()))
+        when(bookService.getBooksCursor(any(), any(), anyInt(), any(), any()))
                 .thenReturn(new BookCursorResponse(List.of(book), 5L, true));
 
         mockMvc.perform(get("/api/books/cursor"))

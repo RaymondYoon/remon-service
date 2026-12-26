@@ -31,6 +31,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 목록 조회 ──────────────────────────────────────────────────────────
 
+    /** [id, title] — 목록에 보이는(공개·완성) 책만 */
+    @Query("SELECT b.id, b.title FROM Book b WHERE b.id IN :ids AND " + VISIBLE)
+    List<Object[]> findListedTitles(@Param("ids") Collection<Long> ids, @Param("doneStatus") BookStatus doneStatus);
+
     @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD + " ORDER BY b.id DESC")
     List<Book> findVisibleBooks(@Param("keyword") String keyword,
                                 @Param("doneStatus") BookStatus doneStatus,

@@ -48,6 +48,14 @@
   white-space: nowrap;
 }
 
+.rp-next {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  word-break: keep-all;
+}
+
 .rp-reasons {
   display: flex;
   flex-direction: column;

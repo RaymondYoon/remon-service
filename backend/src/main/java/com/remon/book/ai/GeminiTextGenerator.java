@@ -76,6 +76,10 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     /** gemini-3.5-flash-lite 는 사고(thinking) 토큰도 출력 한도에 포함되므로 6000자 본문 + 사고 과정이 들어갈 만큼 여유를 둔다 */
     private static final int MAX_OUTPUT_TOKENS = 16_384;
 
+    /** 표지 장면 설명은 2~3문장이지만 사고 토큰도 한도에 들어가므로 넉넉히 */
+    private static final int COVER_BRIEF_MAX_TOKENS = 2_048;
+    private static final int COVER_BRIEF_MAX_LENGTH = 600;
+
     public GeminiTextGenerator(@Value("${gemini.timeout-ms:120000}") int readTimeoutMs) {
         // 타임아웃이 없으면 응답이 멈춘 요청이 생성 스레드(최대 5개)를 영원히 점유한다
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -149,6 +153,28 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             }
         }
         throw new RuntimeException("Gemini API 재시도 횟수 초과");
+    }
+
+    /** 표지 장면 설명 — 실패해도 표지는 본문 앞부분으로 그릴 수 있으므로 예외를 던지지 않고 null */
+    @Override
+    public String describeCover(String title, String content) {
+        if (content == null || content.isBlank()) return null;
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("x-goog-api-key", apiKey);
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(userTurn(StoryPrompts.coverBrief(title, content))),
+                    "generationConfig", Map.of("maxOutputTokens", COVER_BRIEF_MAX_TOKENS));
+            String responseBody = restTemplate.postForEntity(apiUrl, new HttpEntity<>(body, headers), String.class).getBody();
+            String brief = objectMapper.readTree(responseBody)
+                    .path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("").strip();
+            if (brief.isEmpty()) return null;
+            return brief.length() > COVER_BRIEF_MAX_LENGTH ? brief.substring(0, COVER_BRIEF_MAX_LENGTH) : brief;
+        } catch (Exception e) {
+            log.warn("표지 장면 설명 생성 실패 (본문 앞부분으로 대신함) - message: {}", e.getMessage());
+            return null;
+        }
     }
 
     // ── 스트리밍 생성 ──────────────────────────────────────────────────────

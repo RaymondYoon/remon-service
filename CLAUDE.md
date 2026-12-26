@@ -108,7 +108,7 @@ remon-service/
 ### 책 생성
 - **입력 옵션**: 키워드(최대 4) · 장르 9종 · 분위기 10종(최대 2) · 결말(해피/새드/열린) · 주인공(최대 3명) · 성격 17종(최대 3) · 서술 시점(1/3인칭) · 한 줄 시놉시스 · 조연(최대 4명)
 - **본문**: Gemini 3.5 Flash-Lite, 6000자 내외 — 장면 1~3 / 4~5 / 6~7 세 번에 나누어 써서 이어 붙임(`gemini.parts`), 짧으면 한 번 보강, 서사구조·Showing>Telling·오감 묘사·CoT 구상, 장르별 제목 가이드, `[TITLE]`/`[CONTENT]` 구분자 파싱
-- **표지**: OpenAI 이미지 모델(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 장르별 색 + 제목 기본 표지(`DefaultCover`) / 관리자 일괄 생성 API
+- **표지**: 본문에서 뽑은 장면 설명(주인공 성별·겉모습) → OpenAI 이미지 모델(Studio Ghibli 스타일) → Cloudinary CDN, 실패해도 책은 완성 / 표지 없으면 장르별 색 + 제목 기본 표지(`DefaultCover`) / 관리자 일괄 생성 API
 - **파이프라인**: `PENDING` → (트랜잭션 커밋 후) `GENERATING`(텍스트 → 표지) → `DONE`, 실패 시 `FAILED` + 레몬 자동 환불, 15분 넘게 멈춘 작업 자동 복구
 - **진행 표시**: 웹은 실시간 집필 화면(`/writing/:id`) — SSE(`GET /api/books/{id}/stream`)로 본문이 써지는 과정을 그대로 표시, 다른 페이지로 가도 전역 `BookGenerationContext` 가 이어받아 토스트로 표시. 완료 판정은 상태 API 폴링(`step` TEXT/IMAGE/DONE/FAILED)이 기준, 완료 시 `BOOK_GENERATED` 알림 (앱은 만들기 화면 안에서 같은 스트림을 표시)
 
@@ -136,6 +136,8 @@ remon-service/
 - 탐색(장르 필터) · 피드(팔로잉 작가) · 작가 프로필 · 팔로우 · 별점 리뷰(1인 1개, 내 책에는 불가) · 공유 · 조회수(같은 사용자/IP 24시간 1회 집계)
 - 알림: REVIEW / FOLLOW / BOOK_GENERATED / SEQUEL, 헤더 뱃지 + 드롭다운
 - 좋아요(책 상세 하트, 홈 "좋아요순") · 신고(책·리뷰 → 관리자 `/admin/reports`) — 웹
+- 작가 숨기기(숨긴 작가의 책·리뷰가 목록에서 빠짐) · 신고/숨김 관리 화면(`/mypage/safety`) — 웹
+- 목록 카드에 "「앞 편」 다음 이야기" 표시, 표지는 Cloudinary 변환 주소로 줄여서 불러온다(`utils/cover.js`)
 - 공유 미리보기: 메신저에 책 링크를 붙이면 책 제목·소개·표지가 뜬다 (`frontend/vercel.json` → 백엔드 `/share/book/{id}`)
 
 ### 계정 · 보안
@@ -148,7 +150,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V10) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V11) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 다크모드(CSS 변수), 에디토리얼 디자인(벤토 카드·유리 헤더·모바일 하단 탭바·스크롤 등장 모션), React.lazy 코드 스플리팅, SEO 메타 태그
@@ -205,6 +207,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] Swagger 운영 비공개 (`SWAGGER_ENABLED=true` 로 열 수 있음)
 - [x] 시리즈 한눈에 보기 · 내 책 고치기/비공개 (웹) / [ ] 앱에도 적용
 - [x] 공유 미리보기 · 표지 다시 만들기 · 좋아요 · 신고 (웹) / [ ] 앱에도 적용
+- [x] 작가 숨기기 · 내 신고 내역 (웹) / [ ] 앱에도 적용
 - [ ] 비밀번호 찾기 (메일 발송 설정이 먼저 필요)
 - [ ] 보안 남은 것: 토큰 평문 저장
 - [ ] 웹·앱 공용 상수·API 패키지 (현재 CRA·Metro 빌드 구조상 보류 — 워크스페이스 구성 필요)

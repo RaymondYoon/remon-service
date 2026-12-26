@@ -66,6 +66,42 @@ public class ReportService {
         return result;
     }
 
+    /** 내가 한 신고 내역 (최근 것부터) */
+    @Transactional(readOnly = true)
+    public List<MyReportResponse> getMyReports(String email) {
+        User reporter = userRepository.getByEmail(email);
+        List<MyReportResponse> result = new ArrayList<>();
+        for (Report report : reportRepository.findByReporterIdOrderByIdDesc(reporter.getId(), LIST_LIMIT)) {
+            Long bookId = null;
+            String title = null;
+            String excerpt = null;
+            String author = null;
+            Long authorId = null;
+            if (report.getTargetType() == ReportTargetType.BOOK) {
+                Book book = bookRepository.findById(report.getTargetId()).orElse(null);
+                if (book != null) {
+                    bookId = book.getId();
+                    title = book.getTitle();
+                    author = book.getAuthor();
+                    authorId = book.getPublishedBy();
+                }
+            } else {
+                Review review = reviewRepository.findById(report.getTargetId()).orElse(null);
+                if (review != null) {
+                    bookId = review.getBook().getId();
+                    title = review.getBook().getTitle();
+                    excerpt = excerpt(review.getContent());
+                    author = review.getUser().getNickname();
+                    authorId = review.getUser().getId();
+                }
+            }
+            result.add(new MyReportResponse(report.getId(), report.getTargetType().name(), bookId, title, excerpt,
+                    author, authorId, report.getReason().name(), report.getStatus().name(),
+                    report.getCreatedAt().toLocalDate().toString()));
+        }
+        return result;
+    }
+
     /** 신고 처리 완료 (관리자) — 같은 대상에 들어온 다른 신고도 함께 닫는다 */
     public void resolve(Long reportId) {
         Report report = reportRepository.findById(reportId)

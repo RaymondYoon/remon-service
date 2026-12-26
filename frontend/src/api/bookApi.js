@@ -141,6 +141,11 @@ export const reportContent = async (data) => {
   return await axiosInstance.post("/api/reports", data);
 };
 
+// 내가 한 신고 내역 (인증 필요)
+export const getMyReports = async () => {
+  return await axiosInstance.get("/api/reports/my");
+};
+
 // 어드민 전용 — 처리 전 신고 목록 / 처리 완료
 export const getReports = async () => {
   return await axiosInstance.get("/api/admin/reports");

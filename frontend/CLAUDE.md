@@ -48,6 +48,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/edit   → BookEdit.jsx        내 책 고치기 — 표지 다시 만들기·제목·본문·공개 설정 (ProtectedRoute)
 /admin/reports   → AdminReports.jsx    관리자 신고 목록 (ProtectedRoute + 화면에서 isAdmin 확인)
+/mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지)
 /login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
 /signup          → Signup.jsx          회원가입
@@ -73,6 +74,7 @@ src/
 │   ├── bookStream.js       — 생성 스트림 구독 (fetch + ReadableStream — EventSource 는 Authorization 헤더를 못 보냄)
 │   ├── userApi.js          — 로그인/회원가입/프로필/레몬/닉네임/계정삭제
 │   ├── followApi.js        — 팔로우/언팔로우/목록
+│   ├── blockApi.js         — 작가 숨기기/해제/숨긴 목록
 │   ├── reviewApi.js        — 리뷰 작성/목록/삭제
 │   └── notificationApi.js  — 알림 목록/읽음 처리/미읽음 수
 ├── components/
@@ -114,6 +116,7 @@ src/
 │   └── global.css          — 공통 프리미티브 (.page, .btn, .chip, .bento, .seg, .input, .state, .skeleton, .reveal …)
 └── utils/
     ├── format.js           — formatCount, readingMinutes(500자/분), splitParagraphs
+    ├── cover.js            — `coverUrl(url, 폭)` 표지를 필요한 크기로 줄인 Cloudinary 주소 — 표지 `<img>` 는 원본 주소를 그대로 쓰지 않는다
     ├── auth.js             — 토큰/유저 저장·조회, JWT 만료 확인
     ├── installPrompt.js    — 홈 화면 앱 설치(설치 신호 보관, `index.js` 에서 먼저 불러옴) — 아이콘·이름은 `public/manifest.json`
     ├── sseParser.js        — SSE 텍스트 조각 → 이벤트 파서

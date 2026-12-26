@@ -29,11 +29,14 @@ public class UserService {
     private final BookRepository bookRepository;
     private final com.remon.like.BookLikeRepository bookLikeRepository;
     private final com.remon.report.ReportRepository reportRepository;
+    private final com.remon.block.UserBlockRepository userBlockRepository;
 
     public UserService(UserRepository userRepository, BCryptPasswordEncoder bCryptPasswordEncoder,
                        UserBookRepository userBookRepository, BookRepository bookRepository,
                        com.remon.like.BookLikeRepository bookLikeRepository,
-                       com.remon.report.ReportRepository reportRepository){
+                       com.remon.report.ReportRepository reportRepository,
+                       com.remon.block.UserBlockRepository userBlockRepository){
+        this.userBlockRepository = userBlockRepository;
         this.bookLikeRepository = bookLikeRepository;
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
@@ -164,6 +167,7 @@ public class UserService {
         bookRepository.decrementLikeCountsOf(user.getId());
         bookLikeRepository.deleteByUserId(user.getId());
         reportRepository.deleteByReporterId(user.getId());
+        userBlockRepository.deleteByUserId(user.getId());
         userRepository.delete(user);
         log.info("회원 탈퇴 완료: {}", MaskingUtil.maskEmail(email));
     }

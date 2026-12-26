@@ -1,8 +1,9 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Check, Eye, Heart, Star, Loader, CircleAlert } from "lucide-react";
+import { Check, CornerDownRight, Eye, Heart, Star, Loader, CircleAlert } from "lucide-react";
 import DefaultCover from "./DefaultCover";
 import { formatCount } from "../utils/format";
+import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import "./BookCard.css";
 
 const STATUS_LABEL = {
@@ -42,7 +43,7 @@ const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAut
         <div className="book-cover">
           {book.coverImageUrl ? (
             <img
-              src={book.coverImageUrl}
+              src={coverUrl(book.coverImageUrl, COVER_WIDTH.card)}
               alt=""
               className="book-cover-img"
               loading="lazy"
@@ -68,6 +69,14 @@ const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAut
 
         <div className="book-info">
           <h3 className="book-title">{book.title}</h3>
+          {book.parentBookId && (
+            <span className="book-sequel" title={book.parentTitle ? `「${book.parentTitle}」에서 이어지는 이야기` : "이어 쓴 이야기"}>
+              <CornerDownRight size={12} aria-hidden="true" />
+              <span className="book-sequel-text">
+                {book.parentTitle ? `「${book.parentTitle}」 다음 이야기` : "이어 쓴 이야기"}
+              </span>
+            </span>
+          )}
           {showAuthor && authorName && (
             book.publishedBy ? (
               <span

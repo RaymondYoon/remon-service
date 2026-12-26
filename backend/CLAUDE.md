@@ -64,7 +64,8 @@ com.remon/
 ├── follow/             — 팔로우/언팔로우, 팔로워·팔로잉 목록
 ├── lemon/              — 레몬 시스템 (하루 2개 충전 — 서비스 시간대 자정 기준, 책 생성 시 소모)
 ├── like/               — 책 좋아요 (BookLike, LikeService, LikeController) — 수는 book.like_count 에 함께 둔다
-├── report/             — 책·리뷰 신고, 관리자 신고 목록·처리
+├── report/             — 책·리뷰 신고, 내 신고 내역, 관리자 신고 목록·처리
+├── block/              — 작가 숨기기 (UserBlock, BlockService, BlockController) — 목록에서 빼는 일은 BookService·ReviewService 가 UserBlockRepository 로 한다
 ├── share/              — 공유 미리보기 HTML (ShareController — 메신저 미리보기 봇용 og 태그)
 ├── library/            — 내 서재 (사용자-책 관계, 독서 상태 추적)
 ├── logging/            — 로그 마스킹 처리 (MaskingMessageConverter, MaskingUtil)
@@ -97,6 +98,7 @@ com.remon/
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
 | `book_likes` | id, book_id, user_id, created_at | UNIQUE(book_id, user_id) — V10. 책의 `like_count`(V10)와 함께 바뀐다 |
 | `reports` | id, reporter_id, target_type(BOOK/REVIEW), target_id, reason, detail, status(OPEN/RESOLVED), created_at, resolved_at | UNIQUE(reporter_id, target_type, target_id) — V10 |
+| `user_blocks` | id, blocker_id, blocked_id, created_at | UNIQUE(blocker_id, blocked_id) — V11. blocker 에게 blocked 의 책·리뷰를 보여 주지 않는다 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -173,6 +175,9 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | POST | `/api/reports` | 책·리뷰 신고 `{ targetType: BOOK\|REVIEW, targetId, reason, detail }` (201) — reason: INAPPROPRIATE/HATE/SPAM/COPYRIGHT/OTHER, 같은 대상 두 번은 400 | 필요 |
+| GET | `/api/reports/my` | 내가 한 신고 내역 (status OPEN/RESOLVED, 대상이 지워졌으면 제목 null) | 필요 |
+| GET | `/api/blocks` | 내가 숨긴 작가 목록 `[{ userId, nickname, avatar, blockedAt }]` | 필요 |
+| POST · DELETE | `/api/blocks/{userId}` | 작가 숨기기 / 해제 (204, 여러 번 눌러도 한 번만) — 숨기면 팔로우도 끊는다. 책 목록(`/api/books`, `cursor`, `explore`, `feed`, `sequels`)과 리뷰 목록에서 빠진다(쪽을 읽은 뒤 빼므로 쪽이 덜 찰 수 있음). 상세 주소로는 열린다 | 필요 |
 | GET | `/api/admin/reports` | 처리 전 신고 목록 (대상이 지워진 신고는 자동으로 닫힘) | 필요 (ADMIN) |
 | PATCH | `/api/admin/reports/{id}/resolve` | 처리 완료 — 같은 대상의 다른 신고도 함께 닫는다 (204) | 필요 (ADMIN) |
 | GET | `/share/book/{id}` | 공유 미리보기 HTML(og 태그). 웹의 `/book/:id` 중 미리보기 봇 요청만 `frontend/vercel.json` 이 여기로 넘긴다. 비공개·미완성·없는 책은 기본 안내 | 불필요 |
@@ -271,6 +276,8 @@ Authorization: Bearer <token>
   - 스트림에는 `step: REVISE` + `reset` 후 다시 쓴 본문이 흘러간다 (화면 문구 "이야기를 더 풍성하게 다듬고 있어요")
   - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
+- 표지 장면 설명: 그리기 전에 `StoryTextGenerator.describeCover`(Gemini, 문구는 `StoryPrompts.coverBrief`)로 주인공 성별·나이대·겉모습·배경을 영어 2~3문장으로 뽑아 그림 요청에 쓴다 — 본문 앞부분만 보고 그리면 주인공 성별이 바뀌던 문제 대응. 실패하면 본문 앞 700자
+- 목록 응답(`BookSummaryResponse`)의 `parentTitle` — 이어 쓴 책의 앞 편 제목(공개·완성된 앞 편만, 한 번에 조회)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
 - **이어 쓰기**: 요청에 `parentBookId` 를 넣으면 그 책의 다음 편으로 만든다 — 앞 편은 DONE 이고 공개(또는 내 책)여야 하며(아니면 400, 레몬 차감 전 확인), 앞 편 제목·본문(최대 8000자, 넘으면 뒷부분)을 `StoryPrompt.withPrevious` 로 프롬프트에 싣는다. 완성되면 앞 편 작가에게 `SEQUEL` 알림(본인이 이어 쓴 경우 제외). 앞 편 삭제 시 `detachSequels` 로 연결만 끊는다

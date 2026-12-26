@@ -9,6 +9,31 @@ import java.util.stream.Collectors;
  */
 final class StoryPrompts {
 
+    /** 표지 장면 설명에 넘기는 본문 길이 — 주인공 소개가 끝나는 앞부분과 결말 직전 분위기 정도면 충분하다 */
+    private static final int COVER_SOURCE_LENGTH = 3000;
+
+    /** 표지 그림용 장면 설명 요청 (영어 2~3문장) */
+    static String coverBrief(String title, String content) {
+        String source = content.length() > COVER_SOURCE_LENGTH ? content.substring(0, COVER_SOURCE_LENGTH) : content;
+        return """
+                아래 한국어 단편소설의 표지 그림을 그릴 화가에게 줄 설명을 영어로 써라.
+
+                규칙:
+                - 2~3문장, 영어로만. 설명 외의 말(인사, 머리말, 따옴표)은 쓰지 마라.
+                - 첫 문장: 주인공의 성별(man / woman / boy / girl 중 하나로 분명히), 나이대, 머리 모양과 옷차림.
+                  성별은 본문의 호칭(그/그녀, 형·오빠·누나·언니, 씨, 아들·딸 등)과 이름, 묘사를 근거로 정한다.
+                  본문으로 성별을 알 수 없으면 사람을 넣지 말고 이야기를 상징하는 사물이나 풍경을 묘사한다.
+                - 주인공이 둘이면 두 사람 모두 성별을 분명히 적는다.
+                - 나머지 문장: 이야기를 대표하는 장소와 분위기(시간대, 빛, 날씨).
+                - 글자, 제목, 대사는 넣지 마라.
+
+                제목: %s
+
+                본문:
+                %s
+                """.formatted(title, source);
+    }
+
     private StoryPrompts() { }
 
     /**

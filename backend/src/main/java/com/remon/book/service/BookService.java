@@ -15,6 +15,7 @@ import com.remon.book.dto.UpdateBookRequest;
 import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
 import com.remon.book.repository.BookRepository;
+import com.remon.block.UserBlockRepository;
 import com.remon.follow.repository.FollowRepository;
 import com.remon.lemon.service.LemonService;
 import com.remon.like.BookLikeRepository;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,6 +60,7 @@ public class BookService {
     private final ViewCountGuard viewCountGuard;
     private final GenerationProgressHub progressHub;
     private final BookLikeRepository bookLikeRepository;
+    private final UserBlockRepository userBlockRepository;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
@@ -65,7 +68,8 @@ public class BookService {
                        ReviewRepository reviewRepository, NotificationRepository notificationRepository,
                        LemonService lemonService, BookGenerationTask bookGenerationTask,
                        BusinessTime businessTime, ViewCountGuard viewCountGuard,
-                       GenerationProgressHub progressHub, BookLikeRepository bookLikeRepository) {
+                       GenerationProgressHub progressHub, BookLikeRepository bookLikeRepository,
+                       UserBlockRepository userBlockRepository) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -79,6 +83,7 @@ public class BookService {
         this.viewCountGuard         = viewCountGuard;
         this.progressHub            = progressHub;
         this.bookLikeRepository     = bookLikeRepository;
+        this.userBlockRepository    = userBlockRepository;
     }
 
     public BookResponse createBook(BookRequest request){
@@ -362,13 +367,14 @@ public class BookService {
 
     /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
     @Transactional(readOnly = true)
-    public List<BookSummaryResponse> getSequels(Long id) {
-        return toSummaries(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), true);
+    public List<BookSummaryResponse> getSequels(Long id, String viewerEmail) {
+        return toSummaries(withoutBlocked(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), viewerEmail), true);
     }
 
     @Transactional(readOnly = true)
-    public List<BookSummaryResponse> getAllBooks(String keyword) {
-        return toSummaries(bookRepository.findVisibleBooks(normalizeKeyword(keyword), BookStatus.DONE, LIST_LIMIT), false);
+    public List<BookSummaryResponse> getAllBooks(String keyword, String viewerEmail) {
+        return toSummaries(withoutBlocked(
+                bookRepository.findVisibleBooks(normalizeKeyword(keyword), BookStatus.DONE, LIST_LIMIT), viewerEmail), false);
     }
 
     @Transactional(readOnly = true)
@@ -380,9 +386,10 @@ public class BookService {
     /**
      * latest: id 커서 기반 무한 스크롤 (cursor = 마지막 책 id).
      * rating / views / likes: 순위 기반 무한 스크롤 (cursor = 지금까지 받은 개수) — rating·views 는 쪽마다 5분 캐시.
+     * 숨긴 작가의 책은 쪽을 읽은 뒤에 뺀다 — 커서는 빼기 전 목록 기준이라 쪽이 조금 덜 찰 수 있다.
      */
     @Transactional(readOnly = true)
-    public BookCursorResponse getBooksCursor(String keyword, Long cursor, int size, String sort) {
+    public BookCursorResponse getBooksCursor(String keyword, Long cursor, int size, String sort, String viewerEmail) {
         String kw = normalizeKeyword(keyword);
         boolean byRating = "rating".equals(sort);
 
@@ -398,17 +405,17 @@ public class BookService {
                     : bookRepository.findBooksSortedByViews(kw, BookStatus.DONE, page);
             boolean hasMore = books.size() == size;
             Long nextCursor = hasMore ? (long) page.getPageNumber() * size + books.size() : null;
-            return new BookCursorResponse(toSummaries(books, false), nextCursor, hasMore);
+            return new BookCursorResponse(toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, hasMore);
         }
 
         List<Book> books = bookRepository.findBooksWithCursor(cursor, kw, BookStatus.DONE, PageRequest.of(0, size));
         Long nextCursor = books.isEmpty() ? null : books.get(books.size() - 1).getId();
-        return new BookCursorResponse(toSummaries(books, false), nextCursor, books.size() == size);
+        return new BookCursorResponse(toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, books.size() == size);
     }
 
     @Transactional(readOnly = true)
-    public List<BookSummaryResponse> getPublicBooks() {
-        return toSummaries(bookRepository.findPublicBooks(LIST_LIMIT), true);
+    public List<BookSummaryResponse> getPublicBooks(String viewerEmail) {
+        return toSummaries(withoutBlocked(bookRepository.findPublicBooks(LIST_LIMIT), viewerEmail), true);
     }
 
     @Transactional(readOnly = true)
@@ -416,7 +423,19 @@ public class BookService {
         User user = userRepository.getByEmail(email);
         List<Long> followingIds = followRepository.findFollowingIds(user.getId());
         if (followingIds.isEmpty()) return List.of();
-        return toSummaries(bookRepository.findFeedBooks(followingIds, LIST_LIMIT), true);
+        return toSummaries(withoutBlocked(bookRepository.findFeedBooks(followingIds, LIST_LIMIT), email), true);
+    }
+
+    /** 열람자가 숨긴 작가의 책을 뺀다 (로그인하지 않았거나 숨긴 작가가 없으면 그대로) */
+    private List<Book> withoutBlocked(List<Book> books, String viewerEmail) {
+        if (viewerEmail == null || books.isEmpty()) return books;
+        Set<Long> blocked = userRepository.findByEmail(viewerEmail)
+                .map(viewer -> Set.copyOf(userBlockRepository.findBlockedIds(viewer.getId())))
+                .orElse(Set.of());
+        if (blocked.isEmpty()) return books;
+        return books.stream()
+                .filter(b -> b.getPublishedBy() == null || !blocked.contains(b.getPublishedBy()))
+                .collect(Collectors.toList());
     }
 
     private static String normalizeKeyword(String keyword) {
@@ -427,12 +446,28 @@ public class BookService {
     private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname) {
         Map<Long, Double> ratingCache = buildRatingCache(books);
         Map<Long, User> authorCache = withNickname ? buildAuthorCache(books) : Map.of();
+        Map<Long, String> parentTitles = buildParentTitles(books);
         return books.stream()
                 // Map.of().get(null) 은 NPE — 작가 없는 책(관리자 직접 등록)이 하나라도 있으면 목록 전체가 500 이 됐다
                 .map(b -> buildSummary(b,
                         b.getPublishedBy() == null ? null : authorCache.get(b.getPublishedBy()),
-                        ratingCache.get(b.getId())))
+                        ratingCache.get(b.getId()),
+                        b.getParentBookId() == null ? null : parentTitles.get(b.getParentBookId())))
                 .collect(Collectors.toList());
+    }
+
+    /** 이어 쓴 책들의 앞 편 제목 (공개·완성된 앞 편만) — 목록에서 "○○ 다음 이야기" 로 보여 준다 */
+    private Map<Long, String> buildParentTitles(List<Book> books) {
+        List<Long> parentIds = books.stream()
+                .map(Book::getParentBookId)
+                .filter(id -> id != null)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, String> map = new HashMap<>();
+        if (parentIds.isEmpty()) return map;
+        bookRepository.findListedTitles(parentIds, BookStatus.DONE)
+                .forEach(row -> map.put((Long) row[0], (String) row[1]));
+        return map;
     }
 
     private Map<Long, User> buildAuthorCache(List<Book> books) {
@@ -458,7 +493,7 @@ public class BookService {
         return book.getStatus() != null ? book.getStatus().name() : BookStatus.DONE.name();
     }
 
-    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating) {
+    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating, String parentTitle) {
         return BookSummaryResponse.builder()
                 .id(book.getId())
                 .title(book.getTitle())
@@ -481,6 +516,7 @@ public class BookService {
                 .viewCount(book.getViewCount())
                 .likeCount(book.getLikeCount())
                 .parentBookId(book.getParentBookId())
+                .parentTitle(parentTitle)
                 .build();
     }
 

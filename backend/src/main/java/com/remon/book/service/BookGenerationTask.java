@@ -146,7 +146,9 @@ public class BookGenerationTask {
 
     private boolean generateAndUploadCover(Long bookId, String title, String genre, String content) {
         try {
-            byte[] imageBytes = coverImageGenerator.generateCoverImage(title, genre, content);
+            // 주인공 성별·겉모습을 본문에서 뽑아 그림 요청에 쓴다 (실패하면 본문 앞부분 그대로)
+            String brief = textGenerator.describeCover(title, content);
+            byte[] imageBytes = coverImageGenerator.generateCoverImage(title, genre, brief != null ? brief : content);
             if (imageBytes == null) return false;
             String coverImageUrl = cloudinaryService.uploadImage(imageBytes, "book-" + bookId);
             if (coverImageUrl != null) {

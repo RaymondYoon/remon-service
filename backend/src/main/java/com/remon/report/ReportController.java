@@ -23,6 +23,12 @@ public class ReportController {
         reportService.report(authentication.getName(), request);
     }
 
+    /** 내가 한 신고 내역 */
+    @GetMapping("/api/reports/my")
+    public List<MyReportResponse> getMyReports(Authentication authentication) {
+        return reportService.getMyReports(authentication.getName());
+    }
+
     /** 처리 전 신고 목록 (관리자 — /api/admin/** 는 SecurityConfig 에서 ADMIN 전용) */
     @GetMapping("/api/admin/reports")
     public List<ReportResponse> getOpenReports() {

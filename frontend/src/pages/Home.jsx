@@ -8,6 +8,7 @@ import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
+import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import DefaultCover, { GENRE_KEYS } from "../components/DefaultCover";
 import useInfiniteBooks from "../hooks/useInfiniteBooks";
 import { getMyReadingBookIds, getBooksCursor } from "../api/bookApi";
@@ -34,7 +35,7 @@ const STEPS = [
 const Cover = ({ book, className }) => (
   <div className={className}>
     {book.coverImageUrl ? (
-      <img src={book.coverImageUrl} alt="" loading="lazy" />
+      <img src={coverUrl(book.coverImageUrl, COVER_WIDTH.card)} alt="" loading="lazy" />
     ) : (
       <DefaultCover title={book.title} genre={book.genre} />
     )}

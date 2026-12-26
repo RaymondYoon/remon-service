@@ -14,6 +14,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     List<Report> findByStatusOrderByIdDesc(ReportStatus status, Limit limit);
 
+    List<Report> findByReporterIdOrderByIdDesc(Long reporterId, Limit limit);
+
     List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
 
     @Modifying

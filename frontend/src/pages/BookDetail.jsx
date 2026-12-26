@@ -10,6 +10,7 @@ import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
 import { TONES } from "../components/generate/generateOptions";
 import { formatCount, readingMinutes, splitParagraphs } from "../utils/format";
+import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import BookSeries from "../components/book/BookSeries";
 import BookSequels from "../components/book/BookSequels";
@@ -107,6 +108,15 @@ const BookDetail = () => {
     setReportTarget(target);
   };
 
+  // 신고한 뒤 그 작가를 숨겼을 때 — 이 책의 작가면 홈으로, 리뷰 쓴 사람이면 그 사람 리뷰만 뺀다
+  const handleBlocked = (userId) => {
+    if (book?.publishedBy === userId) {
+      navigate("/");
+      return;
+    }
+    setReviews((prev) => prev.filter((r) => r.userId !== userId));
+  };
+
   const handleShare = async () => {
     if (navigator.share) {
       try {
@@ -178,7 +188,7 @@ const BookDetail = () => {
     <div className="page detail">
       {/* 표지 색이 은은하게 번지는 배경 */}
       {book.coverImageUrl && (
-        <div className="detail-ambient" style={{ backgroundImage: `url(${book.coverImageUrl})` }} aria-hidden="true" />
+        <div className="detail-ambient" style={{ backgroundImage: `url(${coverUrl(book.coverImageUrl, COVER_WIDTH.ambient)})` }} aria-hidden="true" />
       )}
 
       <button type="button" className="btn btn--ghost btn--sm detail-back" onClick={() => (from ? navigate(from) : navigate(-1))}>
@@ -196,7 +206,7 @@ const BookDetail = () => {
         <div className="bd-cover rise">
           <div className="bd-cover-frame">
             {book.coverImageUrl ? (
-              <img src={book.coverImageUrl} alt={`${book.title} 표지`} />
+              <img src={coverUrl(book.coverImageUrl, COVER_WIDTH.detail)} alt={`${book.title} 표지`} />
             ) : (
               <DefaultCover title={book.title} genre={book.genre} />
             )}
@@ -250,7 +260,12 @@ const BookDetail = () => {
               {addSuccess ? <Check size={18} /> : <Plus size={18} />}
               {addLoading ? "담는 중…" : addSuccess ? "서재에 담김" : "서재에 담기"}
             </button>
-            <LikeButton bookId={id} liked={book.likedByMe} count={book.likeCount} />
+            <LikeButton
+              bookId={id}
+              liked={book.likedByMe}
+              count={book.likeCount}
+              onChange={(liked, likeCount) => setBook((prev) => (prev ? { ...prev, likedByMe: liked, likeCount } : prev))}
+            />
             <button type="button" className="icon-btn icon-btn--outline bd-share" onClick={handleShare} aria-label="공유하기" title="공유하기">
               <Share2 size={18} />
             </button>
@@ -268,7 +283,13 @@ const BookDetail = () => {
             <button
               type="button"
               className="btn btn--ghost btn--sm bd-report"
-              onClick={() => openReport({ type: "BOOK", id: Number(id), label: `「${book.title}」` })}
+              onClick={() => openReport({
+                type: "BOOK",
+                id: Number(id),
+                label: `「${book.title}」`,
+                authorId: book.publishedBy,
+                authorName,
+              })}
             >
               <Flag size={14} /> 신고
             </button>
@@ -360,10 +381,12 @@ const BookDetail = () => {
           type: "REVIEW",
           id: review.id,
           label: `${review.nickname}님의 리뷰`,
+          authorId: review.userId,
+          authorName: review.nickname,
         })}
       />
 
-      <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+      <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} onBlocked={handleBlocked} />
     </div>
   );
 };

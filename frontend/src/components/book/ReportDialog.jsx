@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { EyeOff, X } from "lucide-react";
 import { reportContent } from "../../api/bookApi";
+import { blockUser } from "../../api/blockApi";
+import { getUser } from "../../utils/auth";
 import { getErrorMessage } from "../../api/errors";
 import { useToast } from "../../hooks/useToast";
 import "./ReportDialog.css";
@@ -19,20 +21,28 @@ const DETAIL_MAX = 500;
 
 /**
  * 책·리뷰 신고 창.
- * @param target  { type: "BOOK" | "REVIEW", id, label } — null 이면 닫힘
+ * 신고가 접수되면, 대상을 쓴 사람(authorId)이 있을 때 "이 작가 숨기기"를 이어서 묻는다.
+ * @param target     { type: "BOOK" | "REVIEW", id, label, authorId, authorName } — null 이면 닫힘
+ * @param onBlocked  작가를 숨긴 뒤 호출 (userId)
  */
-const ReportDialog = ({ target, onClose }) => {
+const ReportDialog = ({ target, onClose, onBlocked }) => {
   const [reason, setReason] = useState("");
   const [detail, setDetail] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [reported, setReported] = useState(false); // 접수 완료 → 숨기기 제안 단계
   const showToast = useToast();
 
+  // 창을 새로 열 때만 입력을 비운다 (부모가 다시 그려질 때마다 비우면 접수 뒤 안내가 사라진다)
   useEffect(() => {
-    if (!target) return undefined;
     setReason("");
     setDetail("");
     setError("");
+    setReported(false);
+  }, [target]);
+
+  useEffect(() => {
+    if (!target) return undefined;
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -48,13 +58,56 @@ const ReportDialog = ({ target, onClose }) => {
     try {
       await reportContent({ targetType: target.type, targetId: target.id, reason, detail: detail.trim() || null });
       showToast("신고가 접수됐어요. 확인 후 조치할게요.", "success");
-      onClose();
+      const myId = getUser()?.id;
+      if (target.authorId && target.authorId !== myId) setReported(true);
+      else onClose();
     } catch (err) {
       setError(getErrorMessage(err, "신고를 보내지 못했습니다. 잠시 후 다시 시도해 주세요."));
     } finally {
       setSending(false);
     }
   };
+
+  const hideAuthor = async () => {
+    setSending(true);
+    setError("");
+    try {
+      await blockUser(target.authorId);
+      showToast("숨겼어요. 마이페이지의 '신고 · 숨김 관리'에서 다시 풀 수 있어요.", "success");
+      onClose();
+      onBlocked?.(target.authorId);
+    } catch (err) {
+      setError(getErrorMessage(err, "숨기지 못했습니다. 잠시 후 다시 시도해 주세요."));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (reported) {
+    const who = target.authorName ? `${target.authorName}님` : "이 작가";
+    return (
+      <div className="rp-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="rp-dialog" role="dialog" aria-modal="true" aria-labelledby="rp-title">
+          <div className="rp-head">
+            <h2 id="rp-title" className="rp-title">신고가 접수됐어요</h2>
+            <button type="button" className="icon-btn icon-btn--sm" onClick={onClose} aria-label="닫기">
+              <X size={18} />
+            </button>
+          </div>
+          <p className="rp-next">
+            {who}의 책과 리뷰를 앞으로 보지 않을까요? 숨기면 홈·둘러보기·피드에서 빠져요.
+          </p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="rp-actions">
+            <button type="button" className="btn btn--secondary" onClick={onClose}>괜찮아요</button>
+            <button type="button" className="btn btn--primary" onClick={hideAuthor} disabled={sending}>
+              <EyeOff size={16} /> {sending ? "숨기는 중…" : "이 작가 숨기기"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rp-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

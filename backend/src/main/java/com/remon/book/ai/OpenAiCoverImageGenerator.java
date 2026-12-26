@@ -26,6 +26,9 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
 
     private static final int CONNECT_TIMEOUT_MS = 10_000;
 
+    /** 그림 요청에 싣는 이야기 길이 — 장면 설명은 다 들어가고, 본문이 그대로 오면 주인공이 소개되는 앞부분까지 */
+    private static final int STORY_LENGTH = 700;
+
     private final RestTemplate restTemplate;
     private final String quality;
     private final String model;
@@ -50,13 +53,16 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
     @SuppressWarnings("unchecked")
     public byte[] generateCoverImage(String title, String genre, String content) {
         try {
-            String summary = (content != null && content.length() > 100)
-                    ? content.substring(0, 100) : (content != null ? content : "");
+            String summary = (content != null && content.length() > STORY_LENGTH)
+                    ? content.substring(0, STORY_LENGTH) : (content != null ? content : "");
 
             String prompt = "Book cover illustration for a Korean short story. " +
                     "Title: " + title + ", Genre: " + genre + ", Story: " + summary + ". " +
                     "Studio Ghibli inspired anime style, soft watercolor, warm pastel colors, " +
-                    "minimalist composition, one main visual element, " +
+                    "minimalist composition, one main visual element. " +
+                    "If a person appears, their gender, age and look must match the story exactly " +
+                    "(do not turn a man into a woman or the reverse); " +
+                    "if the story does not make the main character's gender clear, show scenery or an object instead of a person. " +
                     "absolutely NO TEXT, NO LETTERS, NO WORDS, NO WRITING of any kind";
 
             Map<String, Object> body = Map.of(

@@ -29,13 +29,16 @@ public class ReviewService {
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final com.remon.block.UserBlockRepository userBlockRepository;
 
     public ReviewService(ReviewRepository reviewRepository, BookRepository bookRepository,
-                         UserRepository userRepository, NotificationService notificationService) {
+                         UserRepository userRepository, NotificationService notificationService,
+                         com.remon.block.UserBlockRepository userBlockRepository) {
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.userBlockRepository = userBlockRepository;
     }
 
     public ReviewResponse createReview(String email, Long bookId, ReviewRequest request) {
@@ -77,7 +80,13 @@ public class ReviewService {
                             .map(viewer -> viewer.getId().equals(book.getPublishedBy())).orElse(false);
             if (!listed && !mine) throw new BookNotFoundException(bookId);
         }
+        // 내가 숨긴 사람의 리뷰는 보여 주지 않는다
+        java.util.Set<Long> blocked = viewerEmail == null ? java.util.Set.of()
+                : userRepository.findByEmail(viewerEmail)
+                        .map(viewer -> java.util.Set.copyOf(userBlockRepository.findBlockedIds(viewer.getId())))
+                        .orElse(java.util.Set.of());
         return reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, Limit.of(100)).stream()
+                .filter(review -> !blocked.contains(review.getUser().getId()))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }

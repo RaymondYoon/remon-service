@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { PenLine, ArrowRight } from "lucide-react";
+import { coverUrl, COVER_WIDTH } from "../../utils/cover";
 import DefaultCover from "../DefaultCover";
 import Avatar from "../Avatar";
 import Reveal from "../ui/Reveal";
@@ -31,7 +32,7 @@ const BookSequels = ({ bookId, sequels }) => (
             <Link to={`/book/${s.id}`} className="card bd-sequel-item">
               <div className="bd-sequel-cover">
                 {s.coverImageUrl
-                  ? <img src={s.coverImageUrl} alt="" loading="lazy" />
+                  ? <img src={coverUrl(s.coverImageUrl, COVER_WIDTH.thumb)} alt="" loading="lazy" />
                   : <DefaultCover title={s.title} genre={s.genre} />}
               </div>
               <div className="bd-sequel-info">

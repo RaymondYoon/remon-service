@@ -20,4 +20,13 @@ public interface StoryTextGenerator {
         listener.onContentDelta(story.content());
         return story;
     }
+
+    /**
+     * 표지 그림에 쓸 짧은 장면 설명(영어) — 주인공의 성별·나이대·겉모습과 배경을 본문에서 뽑는다.
+     * 본문 앞부분만 보고 그리면 주인공 성별이 바뀌는 일이 있어 둔 단계.
+     * @return 설명, 만들지 못했으면 null (표지는 본문 앞부분으로 그린다)
+     */
+    default String describeCover(String title, String content) {
+        return null;
+    }
 }

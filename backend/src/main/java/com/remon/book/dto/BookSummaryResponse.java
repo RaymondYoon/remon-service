@@ -36,4 +36,6 @@ public class BookSummaryResponse {
     private long likeCount;
     /** 이어 쓰기: 앞 편 id (없으면 null) */
     private Long parentBookId;
+    /** 앞 편 제목 — 앞 편이 공개·완성된 책일 때만 */
+    private String parentTitle;
 }

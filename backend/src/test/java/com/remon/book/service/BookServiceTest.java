@@ -49,6 +49,7 @@ class BookServiceTest {
     @Mock private ReviewRepository reviewRepository;
     @Mock private LemonService lemonService;
     @Mock private com.remon.like.BookLikeRepository bookLikeRepository;
+    @Mock private com.remon.block.UserBlockRepository userBlockRepository;
 
     @Spy private BusinessTime businessTime = new BusinessTime(Clock.systemDefaultZone(), "Asia/Seoul");
     @Spy private ViewCountGuard viewCountGuard = new ViewCountGuard(24);
@@ -64,9 +65,40 @@ class BookServiceTest {
         when(bookRepository.findBooksWithCursor(any(), any(), any(), any())).thenReturn(List.of(adminBook, userBook));
         when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
 
-        var res = bookService.getBooksCursor(null, null, 12, "latest");
+        var res = bookService.getBooksCursor(null, null, 12, "latest", null);
 
         assertThat(res.books()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("getBooksCursor - 내가 숨긴 작가의 책은 빠지고, 커서는 빼기 전 목록 기준으로 이어진다")
+    void getBooksCursor_숨긴작가_제외() {
+        Book hidden = Book.builder().id(3L).title("숨긴 작가의 책").status(BookStatus.DONE).publishedBy(9L).build();
+        Book shown = Book.builder().id(2L).title("보이는 책").status(BookStatus.DONE).publishedBy(7L).build();
+        when(bookRepository.findBooksWithCursor(any(), any(), any(), any())).thenReturn(List.of(hidden, shown));
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+        User viewer = User.builder().id(1L).email("me@test.com").build();
+        when(userRepository.findByEmail("me@test.com")).thenReturn(java.util.Optional.of(viewer));
+        when(userBlockRepository.findBlockedIds(1L)).thenReturn(List.of(9L));
+
+        var res = bookService.getBooksCursor(null, null, 2, "latest", "me@test.com");
+
+        assertThat(res.books()).extracting("id").containsExactly(2L);
+        assertThat(res.hasMore()).isTrue();
+        assertThat(res.nextCursor()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("목록 - 이어 쓴 책에는 앞 편 제목이 붙는다")
+    void getBooksCursor_앞편제목() {
+        Book sequel = Book.builder().id(5L).title("차가운 온도").status(BookStatus.DONE).parentBookId(4L).build();
+        when(bookRepository.findBooksWithCursor(any(), any(), any(), any())).thenReturn(List.of(sequel));
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+        when(bookRepository.findListedTitles(any(), any())).thenReturn(List.<Object[]>of(new Object[]{4L, "테이블 아래의 온도"}));
+
+        var res = bookService.getBooksCursor(null, null, 12, "latest", null);
+
+        assertThat(res.books().get(0).getParentTitle()).isEqualTo("테이블 아래의 온도");
     }
 
     @Test
@@ -79,11 +111,11 @@ class BookServiceTest {
         when(bookRepository.findBooksSortedByRating(any(), any(), eq(PageRequest.of(1, 2)))).thenReturn(List.of(c));
         when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
 
-        var first = bookService.getBooksCursor(null, null, 2, "rating");
+        var first = bookService.getBooksCursor(null, null, 2, "rating", null);
         assertThat(first.hasMore()).isTrue();
         assertThat(first.nextCursor()).isEqualTo(2L);
 
-        var second = bookService.getBooksCursor(null, first.nextCursor(), 2, "rating");
+        var second = bookService.getBooksCursor(null, first.nextCursor(), 2, "rating", null);
         assertThat(second.books()).hasSize(1);
         assertThat(second.hasMore()).isFalse();
         assertThat(second.nextCursor()).isNull();

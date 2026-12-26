@@ -46,12 +46,13 @@ public class BookController {
     public Object getAllBooks(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer page,
-            @RequestParam(defaultValue = "12") int size) {
+            @RequestParam(defaultValue = "12") int size,
+            Authentication authentication) {
         if (page != null) {
             PageRequest pageable = PageRequest.of(page, clampSize(size), Sort.by(Sort.Direction.DESC, "id"));
             return bookService.getAllBooksPageable(keyword, pageable);
         }
-        return bookService.getAllBooks(keyword);
+        return bookService.getAllBooks(keyword, viewerEmail(authentication));
     }
 
     @GetMapping("/my")
@@ -75,10 +76,19 @@ public class BookController {
         return "ip:" + (clientIp != null ? clientIp : request.getRemoteAddr());
     }
 
+    /** 로그인한 사용자의 이메일 (아니면 null) — 숨긴 작가의 책을 목록에서 빼는 데 쓴다 */
+    private static String viewerEmail(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        return authentication.getName();
+    }
+
     /** 이 책을 이어 쓴 다음 편 목록 */
     @GetMapping("/{id}/sequels")
-    public List<BookSummaryResponse> getSequels(@PathVariable Long id) {
-        return bookService.getSequels(id);
+    public List<BookSummaryResponse> getSequels(@PathVariable Long id, Authentication authentication) {
+        return bookService.getSequels(id, viewerEmail(authentication));
     }
 
     /** 시리즈 — 첫 편부터 이 책까지 이어진 순서 (이 책 포함) */
@@ -130,8 +140,9 @@ public class BookController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "12") int size,
-            @RequestParam(defaultValue = "latest") String sort) {
-        return bookService.getBooksCursor(keyword, cursor, clampSize(size), sort);
+            @RequestParam(defaultValue = "latest") String sort,
+            Authentication authentication) {
+        return bookService.getBooksCursor(keyword, cursor, clampSize(size), sort, viewerEmail(authentication));
     }
 
     private static int clampSize(int size) {
@@ -139,8 +150,8 @@ public class BookController {
     }
 
     @GetMapping("/explore")
-    public List<BookSummaryResponse> getExploreBooks() {
-        return bookService.getPublicBooks();
+    public List<BookSummaryResponse> getExploreBooks(Authentication authentication) {
+        return bookService.getPublicBooks(viewerEmail(authentication));
     }
 
     @GetMapping("/feed")

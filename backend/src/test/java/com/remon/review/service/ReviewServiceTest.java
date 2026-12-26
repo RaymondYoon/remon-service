@@ -44,6 +44,7 @@ class ReviewServiceTest {
     @Mock private BookRepository bookRepository;
     @Mock private UserRepository userRepository;
     @Mock private NotificationService notificationService;
+    @Mock private com.remon.block.UserBlockRepository userBlockRepository;
 
     @InjectMocks private ReviewService reviewService;
 

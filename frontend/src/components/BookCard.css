@@ -160,6 +160,27 @@
   transition: color var(--dur-fast) ease;
 }
 
+/* 이어 쓴 책 — 어떤 책의 다음 이야기인지 */
+.book-sequel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+.book-sequel svg {
+  flex-shrink: 0;
+}
+
+.book-sequel-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .book-author {
   font-size: 13px;
   color: var(--color-text-muted);

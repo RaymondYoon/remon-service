@@ -1,3 +1,4 @@
+import { coverUrl as sizedCover, COVER_WIDTH } from "../../utils/cover";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ImageIcon, RefreshCw } from "lucide-react";
 import DefaultCover from "../DefaultCover";
@@ -68,7 +69,7 @@ const CoverRegenerate = ({ book }) => {
     <section className="card edit-cover" aria-labelledby="edit-cover-title">
       <div className={`edit-cover-frame${running ? " edit-cover-frame--busy" : ""}`}>
         {coverUrl
-          ? <img src={coverUrl} alt={`${book.title} 표지`} />
+          ? <img src={sizedCover(coverUrl, COVER_WIDTH.detail)} alt={`${book.title} 표지`} />
           : <DefaultCover title={book.title} genre={book.genre} />}
       </div>
       <div className="edit-cover-body">
