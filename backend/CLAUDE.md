@@ -300,7 +300,7 @@ Authorization: Bearer <token>
 - 목록 응답(`BookSummaryResponse`)의 `parentTitle` — 이어 쓴 책의 앞 편 제목(공개·완성된 앞 편만, 한 번에 조회)
 - 표지: `openai.image.model`(기본 `gpt-image-2.5-sunburst`, 환경변수 `OPENAI_IMAGE_MODEL`), 1024x1536, `openai.image.quality`=medium, 읽기 타임아웃 `openai.image.timeout-ms`=180초 (실패해도 책은 DONE)
 - 생성 시 레몬 1개 소모 (서버측 처리)
-- **이어 쓰기**: 요청에 `parentBookId` 를 넣으면 그 책의 다음 편으로 만든다 — 앞 편은 DONE 이고 공개(또는 내 책)여야 하며(아니면 400, 레몬 차감 전 확인), 앞 편 제목·본문(최대 8000자, 넘으면 뒷부분)을 `StoryPrompt.withPrevious` 로 프롬프트에 싣는다. 완성되면 앞 편 작가에게 `SEQUEL` 알림(본인이 이어 쓴 경우 제외). 앞 편 삭제 시 `detachSequels` 로 연결만 끊는다
+- **이어 쓰기**: 요청에 `parentBookId` 를 넣으면 그 책의 다음 편으로 만든다 — 앞 편은 DONE 이고 공개(또는 내 책)여야 하며(아니면 400, 레몬 차감 전 확인), 앞 편 제목·본문(최대 8000자, 넘으면 뒷부분)을 `StoryPrompt.withPrevious` 로 프롬프트에 싣는다. 장르는 요청 값 대신 앞 편의 장르를 쓰고(`withGenre`, 앞 편에 장르가 없을 때만 요청 값), 프롬프트는 요청의 시점을 쓰지 않고 앞 편의 시점·주인공을 따르게 한다. 완성되면 앞 편 작가에게 `SEQUEL` 알림(본인이 이어 쓴 경우 제외). 앞 편 삭제 시 `detachSequels` 로 연결만 끊는다
 - 입력 정리(`StoryPrompt.clean`): 줄바꿈·제어 문자·`[TITLE]`/`[CONTENT]`·`===` 를 지운다 — 프롬프트에 새 지시 줄을 끼워 넣지 못하게
 - 입력 제한(`GenerateBookRequest`): 키워드 4개·각 20자, 분위기 2개, 주인공 3명, 성격 3개, 조연 4명, 시놉시스 200자 — 프롬프트에 그대로 들어가므로 서버에서도 막는다
 - 회원가입은 `provider`/`providerId` 를 받지 않는다(항상 local). 로그인·회원가입은 인증용 요청 한도(`ratelimit.auth-per-minute`)를 쓴다

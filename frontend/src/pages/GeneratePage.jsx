@@ -4,7 +4,7 @@ import { generateBook, getBookById } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
-import { Sparkles, CornerDownRight, X, Eraser, Dices } from "lucide-react";
+import { Sparkles, CornerDownRight, X, Eraser, Dices, Lock } from "lucide-react";
 import { getUser } from "../utils/auth";
 import LemonFall from "../components/LemonFall";
 import PageHeader from "../components/ui/PageHeader";
@@ -43,6 +43,7 @@ const GeneratePage = () => {
   const showToast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const sequelOf = searchParams.get("sequelOf");
+  const isSequel = !!sequelOf; // 이어 쓰기: 장르·주인공·시점은 앞 편 그대로, 이번 편에 더할 것만 받는다
   const [parentBook, setParentBook] = useState(null);
 
   const [keywordInput, setKeywordInput] = useState("");
@@ -118,7 +119,7 @@ const GeneratePage = () => {
       .catch(() => {});
   }, []);
 
-  // 이어 쓰기: 앞 편의 장르·분위기·키워드를 그대로 채워 둔다 (바꿔도 된다)
+  // 이어 쓰기: 앞 편의 장르(고정)·분위기·키워드(바꿀 수 있음)를 채워 둔다
   useEffect(() => {
     if (!sequelOf) { setParentBook(null); return; }
     let active = true;
@@ -136,7 +137,9 @@ const GeneratePage = () => {
         if (parentKeywords.length > 0) setKeywords(parentKeywords);
       })
       .catch(() => {
-        if (active) showToast("이어 쓸 책을 불러오지 못했어요", "error");
+        if (!active) return;
+        showToast("이어 쓸 책을 불러오지 못했어요", "error");
+        setSearchParams({}, { replace: true }); // 앞 편 없이 이어 쓰기 화면만 남지 않게
       });
     return () => { active = false; };
   }, [sequelOf]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -211,9 +214,10 @@ const GeneratePage = () => {
         genre,
         tone: tones,
         ending,
-        protagonistNames: validProtagonistNames.length > 0 ? validProtagonistNames : null,
-        viewpoint,
-        protagonistTrait: protagonistTraits.length > 0 ? protagonistTraits : null,
+        // 이어 쓰기에서는 주인공·시점·성격을 보내지 않는다 — 서버가 앞 편을 따르게 한다
+        protagonistNames: !isSequel && validProtagonistNames.length > 0 ? validProtagonistNames : null,
+        viewpoint: isSequel ? null : viewpoint,
+        protagonistTrait: !isSequel && protagonistTraits.length > 0 ? protagonistTraits : null,
         synopsis: synopsis.trim() || null,
         characters: validCharacters.length > 0 ? validCharacters : null,
         parentBookId: parentBook ? parentBook.id : null,
@@ -239,16 +243,18 @@ const GeneratePage = () => {
 
       <PageHeader
         eyebrow="New Story"
-        title="나만의 이야기 만들기"
-        sub="키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"
+        title={isSequel ? "다음 이야기 만들기" : "나만의 이야기 만들기"}
+        sub={isSequel
+          ? "앞 편의 인물과 세계를 이어받아, 이번 편에 더할 것만 고르면 돼요"
+          : "키워드를 고르면 Remon AI가 6,000자 단편소설을 실시간으로 써 드려요"}
         actions={!loading && (
           <>
-            {!sequelOf && (
+            {!isSequel && (
               <button type="button" className="btn btn--ghost btn--sm" onClick={fillWithSeed}>
                 <Dices size={15} /> 아이디어 뽑기
               </button>
             )}
-            {hasInput && (
+            {!isSequel && hasInput && (
               <button type="button" className="btn btn--ghost btn--sm" onClick={clearForm}>
                 <Eraser size={15} /> 입력 지우기
               </button>
@@ -265,7 +271,7 @@ const GeneratePage = () => {
               <Link to={`/book/${parentBook.id}`}>「{parentBook.title}」</Link>의 다음 이야기를 써요
             </p>
             <p className="gen-sequel-sub">
-              인물과 세계는 그대로 이어받아요. 다음 편에서 벌어졌으면 하는 일을 시놉시스에 적어 보세요.
+              장르·주인공·서술 시점은 앞 편 그대로예요. 이번 편에서 벌어질 일과 새로 더할 것만 골라 주세요.
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={cancelSequel} aria-label="이어 쓰기 취소" title="이어 쓰기 취소">
@@ -276,72 +282,129 @@ const GeneratePage = () => {
 
       <div className="gen-layout">
       <form id="generate-form" className="generate-form" onSubmit={handleSubmit}>
-        <p className="gen-section-title"><span>01</span> 이야기의 씨앗</p>
+        {isSequel ? (
+          <>
+            <div className="gen-locked">
+              <p className="gen-locked-title"><Lock size={14} aria-hidden="true" /> 앞 편에서 그대로 이어받아요</p>
+              <dl className="gen-locked-list">
+                <div><dt>장르</dt><dd>{parentBook?.genre || "앞 편 그대로"}</dd></div>
+                <div><dt>주인공</dt><dd>앞 편의 인물·말투 그대로</dd></div>
+                <div><dt>서술 시점</dt><dd>앞 편 그대로</dd></div>
+              </dl>
+            </div>
 
-        <GenerateField label="키워드" hint="최대 4개 · Enter로 추가">
-          <KeywordInput
-            keywords={keywords}
-            inputValue={keywordInput}
-            onInputChange={setKeywordInput}
-            onAdd={addKeyword}
-            onRemove={removeKeyword}
-          />
-        </GenerateField>
+            <p className="gen-section-title"><span>01</span> 이번 편에 더할 것</p>
 
-        <GenerateField label="장르">
-          <ChipGroup options={GENRE_OPTIONS} isActive={(v) => genre === v} onSelect={setGenre} />
-        </GenerateField>
+            <GenerateField label="이번 편에서 벌어질 일" hint="선택 · 비워두면 AI가 결정">
+              <textarea
+                className="textarea"
+                placeholder="예: 헤어진 두 사람이 1년 뒤 같은 역에서 다시 마주친다"
+                value={synopsis}
+                onChange={(e) => setSynopsis(e.target.value)}
+                maxLength={100}
+              />
+            </GenerateField>
 
-        <p className="gen-section-title"><span>02</span> 분위기와 결말</p>
+            <GenerateField label="키워드" hint="앞 편 키워드에서 시작해요 · 바꾸거나 더해도 돼요 (최대 4개)">
+              <KeywordInput
+                keywords={keywords}
+                inputValue={keywordInput}
+                onInputChange={setKeywordInput}
+                onAdd={addKeyword}
+                onRemove={removeKeyword}
+              />
+            </GenerateField>
 
-        <GenerateField label="분위기" hint="최대 2개 선택">
-          <ChipGroup options={TONES} isActive={(v) => tones.includes(v)} onSelect={toggleTone} multi />
-        </GenerateField>
+            <GenerateField label="새로 등장하는 인물" hint="선택 · 최대 4명">
+              <NameListInput
+                names={characters}
+                onChange={setCharacters}
+                max={MAX_CHARACTERS}
+                placeholder="새 인물 이름"
+                addLabel="+ 인물 추가"
+              />
+            </GenerateField>
 
-        <GenerateField label="결말">
-          <ChipGroup options={ENDINGS} isActive={(v) => ending === v} onSelect={setEnding} />
-        </GenerateField>
+            <p className="gen-section-title"><span>02</span> 분위기와 결말</p>
 
-        <p className="gen-section-title"><span>03</span> 등장인물 <em>선택</em></p>
+            <GenerateField label="분위기" hint="앞 편과 같게 시작해요 · 최대 2개">
+              <ChipGroup options={TONES} isActive={(v) => tones.includes(v)} onSelect={toggleTone} multi />
+            </GenerateField>
 
-        <GenerateField label="주인공 이름" hint="최대 3명 · 비워두면 AI가 결정">
-          <NameListInput
-            names={protagonistNames}
-            onChange={setProtagonistNames}
-            max={MAX_PROTAGONISTS}
-            minCount={1}
-            placeholder="예: 지우, 하늘, Alex"
-            addLabel="+ 주인공 추가"
-          />
-        </GenerateField>
+            <GenerateField label="결말">
+              <ChipGroup options={ENDINGS} isActive={(v) => ending === v} onSelect={setEnding} />
+            </GenerateField>
+          </>
+        ) : (
+          <>
+          <p className="gen-section-title"><span>01</span> 이야기의 씨앗</p>
 
-        <GenerateField label="한 줄 시놉시스" hint="이야기의 방향을 직접 제시">
-          <textarea
-            className="textarea"
-            placeholder="예: 기억을 잃은 형사가 자신이 범인임을 깨닫는 이야기"
-            value={synopsis}
-            onChange={(e) => setSynopsis(e.target.value)}
-            maxLength={100}
-          />
-        </GenerateField>
+          <GenerateField label="키워드" hint="최대 4개 · Enter로 추가">
+            <KeywordInput
+              keywords={keywords}
+              inputValue={keywordInput}
+              onInputChange={setKeywordInput}
+              onAdd={addKeyword}
+              onRemove={removeKeyword}
+            />
+          </GenerateField>
 
-        <GenerateField label="조연 등장인물" hint="최대 4명">
-          <NameListInput
-            names={characters}
-            onChange={setCharacters}
-            max={MAX_CHARACTERS}
-            placeholder="조연 이름"
-            addLabel="+ 조연 추가"
-          />
-        </GenerateField>
+          <GenerateField label="장르">
+            <ChipGroup options={GENRE_OPTIONS} isActive={(v) => genre === v} onSelect={setGenre} />
+          </GenerateField>
 
-        <GenerateField label="서술 시점">
-          <ChipGroup options={VIEWPOINTS} isActive={(v) => viewpoint === v} onSelect={setViewpoint} />
-        </GenerateField>
+          <p className="gen-section-title"><span>02</span> 분위기와 결말</p>
 
-        <GenerateField label="주인공 성격" hint="최대 3개 · 다시 누르면 해제">
-          <ChipGroup options={TRAIT_OPTIONS} isActive={(v) => protagonistTraits.includes(v)} onSelect={toggleTrait} multi />
-        </GenerateField>
+          <GenerateField label="분위기" hint="최대 2개 선택">
+            <ChipGroup options={TONES} isActive={(v) => tones.includes(v)} onSelect={toggleTone} multi />
+          </GenerateField>
+
+          <GenerateField label="결말">
+            <ChipGroup options={ENDINGS} isActive={(v) => ending === v} onSelect={setEnding} />
+          </GenerateField>
+
+          <p className="gen-section-title"><span>03</span> 등장인물 <em>선택</em></p>
+
+          <GenerateField label="주인공 이름" hint="최대 3명 · 비워두면 AI가 결정">
+            <NameListInput
+              names={protagonistNames}
+              onChange={setProtagonistNames}
+              max={MAX_PROTAGONISTS}
+              minCount={1}
+              placeholder="예: 지우, 하늘, Alex"
+              addLabel="+ 주인공 추가"
+            />
+          </GenerateField>
+
+          <GenerateField label="한 줄 시놉시스" hint="이야기의 방향을 직접 제시">
+            <textarea
+              className="textarea"
+              placeholder="예: 기억을 잃은 형사가 자신이 범인임을 깨닫는 이야기"
+              value={synopsis}
+              onChange={(e) => setSynopsis(e.target.value)}
+              maxLength={100}
+            />
+          </GenerateField>
+
+          <GenerateField label="조연 등장인물" hint="최대 4명">
+            <NameListInput
+              names={characters}
+              onChange={setCharacters}
+              max={MAX_CHARACTERS}
+              placeholder="조연 이름"
+              addLabel="+ 조연 추가"
+            />
+          </GenerateField>
+
+          <GenerateField label="서술 시점">
+            <ChipGroup options={VIEWPOINTS} isActive={(v) => viewpoint === v} onSelect={setViewpoint} />
+          </GenerateField>
+
+          <GenerateField label="주인공 성격" hint="최대 3개 · 다시 누르면 해제">
+            <ChipGroup options={TRAIT_OPTIONS} isActive={(v) => protagonistTraits.includes(v)} onSelect={toggleTrait} multi />
+          </GenerateField>
+          </>
+        )}
 
       </form>
 
@@ -352,12 +415,16 @@ const GeneratePage = () => {
         <div className="card gen-summary">
           <p className="bento-label">지금까지 고른 것</p>
           <dl className="gen-summary-list">
+            {isSequel && <div><dt>앞 편</dt><dd>{parentBook ? `「${parentBook.title}」` : "불러오는 중..."}</dd></div>}
             <div><dt>키워드</dt><dd>{keywords.length ? keywords.map((k) => `#${k}`).join(" ") : "아직 없어요"}</dd></div>
-            <div><dt>장르</dt><dd>{genre}</dd></div>
+            <div><dt>장르</dt><dd>{isSequel ? (parentBook?.genre || "앞 편 그대로") : genre}</dd></div>
             <div><dt>분위기</dt><dd>{tones.map((t) => labelOf(TONES, t)).join(", ")}</dd></div>
             <div><dt>결말</dt><dd>{labelOf(ENDINGS, ending)}</dd></div>
-            <div><dt>시점</dt><dd>{viewpoint}</dd></div>
-            {protagonistNames.some((n) => n.trim()) && (
+            {!isSequel && <div><dt>시점</dt><dd>{viewpoint}</dd></div>}
+            {isSequel && characters.some((c) => c.trim()) && (
+              <div><dt>새 인물</dt><dd>{characters.filter((c) => c.trim()).join(", ")}</dd></div>
+            )}
+            {!isSequel && protagonistNames.some((n) => n.trim()) && (
               <div><dt>주인공</dt><dd>{protagonistNames.filter((n) => n.trim()).join(", ")}</dd></div>
             )}
           </dl>
@@ -368,10 +435,10 @@ const GeneratePage = () => {
             type="submit"
             form="generate-form"
             className="btn btn--primary btn--lg btn--block gen-submit"
-            disabled={loading || lemonInfo.lemonCount <= 0}
+            disabled={loading || lemonInfo.lemonCount <= 0 || (isSequel && !parentBook)}
           >
             <Sparkles size={18} />
-            {loading ? "요청 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : "이야기 만들기"}
+            {loading ? "요청 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : isSequel ? "다음 이야기 만들기" : "이야기 만들기"}
           </button>
           <p className="gen-submit-hint">레몬 1개를 쓰고, 실패하면 돌려받아요</p>
         </div>

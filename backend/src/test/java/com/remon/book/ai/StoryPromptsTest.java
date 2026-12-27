@@ -38,6 +38,20 @@ class StoryPromptsTest {
     }
 
     @Test
+    @DisplayName("buildPrompt - 이어 쓰기는 요청의 시점 대신 앞 편의 시점·주인공을 따르게 한다")
+    void buildPrompt_이어쓰기_고정값() {
+        StoryPrompt base = new StoryPrompt(List.of("바다"), "로맨스", List.of("WARM"), "HAPPY",
+                List.of(), List.of(), "1인칭", null, List.of("민서"));
+
+        String first = StoryPrompts.buildPrompt(base, StoryPrompts.LENGTH_SINGLE);
+        String sequel = StoryPrompts.buildPrompt(base.withPrevious("첫 편", "앞 편 본문이다."), StoryPrompts.LENGTH_SINGLE);
+
+        assertThat(first).contains("반드시 1인칭 주인공 시점").doesNotContain("앞 편에 없던 이름이면");
+        assertThat(sequel).contains("서술 시점은 앞 편과 똑같이 쓸 것", "주인공: 앞 편의 주인공 그대로", "앞 편에 없던 이름이면")
+                .doesNotContain("반드시 1인칭 주인공 시점", "주인공 이름: AI가 자유롭게 결정");
+    }
+
+    @Test
     @DisplayName("buildPrompt - 이어 쓰기는 앞 편 제목과 본문 뒷부분(최대 8000자)을 싣는다")
     void buildPrompt_이어쓰기() {
         String previous = "가".repeat(3000) + "나".repeat(8000);

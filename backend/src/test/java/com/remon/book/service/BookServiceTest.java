@@ -197,6 +197,27 @@ class BookServiceTest {
     }
 
     @Test
+    @DisplayName("generateBook - 이어 쓰기: 장르는 요청 값이 아니라 앞 편의 장르를 쓴다")
+    void generateBook_이어쓰기_장르_고정() {
+        User user = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();
+        Book parent = Book.builder().id(10L).title("1편").content("앞 편 본문").genre("로맨스").publishedBy(99L)
+                .status(BookStatus.DONE).isPublic(true).build();
+        when(userRepository.getByEmail("a@b.c")).thenReturn(user);
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(parent));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        bookService.generateBook(sequelRequest(10L), "a@b.c"); // 요청은 SF
+
+        ArgumentCaptor<Book> saved = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(saved.capture());
+        assertThat(saved.getValue().getGenre()).isEqualTo("로맨스");
+        ArgumentCaptor<BookGenerationRequestedEvent> event = ArgumentCaptor.forClass(BookGenerationRequestedEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().prompt().genre()).isEqualTo("로맨스");
+        assertThat(event.getValue().prompt().isSequel()).isTrue();
+    }
+
+    @Test
     @DisplayName("generateBook - 이어 쓰기: 남의 비공개 책은 이어 쓸 수 없고 레몬도 쓰지 않는다")
     void generateBook_이어쓰기_비공개_거부() {
         User user = User.builder().id(7L).email("a@b.c").nickname("작가").role(Role.USER).build();

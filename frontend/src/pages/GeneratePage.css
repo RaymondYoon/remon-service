@@ -293,6 +293,49 @@
   color: var(--color-primary);
 }
 
+/* 이어 쓰기에서 바꿀 수 없는 값 (앞 편 그대로) */
+.gen-locked {
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.gen-locked-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.gen-locked-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-3) 0 0;
+}
+
+.gen-locked-list div {
+  display: flex;
+  gap: var(--space-2);
+  font-size: 14px;
+  min-width: 0;
+}
+
+.gen-locked-list dt {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.gen-locked-list dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
 .gen-sequel-text {
   flex: 1;
   min-width: 0;

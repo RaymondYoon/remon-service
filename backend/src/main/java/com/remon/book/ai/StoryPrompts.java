@@ -223,8 +223,9 @@ final class StoryPrompts {
         List<String> validProtagonists = (protagonistNames != null)
                 ? protagonistNames.stream().filter(n -> n != null && !n.isBlank()).collect(Collectors.toList())
                 : List.of();
+        boolean sequel = storyPrompt.isSequel();
         String protagonistLine = validProtagonists.isEmpty()
-                ? "주인공 이름: AI가 자유롭게 결정"
+                ? (sequel ? "주인공: 앞 편의 주인공 그대로 (이름·성격·말투를 바꾸지 말 것)" : "주인공 이름: AI가 자유롭게 결정")
                 : "주인공: " + String.join(", ", validProtagonists)
                   + (validProtagonists.size() > 1 ? " (여러 명이 함께 이야기를 이끌어갈 것)" : "");
 
@@ -234,9 +235,13 @@ final class StoryPrompts {
         String charactersLine = validCharacters.isEmpty()
                 ? ""
                 : "조연 등장인물: " + String.join(", ", validCharacters)
-                  + "\n- 조연은 이야기에 자연스럽게 등장하되 주인공의 서사를 보조할 것";
+                  + "\n- 조연은 이야기에 자연스럽게 등장하되 주인공의 서사를 보조할 것"
+                  + (sequel ? "\n- 앞 편에 없던 이름이면 이번 편에 새로 등장하는 인물이다. 첫 등장 장면에서 누구인지 자연스럽게 드러낼 것" : "");
 
-        String viewpointDesc = "1인칭".equals(viewpoint)
+        // 이어 쓰기는 앞 편의 시점을 그대로 따른다 (요청의 시점 값은 쓰지 않는다)
+        String viewpointDesc = sequel
+                ? "서술 시점은 앞 편과 똑같이 쓸 것. 앞 편이 주인공을 '나'라고 썼으면 1인칭으로, 이름이나 '그', '그녀'로 썼으면 3인칭으로 쓰고 중간에 바꾸지 말 것"
+                : "1인칭".equals(viewpoint)
                 ? "서술 시점은 반드시 1인칭 주인공 시점이다. 주인공을 처음부터 끝까지 '나'라고 쓰고, 지문에서 주인공을 이름이나 '그', '그녀'로 부르지 말 것 (주인공의 이름은 다른 인물이 부를 때만 나온다). 주인공이 보고 듣고 느낀 것만 쓸 것"
                 : "서술 시점은 3인칭이다. 인물을 이름이나 '그', '그녀'로 쓰고, 지문에 '나'를 쓰지 말 것";
 
@@ -248,7 +253,7 @@ final class StoryPrompts {
                 ? "작가 제공 시놉시스: " + synopsis + "\n위 시놉시스를 바탕으로 이야기를 풀어내되,\n키워드와 장르에 맞게 확장하고 발전시킬 것."
                 : "";
 
-        String sequelBlock = storyPrompt.isSequel() ? sequelBlock(storyPrompt) : "";
+        String sequelBlock = sequel ? sequelBlock(storyPrompt) : "";
 
         return String.format(
                 """
@@ -354,7 +359,8 @@ final class StoryPrompts {
                 === 이어지는 이야기 (가장 먼저 지킬 것) ===
                 이 소설은 아래 「""" + title + """
                 」의 다음 편이다.
-                - 앞 편의 인물, 이름, 말투, 관계, 세계를 그대로 이어받을 것. 위 생성 조건에 주인공 이름이 없으면 앞 편의 주인공을 그대로 쓸 것
+                - 앞 편의 인물, 이름, 말투, 관계, 세계, 장르, 서술 시점을 그대로 이어받을 것. 위 생성 조건에 주인공 이름이 없으면 앞 편의 주인공을 그대로 쓸 것
+                - 위 생성 조건의 키워드·시놉시스·분위기·결말은 이번 편에 새로 더하는 것이다. 앞 편의 설정을 뒤집지 말고 그 위에 얹을 것
                 - 앞 편의 결말 이후에 벌어지는 새로운 사건을 쓸 것. 앞 편의 줄거리를 요약하거나 같은 장면을 다시 쓰지 말 것
                 - 앞 편을 읽지 않은 독자도 따라올 수 있게, 필요한 사정은 설명문이 아니라 장면과 대화 속에서 드러낼 것
                 - 제목은 앞 편과 다르게 새로 지을 것

@@ -58,6 +58,12 @@ public record StoryPrompt(
                 synopsis, characters, title, content);
     }
 
+    /** 장르만 바꾼 프롬프트 — 이어 쓰기는 앞 편의 장르를 그대로 쓴다 */
+    public StoryPrompt withGenre(String newGenre) {
+        return new StoryPrompt(keywords, newGenre, tones, ending, protagonistNames, protagonistTraits, viewpoint,
+                synopsis, characters, previousTitle, previousContent);
+    }
+
     public boolean isSequel() {
         return previousContent != null && !previousContent.isBlank();
     }

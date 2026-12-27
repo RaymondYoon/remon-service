@@ -122,6 +122,10 @@ public class BookService {
             }
         }
 
+        // 이어 쓰기는 앞 편의 장르를 그대로 쓴다 (시리즈가 한 장르로 이어지게 — 요청 값은 무시)
+        String genre = (parent != null && parent.getGenre() != null && !parent.getGenre().isBlank())
+                ? parent.getGenre() : request.getGenre();
+
         lemonService.consumeLemon(email);
 
         User user = userRepository.getByEmail(email);
@@ -133,7 +137,7 @@ public class BookService {
                 .author(author)
                 .description("키워드: " + String.join(", ", request.getKeywords()))
                 .isAiGenerated(true)
-                .genre(request.getGenre())
+                .genre(genre)
                 .tone(request.getTone() != null ? String.join(", ", request.getTone()) : null)
                 .publishedDate(businessTime.today())
                 .price(0.0)
@@ -145,7 +149,7 @@ public class BookService {
         Book savedBook = bookRepository.save(book);
         // 실제 생성은 트랜잭션 커밋 후 BookGenerationTask 가 시작한다 (AFTER_COMMIT)
         StoryPrompt prompt = StoryPrompt.from(request);
-        if (parent != null) prompt = prompt.withPrevious(parent.getTitle(), parent.getContent());
+        if (parent != null) prompt = prompt.withGenre(genre).withPrevious(parent.getTitle(), parent.getContent());
         eventPublisher.publishEvent(new BookGenerationRequestedEvent(savedBook.getId(), prompt));
         return buildResponse(savedBook, null);
     }
