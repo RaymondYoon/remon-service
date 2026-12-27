@@ -150,6 +150,21 @@ class BookServiceTest {
         assertThat(event.getValue().prompt().keywords()).containsExactly("우주");
     }
 
+    @Test
+    @DisplayName("createBook - 발행일을 비우면 오늘 날짜로 등록된다 (기존: NPE 500)")
+    void createBook_발행일없음() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+        com.remon.book.dto.BookRequest request = new com.remon.book.dto.BookRequest();
+        ReflectionTestUtils.setField(request, "title", "제목");
+        ReflectionTestUtils.setField(request, "author", "작가");
+
+        bookService.createBook(request);
+
+        ArgumentCaptor<Book> saved = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(saved.capture());
+        assertThat(saved.getValue().getPublishedDate()).isEqualTo(businessTime.today());
+    }
+
     private static GenerateBookRequest sequelRequest(Long parentId) {
         GenerateBookRequest request = new GenerateBookRequest();
         ReflectionTestUtils.setField(request, "keywords", List.of("우주"));

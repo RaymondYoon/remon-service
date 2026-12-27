@@ -38,7 +38,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,7 +91,7 @@ public class BookService {
                 .title(request.getTitle())
                 .author(request.getAuthor())
                 .isbn(request.getIsbn())
-                .publishedDate(LocalDate.parse(request.getPublishedDate()))
+                .publishedDate(request.getPublishedDate() != null ? request.getPublishedDate() : businessTime.today())
                 .price(request.getPrice())
                 .description(request.getDescription())
                 // isAiGenerated 기본값 false (@Builder.Default)

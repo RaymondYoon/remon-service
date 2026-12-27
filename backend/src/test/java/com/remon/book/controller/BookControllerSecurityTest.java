@@ -96,4 +96,13 @@ class BookControllerSecurityTest {
         mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content(BOOK_JSON))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("관리자 POST /api/books - 발행일 형식이 틀리면 400")
+    void createBook_발행일형식오류_400() throws Exception {
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"t\",\"author\":\"a\",\"publishedDate\":\"2026/12/27\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }
