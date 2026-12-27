@@ -118,6 +118,11 @@ export const deleteAccount = async () => {
   return await axiosInstance.delete("/api/users/me");
 };
 
+// 이번 주 인기 책 — 최근 7일의 조회수·좋아요·리뷰 순 (최대 10권, 비로그인 가능)
+export const getTrendingBooks = async () => {
+  return await axiosInstance.get("/api/books/trending");
+};
+
 // 모든 공개 책 목록 — 둘러보기 (비로그인 가능)
 export const getExploreBooks = async () => {
   return await axiosInstance.get("/api/books/explore");

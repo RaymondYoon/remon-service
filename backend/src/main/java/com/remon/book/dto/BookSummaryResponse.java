@@ -33,6 +33,9 @@ public class BookSummaryResponse {
     private String authorAvatar;
     private Double averageRating;
     private Long reviewCount;
+    /** 읽기 시작한 사람 수(다 읽은 사람 포함)와 다 읽은 사람 수 — 내 책 목록(/api/books/my)에서만 채운다 */
+    private Long readerCount;
+    private Long finishedCount;
     private Long viewCount;
     private long likeCount;
     /** 이어 쓰기: 앞 편 id (없으면 null) */

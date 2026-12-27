@@ -12,7 +12,7 @@ import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import DefaultCover, { GENRE_KEYS } from "../components/DefaultCover";
 import useInfiniteBooks from "../hooks/useInfiniteBooks";
 import useInstallApp from "../hooks/useInstallApp";
-import { getMyReadingBookIds, getBooksCursor, getMyLibrary } from "../api/bookApi";
+import { getMyReadingBookIds, getBooksCursor, getMyLibrary, getTrendingBooks } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { GENRES } from "../components/generate/generateOptions";
 import { isLoggedIn } from "../utils/auth";
@@ -102,6 +102,7 @@ const Home = () => {
   const [libraryIds, setLibraryIds] = useState(new Set());
   const [featured, setFeatured] = useState(null);
   const [popular, setPopular] = useState([]);
+  const [popularIsWeekly, setPopularIsWeekly] = useState(false);
   const [lemon, setLemon] = useState(null);
   const [continueBook, setContinueBook] = useState(null);
   const sentinelRef = useRef(null);
@@ -112,9 +113,20 @@ const Home = () => {
     getBooksCursor({ sort: "rating", size: 1 })
       .then((res) => setFeatured(res.data.books?.[0] ?? null))
       .catch(() => {});
-    getBooksCursor({ sort: "views", size: 5 })
-      .then((res) => setPopular(res.data.books ?? []))
-      .catch(() => {});
+    // 이번 주 인기 책 — 아직 이번 주 기록이 적으면(3권 미만) 전체 조회수 순으로 대신한다
+    getTrendingBooks()
+      .then((res) => (Array.isArray(res.data) ? res.data : []))
+      .catch(() => [])
+      .then((weekly) => {
+        if (weekly.length >= 3) {
+          setPopular(weekly.slice(0, 5));
+          setPopularIsWeekly(true);
+          return;
+        }
+        getBooksCursor({ sort: "views", size: 5 })
+          .then((res) => setPopular(res.data.books ?? []))
+          .catch(() => {});
+      });
     if (!loggedIn) return;
     getMyReadingBookIds()
       .then((res) => setLibraryIds(new Set(res.data)))
@@ -269,11 +281,14 @@ const Home = () => {
             <>
               <p className="hb-lemon-num">
                 <span aria-hidden="true">🍋</span> {lemon.unlimited ? "∞" : lemon.lemonCount}
-                {!lemon.unlimited && <span className="hb-lemon-max">/ {lemon.maxDaily}</span>}
+                {!lemon.unlimited && <span className="hb-lemon-max">/ {Math.max(lemon.maxDaily, lemon.lemonCount)}</span>}
               </p>
               <p className="hb-muted">
                 {lemon.unlimited ? "관리자 계정 · 제한 없음" : lemon.lemonCount > 0 ? "오늘 만들 수 있는 책" : "내일 자정에 다시 충전돼요"}
               </p>
+              {!lemon.unlimited && lemon.bonusAvailable && (
+                <p className="hb-lemon-bonus">리뷰를 쓰면 레몬 +1</p>
+              )}
             </>
           ) : (
             <>
@@ -303,7 +318,7 @@ const Home = () => {
 
         <Reveal className="hb-popular-wrap">
           <BentoCard className="hb-popular" tilt={false}>
-            <p className="bento-label"><TrendingUp size={14} /> 많이 읽힌 책</p>
+            <p className="bento-label"><TrendingUp size={14} /> {popularIsWeekly ? "이번 주 인기 책" : "많이 읽힌 책"}</p>
             <PopularList books={popular} />
           </BentoCard>
         </Reveal>

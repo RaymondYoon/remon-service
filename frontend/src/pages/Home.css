@@ -30,6 +30,13 @@
   flex: 1;
 }
 
+.hb-lemon-bonus {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
 .hb-muted {
   margin: 0;
   font-size: 14px;

@@ -19,6 +19,9 @@ public class UserLemon {
 
     private LocalDate lastChargeDate;
 
+    /** 리뷰 보너스 레몬을 마지막으로 받은 날 (하루 한 번) */
+    private LocalDate lastBonusDate;
+
     protected UserLemon() {}
 
     public UserLemon(Long userId, int lemonCount, LocalDate lastChargeDate) {
@@ -33,4 +36,7 @@ public class UserLemon {
 
     public void setLemonCount(int lemonCount) { this.lemonCount = lemonCount; }
     public void setLastChargeDate(LocalDate lastChargeDate) { this.lastChargeDate = lastChargeDate; }
+
+    public LocalDate getLastBonusDate() { return lastBonusDate; }
+    public void setLastBonusDate(LocalDate lastBonusDate) { this.lastBonusDate = lastBonusDate; }
 }

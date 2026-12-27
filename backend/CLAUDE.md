@@ -68,6 +68,7 @@ com.remon/
 ├── report/             — 책·리뷰 신고, 내 신고 내역, 관리자 신고 목록·처리. 책에 처리 전 신고가 3건(`ReportService.AUTO_HIDE_THRESHOLD`) 쌓이면 `book.report_hidden` 을 켠다
 ├── block/              — 작가 숨기기 (UserBlock, BlockService, BlockController) — 목록에서 빼는 일은 BookService·ReviewService 가 UserBlockRepository 로 한다
 ├── share/              — 공유 미리보기 HTML (ShareController — 메신저 미리보기 봇용 og 태그)
+├── trending/           — 이번 주 인기 책 (BookDailyView 하루 조회수, TrendingService — 조회 기록·순위·30일 지난 줄 삭제). 목록 만들기는 BookService.getTrendingBooks
 ├── library/            — 내 서재 (사용자-책 관계, 독서 상태 추적)
 ├── logging/            — 로그 마스킹 처리 (MaskingMessageConverter, MaskingUtil)
 ├── notification/       — 알림 (리뷰/팔로우 이벤트 자동 생성)
@@ -96,12 +97,13 @@ com.remon/
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
 | `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL/NEW_BOOK — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
-| `user_lemons` | userId (PK), lemonCount, lastChargeDate | 유저 1명당 1행 |
+| `user_lemons` | userId (PK), lemonCount, lastChargeDate, last_bonus_date (V16 — 리뷰 보너스를 마지막으로 받은 날) | 유저 1명당 1행 |
 | `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
 | `book_likes` | id, book_id, user_id, created_at | UNIQUE(book_id, user_id) — V10. 책의 `like_count`(V10)와 함께 바뀐다 |
 | `reports` | id, reporter_id, target_type(BOOK/REVIEW), target_id, reason, detail, status(OPEN/RESOLVED), created_at, resolved_at | UNIQUE(reporter_id, target_type, target_id) — V10 |
 | `user_blocks` | id, blocker_id, blocked_id, created_at | UNIQUE(blocker_id, blocked_id) — V11. blocker 에게 blocked 의 책·리뷰를 보여 주지 않는다 |
+| `book_daily_views` | id, book_id, view_date, views | UNIQUE(book_id, view_date) — V16. 책별 하루 조회수(이번 주 인기 책). 책 삭제 시 함께 삭제, 30일 지나면 삭제 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -139,8 +141,9 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/books` | 책 목록 (keyword, page, size 쿼리) — keyword 는 제목·작가·장르·키워드(description)에서 찾는다 | 불필요 |
-| GET | `/api/books/my` | 내가 만든 책 목록 (본문 제외) | 필요 (비로그인 401) |
+| GET | `/api/books/my` | 내가 만든 책 목록 (본문 제외) — `readerCount`(읽기 시작했거나 다 읽은 사람)·`finishedCount`(다 읽은 사람) 포함, 작가 본인·담아만 둔 사람 제외 | 필요 (비로그인 401) |
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
+| GET | `/api/books/trending` | 이번 주 인기 책 최대 10권 — 최근 7일의 조회수 + 좋아요×3 + 리뷰×3 순(`TrendingService`, 순위는 5분 기억 `trending.cache-seconds`). 숨긴 작가·비공개·가려진 책 제외 | 불필요 |
 | GET | `/api/books/feed` | 팔로잉 유저 책 피드 (본문 제외) | 필요 (비로그인 401) |
 | GET | `/api/books/liked` | 내가 좋아요한 책 (최근에 누른 것부터 — 남의 비공개·가려진 책 제외). `SecurityConfig` 에서 `/api/books/*` permitAll 보다 먼저 선언 | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views\|likes` — rating/views/likes 는 상위 size개) | 불필요 |
@@ -175,7 +178,7 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/books/{bookId}/reviews` | 리뷰 목록 — 비공개·미완성 책은 만든 사람 외에는 404 | 불필요 |
-| POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5, 내용 1000자 이하) — 내가 만든 책·완성되지 않은 책은 400 | 필요 |
+| POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5, 내용 1000자 이하) — 내가 만든 책·완성되지 않은 책은 400. 감상이 10자 이상이면 보너스 레몬(하루 한 번) — 응답 `lemonRewarded` | 필요 |
 | DELETE | `/api/books/{bookId}/reviews/{reviewId}` | 리뷰 삭제 | 필요 |
 
 ### 신고 · 공유 미리보기
@@ -311,7 +314,8 @@ Authorization: Bearer <token>
 - 날짜가 바뀐 뒤 첫 조회/사용 시 `MAX_DAILY = 2`개로 충전 (`lastChargeDate` 비교) — "날짜"는 서버 시간대가 아니라 `app.business-zone`(기본 Asia/Seoul) 기준 (`BusinessTime.today()`)
 - 책 생성 시 레몬 1개 소모 (비관적 락 `findByUserIdWithLock`), 레몬 부족 시 `LEMON_INSUFFICIENT`
 - 생성 실패 시 `refundLemon` 으로 1개 환불 (오늘 충전분일 때만, 최대치 초과 없음)
-- `GET /api/users/me/lemon` — `{ lemonCount, usedToday, maxDaily }` 반환
+- `GET /api/users/me/lemon` — `{ lemonCount, usedToday, maxDaily, unlimited, bonusAvailable }` 반환
+- **리뷰 보너스** (`LemonService.grantReviewBonus`): `ReviewService.createReview` 가 감상 10자 이상일 때 부른다. 하루 한 번 +1(`last_bonus_date`), 관리자 제외. 받은 날의 한도는 3(`MAX_DAILY + REVIEW_BONUS`) — 환불도 여기까지. 다음 날 충전 때 2개로 돌아간다(쌓이지 않음)
 
 ---
 

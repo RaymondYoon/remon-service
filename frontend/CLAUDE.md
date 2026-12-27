@@ -51,7 +51,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 
 ## 라우팅 구조
 ```
-/                → Home.jsx            벤토 히어로(검색 — 제목·작가·장르·키워드, `/?q=` 로 검색어 전달·추천 책·레몬·만드는 법·많이 읽힌 책 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
+/                → Home.jsx            벤토 히어로(검색 — 제목·작가·장르·키워드, `/?q=` 로 검색어 전달·추천 책·레몬·만드는 법·이번 주 인기 책(3권이 안 되면 많이 읽힌 책) 목차·장르) + 정렬 탭 + 장르 칩 + 무한 스크롤 목록
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/edit   → BookEdit.jsx        내 책 고치기 — 표지 다시 만들기·제목·본문·공개 설정 (ProtectedRoute)
 /admin           → AdminDashboard.jsx  관리자 화면 — 가입자·책·생성 실패·신고 현황 (ProtectedRoute + 화면에서 isAdmin 확인)
@@ -63,7 +63,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /signup          → Signup.jsx          회원가입
 /forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
 /library         → MyLibrary.jsx       내 서재 + "좋아요" 탭(좋아요한 책) (ProtectedRoute)
-/my-books        → MyBooks.jsx         내가 만든 책 목록 + 반응 합계(조회수·좋아요·리뷰) (ProtectedRoute)
+/my-books        → MyBooks.jsx         내가 만든 책 목록 + 반응 합계(조회수·좋아요·리뷰·완독률), 카드 아래 "읽은 사람 N명 · 완독 M%" (ProtectedRoute)
 /generate        → GeneratePage.jsx    AI 책 생성 폼 + 레몬트리 + "아이디어 뽑기"(이야기 씨앗) (ProtectedRoute)
 /writing/:id     → WritingPage.jsx     실시간 집필 화면 — 생성 중인 본문을 SSE 로 표시 (ProtectedRoute)
 /explore         → ExplorePage.jsx     공개 책 탐색 + 작가 팔로우
@@ -168,6 +168,7 @@ src/
 - GeneratePage: LemonTree 표시 + "보유 레몬 N개 · 오늘 N/{maxDaily}회 사용" (현재 하루 2개), 레몬 0개 시 생성 버튼 비활성화
 - 생성 실패(FAILED) 시 서버가 레몬을 자동 환불 — 실패 토스트에 환불 안내
 - MyPage: LemonTree + 통계 (남은/사용/한도)
+- 리뷰 보너스: 리뷰 작성 응답의 `lemonRewarded` 가 true 면 토스트 + `window` 이벤트 `remon:lemon-changed`(헤더가 레몬을 다시 읽는다). 레몬 조회의 `bonusAvailable` 로 "리뷰를 쓰면 +1" 안내(홈·만들기·마이페이지). 보너스를 받은 날은 `lemonCount` 가 `maxDaily` 보다 클 수 있다
 - LemonTree 단계: 0개=앙상한 나무 / 1~3개=잎+열매 / 4개 이상=풍성+최대 8개
 
 ---

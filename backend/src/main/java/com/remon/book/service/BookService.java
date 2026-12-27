@@ -61,6 +61,7 @@ public class BookService {
     private final GenerationProgressHub progressHub;
     private final BookLikeRepository bookLikeRepository;
     private final UserBlockRepository userBlockRepository;
+    private final com.remon.trending.TrendingService trendingService;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
@@ -69,7 +70,8 @@ public class BookService {
                        LemonService lemonService, BookGenerationTask bookGenerationTask,
                        BusinessTime businessTime, ViewCountGuard viewCountGuard,
                        GenerationProgressHub progressHub, BookLikeRepository bookLikeRepository,
-                       UserBlockRepository userBlockRepository) {
+                       UserBlockRepository userBlockRepository,
+                       com.remon.trending.TrendingService trendingService) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -84,6 +86,7 @@ public class BookService {
         this.progressHub            = progressHub;
         this.bookLikeRepository     = bookLikeRepository;
         this.userBlockRepository    = userBlockRepository;
+        this.trendingService        = trendingService;
     }
 
     public BookResponse createBook(BookRequest request){
@@ -202,7 +205,23 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getMyBooks(String email) {
         User user = userRepository.getByEmail(email);
-        return toSummaries(bookRepository.findMyGeneratedBooks(user.getId(), LIST_LIMIT), false);
+        List<Book> books = bookRepository.findMyGeneratedBooks(user.getId(), LIST_LIMIT);
+        return toSummaries(books, false, readerCounts(books, user.getId()));
+    }
+
+    /** 책 id → [읽기 시작한 사람 수(다 읽은 사람 포함), 다 읽은 사람 수] — 작가 본인은 세지 않는다 */
+    private Map<Long, long[]> readerCounts(List<Book> books, Long authorId) {
+        Map<Long, long[]> counts = new HashMap<>();
+        if (books.isEmpty()) return counts;
+        List<Long> ids = books.stream().map(Book::getId).toList();
+        for (Object[] row : userBookRepository.countReadersByBookIds(
+                ids, authorId, Set.of(ReadingStatus.READING, ReadingStatus.DONE))) {
+            long[] count = counts.computeIfAbsent((Long) row[0], id -> new long[2]);
+            long people = ((Number) row[2]).longValue();
+            count[0] += people;
+            if (row[1] == ReadingStatus.DONE) count[1] += people;
+        }
+        return counts;
     }
 
     /** 본인이 만든 책 삭제 */
@@ -302,6 +321,7 @@ public class BookService {
         userBookRepository.deleteByBookId(bookId);
         notificationRepository.deleteByBookId(bookId);
         bookLikeRepository.deleteByBookId(bookId);
+        trendingService.forgetBook(bookId);
         bookRepository.detachSequels(bookId);
         bookRepository.delete(book);
         eventPublisher.publishEvent(new BookDeletedEvent(bookId, book.getCoverImageUrl()));
@@ -321,6 +341,7 @@ public class BookService {
         }
         if (viewCountGuard.shouldCount(id, viewerKey)) {
             bookRepository.incrementViewCount(id);
+            trendingService.recordView(id);
         }
         Double avgRating = reviewRepository.findAverageRatingByBookId(id);
         String authorAvatar = book.getPublishedBy() == null ? null
@@ -417,6 +438,20 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getSequels(Long id, String viewerEmail) {
         return toSummaries(withoutBlocked(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), viewerEmail), true);
+    }
+
+    private static final int TRENDING_COUNT = 10;
+
+    /** 이번 주 인기 책 (최대 10권) — 최근 7일의 조회수·좋아요·리뷰 점수 순. 숨긴 작가의 책은 뺀다 */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getTrendingBooks(String viewerEmail) {
+        List<Long> ranked = trendingService.rankedBookIds();
+        if (ranked.isEmpty()) return List.of();
+        Map<Long, Book> visible = bookRepository.findVisibleByIds(ranked, BookStatus.DONE).stream()
+                .collect(Collectors.toMap(Book::getId, b -> b));
+        List<Book> ordered = ranked.stream().map(visible::get).filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+        return toSummaries(withoutBlocked(ordered, viewerEmail).stream().limit(TRENDING_COUNT).toList(), true);
     }
 
     private static final int RECOMMENDATION_COUNT = 3;
@@ -547,6 +582,11 @@ public class BookService {
 
     /** 평점(배치 조회)과 필요 시 작가 닉네임을 붙여 목록용 응답으로 변환 */
     private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname) {
+        return toSummaries(books, withNickname, null);
+    }
+
+    /** readers: 책 id → [읽기 시작한 사람, 다 읽은 사람] (내 책 목록에서만, 아니면 null) */
+    private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname, Map<Long, long[]> readers) {
         Map<Long, Long> reviewCounts = new HashMap<>();
         Map<Long, Double> ratingCache = buildRatingCache(books, reviewCounts);
         Map<Long, User> authorCache = withNickname ? buildAuthorCache(books) : Map.of();
@@ -557,7 +597,8 @@ public class BookService {
                         b.getPublishedBy() == null ? null : authorCache.get(b.getPublishedBy()),
                         ratingCache.get(b.getId()),
                         b.getParentBookId() == null ? null : parentTitles.get(b.getParentBookId()),
-                        reviewCounts.getOrDefault(b.getId(), 0L)))
+                        reviewCounts.getOrDefault(b.getId(), 0L),
+                        readers == null ? null : readers.getOrDefault(b.getId(), new long[2])))
                 .collect(Collectors.toList());
     }
 
@@ -603,9 +644,11 @@ public class BookService {
     }
 
     private BookSummaryResponse buildSummary(Book book, User author, Double avgRating, String parentTitle,
-                                             Long reviewCount) {
+                                             Long reviewCount, long[] readers) {
         return BookSummaryResponse.builder()
                 .reviewCount(reviewCount)
+                .readerCount(readers == null ? null : readers[0])
+                .finishedCount(readers == null ? null : readers[1])
                 .id(book.getId())
                 .title(book.getTitle())
                 .author(book.getAuthor())

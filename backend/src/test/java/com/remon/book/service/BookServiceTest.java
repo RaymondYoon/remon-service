@@ -50,6 +50,7 @@ class BookServiceTest {
     @Mock private LemonService lemonService;
     @Mock private com.remon.like.BookLikeRepository bookLikeRepository;
     @Mock private com.remon.block.UserBlockRepository userBlockRepository;
+    @Mock private com.remon.trending.TrendingService trendingService;
 
     @Spy private BusinessTime businessTime = new BusinessTime(Clock.systemDefaultZone(), "Asia/Seoul");
     @Spy private ViewCountGuard viewCountGuard = new ViewCountGuard(24);

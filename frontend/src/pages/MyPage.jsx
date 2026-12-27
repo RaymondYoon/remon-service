@@ -158,7 +158,10 @@ const MyPage = () => {
                 <div><strong>{lemonInfo.unlimited ? "∞" : lemonInfo.maxDaily}</strong><span>하루 한도</span></div>
               </div>
               {lemonInfo.lemonCount === 0 && (
-                <p className="mp-lemon-empty">오늘 레몬을 모두 썼어요. 자정에 다시 충전돼요.</p>
+                <p className="mp-lemon-empty">
+                  오늘 레몬을 모두 썼어요. 자정에 다시 충전돼요.
+                  {lemonInfo.bonusAvailable && " 다른 사람의 책에 리뷰(10자 이상)를 쓰면 지금 1개를 받을 수 있어요."}
+                </p>
               )}
             </>
           )}

@@ -155,6 +155,12 @@ public class BookController {
         return Math.max(1, Math.min(size, MAX_PAGE_SIZE));
     }
 
+    /** 이번 주 인기 책 (최근 7일의 조회수·좋아요·리뷰 순, 최대 10권) */
+    @GetMapping("/trending")
+    public List<BookSummaryResponse> getTrendingBooks(Authentication authentication) {
+        return bookService.getTrendingBooks(viewerEmail(authentication));
+    }
+
     @GetMapping("/explore")
     public List<BookSummaryResponse> getExploreBooks(Authentication authentication) {
         return bookService.getPublicBooks(viewerEmail(authentication));

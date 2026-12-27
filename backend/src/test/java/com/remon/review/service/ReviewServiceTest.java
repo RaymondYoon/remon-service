@@ -45,6 +45,7 @@ class ReviewServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private NotificationService notificationService;
     @Mock private com.remon.block.UserBlockRepository userBlockRepository;
+    @Mock private com.remon.lemon.service.LemonService lemonService;
 
     @InjectMocks private ReviewService reviewService;
 
@@ -83,6 +84,23 @@ class ReviewServiceTest {
         assertThat(response.getNickname()).isEqualTo("독자");
         verify(notificationService).createNotification(
                 eq(2L), eq(1L), eq(NotificationType.REVIEW), eq("독자님이 '우주 고양이'에 리뷰를 남겼습니다."));
+    }
+
+    @Test
+    @DisplayName("createReview - 감상을 10자 이상 쓰면 보너스 레몬을 받고, 짧으면 요청하지도 않는다")
+    void createReview_보너스_레몬() {
+        when(userRepository.getByEmail(READER_EMAIL)).thenReturn(reader);
+        when(bookRepository.findById(BOOK_ID)).thenReturn(Optional.of(book));
+        when(reviewRepository.existsByBookIdAndUserId(BOOK_ID, 1L)).thenReturn(false);
+        when(reviewRepository.save(any(Review.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(lemonService.grantReviewBonus(1L)).thenReturn(true);
+
+        ReviewResponse shortOne = reviewService.createReview(READER_EMAIL, BOOK_ID, request(5, "  좋아요  "));
+        org.assertj.core.api.Assertions.assertThat(shortOne.isLemonRewarded()).isFalse();
+        org.mockito.Mockito.verify(lemonService, org.mockito.Mockito.never()).grantReviewBonus(any());
+
+        ReviewResponse longOne = reviewService.createReview(READER_EMAIL, BOOK_ID, request(5, "결말이 정말 마음에 들었어요"));
+        org.assertj.core.api.Assertions.assertThat(longOne.isLemonRewarded()).isTrue();
     }
 
     @Test

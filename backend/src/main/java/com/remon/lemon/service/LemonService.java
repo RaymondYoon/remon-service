@@ -19,6 +19,8 @@ import java.time.LocalDate;
 public class LemonService {
 
     static final int MAX_DAILY = 2;
+    /** 리뷰를 쓰면 받는 보너스 레몬 — 하루 한 번, 그날만 쓸 수 있다(다음 날 충전 때 사라진다) */
+    static final int REVIEW_BONUS = 1;
 
     private final UserLemonRepository userLemonRepository;
     private final UserRepository userRepository;
@@ -40,8 +42,8 @@ public class LemonService {
         UserLemon lemon = userLemonRepository.findById(user.getId())
                 .orElseGet(() -> createFull(user.getId()));
         chargeIfNewDay(lemon);
-        int used = MAX_DAILY - lemon.getLemonCount();
-        return new LemonResponse(lemon.getLemonCount(), MAX_DAILY, Math.max(0, used));
+        int used = todaysLimit(lemon) - lemon.getLemonCount();
+        return new LemonResponse(lemon.getLemonCount(), MAX_DAILY, Math.max(0, used), false, !hasBonusToday(lemon));
     }
 
     public void consumeLemon(String email) {
@@ -74,8 +76,34 @@ public class LemonService {
             if (isChargedBeforeToday(lemon)) {
                 return;
             }
-            lemon.setLemonCount(Math.min(MAX_DAILY, lemon.getLemonCount() + 1));
+            lemon.setLemonCount(Math.min(todaysLimit(lemon), lemon.getLemonCount() + 1));
         });
+    }
+
+    /**
+     * 리뷰 보너스: 레몬 1개를 더 준다 — 하루 한 번(서비스 시간대 기준), 관리자는 제외.
+     *
+     * @return 이번에 레몬을 줬으면 true
+     */
+    public boolean grantReviewBonus(Long userId) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null || isUnlimited(user)) return false;
+        UserLemon lemon = userLemonRepository.findByUserIdWithLock(userId)
+                .orElseGet(() -> createFull(userId));
+        chargeIfNewDay(lemon);
+        if (hasBonusToday(lemon)) return false;
+        lemon.setLemonCount(lemon.getLemonCount() + REVIEW_BONUS);
+        lemon.setLastBonusDate(today());
+        return true;
+    }
+
+    private boolean hasBonusToday(UserLemon lemon) {
+        return today().equals(lemon.getLastBonusDate());
+    }
+
+    /** 오늘 가질 수 있는 최대 레몬 — 보너스를 받은 날은 하나 더 */
+    private int todaysLimit(UserLemon lemon) {
+        return MAX_DAILY + (hasBonusToday(lemon) ? REVIEW_BONUS : 0);
     }
 
     /** 관리자는 레몬 제한 없이 책을 만들 수 있다 (운영 점검·프롬프트 확인용) */

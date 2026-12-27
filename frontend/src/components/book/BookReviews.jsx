@@ -30,6 +30,11 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
     try {
       const res = await createReview(bookId, { rating: myRating, content });
       onChange((prev) => [res.data, ...prev]);
+      if (res.data?.lemonRewarded) {
+        showToast("리뷰 고마워요! 레몬 1개를 받았어요 🍋", "success");
+        // 헤더의 레몬 수를 바로 다시 읽게 한다
+        window.dispatchEvent(new Event("remon:lemon-changed"));
+      }
       setMyRating(0);
       setContent("");
     } catch (err) {
@@ -101,6 +106,7 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
           />
           {error && <p className="form-error">{error}</p>}
           <div className="review-form-foot">
+            <span className="review-bonus-hint">감상을 10자 이상 쓰면 레몬 1개를 받아요 (하루 한 번)</span>
             <button type="button" className="btn btn--primary" onClick={handleSubmit} disabled={submitting}>
               {submitting ? "작성 중..." : "리뷰 남기기"}
             </button>

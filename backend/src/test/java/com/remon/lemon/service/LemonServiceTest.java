@@ -175,6 +175,65 @@ class LemonServiceTest {
     }
 
     @Test
+    @DisplayName("grantReviewBonus - 하루 한 번만 레몬 1개를 더 주고, 받은 날은 한도가 하나 늘어난다")
+    void 리뷰_보너스는_하루_한_번() {
+        UserLemon lemon = new UserLemon(1L, 0, LocalDate.now());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(userRepository.getByEmail("user@test.com")).thenReturn(testUser);
+        when(userLemonRepository.findByUserIdWithLock(1L)).thenReturn(Optional.of(lemon));
+        when(userLemonRepository.findById(1L)).thenReturn(Optional.of(lemon));
+
+        assertThat(lemonService.getLemonInfo("user@test.com").isBonusAvailable()).isTrue();
+        assertThat(lemonService.grantReviewBonus(1L)).isTrue();
+        assertThat(lemonService.grantReviewBonus(1L)).isFalse();
+
+        assertThat(lemon.getLemonCount()).isEqualTo(1);
+        LemonResponse info = lemonService.getLemonInfo("user@test.com");
+        assertThat(info.isBonusAvailable()).isFalse();
+        // 오늘 한도 3(기본 2 + 보너스 1) 중 2개를 썼다
+        assertThat(info.getUsedToday()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("grantReviewBonus - 가득 찬 상태에서 받으면 3개가 되고, 다음 날에는 다시 2개로 돌아간다")
+    void 리뷰_보너스는_그날만() {
+        java.time.Clock firstDay = java.time.Clock.fixed(java.time.Instant.parse("2026-01-01T03:00:00Z"), java.time.ZoneOffset.UTC);
+        java.time.Clock nextDay = java.time.Clock.fixed(java.time.Instant.parse("2026-01-02T03:00:00Z"), java.time.ZoneOffset.UTC);
+        UserLemon lemon = new UserLemon(1L, 2, LocalDate.of(2026, 1, 1));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(userRepository.getByEmail("user@test.com")).thenReturn(testUser);
+        when(userLemonRepository.findByUserIdWithLock(1L)).thenReturn(Optional.of(lemon));
+        when(userLemonRepository.findById(1L)).thenReturn(Optional.of(lemon));
+
+        LemonService today = new LemonService(userLemonRepository, userRepository,
+                new com.remon.config.BusinessTime(firstDay, "Asia/Seoul"));
+        assertThat(today.grantReviewBonus(1L)).isTrue();
+        assertThat(lemon.getLemonCount()).isEqualTo(3);
+        // 보너스로 받은 레몬을 써서 만든 책이 실패하면 3개까지 돌려받는다
+        today.consumeLemon("user@test.com");
+        today.refundLemon(1L);
+        assertThat(lemon.getLemonCount()).isEqualTo(3);
+
+        LemonService tomorrow = new LemonService(userLemonRepository, userRepository,
+                new com.remon.config.BusinessTime(nextDay, "Asia/Seoul"));
+        LemonResponse info = tomorrow.getLemonInfo("user@test.com");
+        assertThat(info.getLemonCount()).isEqualTo(LemonService.MAX_DAILY);
+        assertThat(info.isBonusAvailable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("grantReviewBonus - 관리자(무제한)와 없는 계정에는 주지 않는다")
+    void 리뷰_보너스_대상_아님() {
+        User admin = User.builder().id(9L).email("admin@test.com").password("pw").provider("local")
+                .nickname("admin").role(Role.ADMIN).build();
+        when(userRepository.findById(9L)).thenReturn(Optional.of(admin));
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+
+        assertThat(lemonService.grantReviewBonus(9L)).isFalse();
+        assertThat(lemonService.grantReviewBonus(404L)).isFalse();
+    }
+
+    @Test
     @DisplayName("관리자는 레몬이 차감되지 않고, 조회 시 항상 가득 찬 무제한 상태로 보인다")
     void 관리자는_레몬_무제한() {
         User admin = User.builder()

@@ -30,15 +30,21 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final com.remon.block.UserBlockRepository userBlockRepository;
+    private final com.remon.lemon.service.LemonService lemonService;
+
+    /** 보너스 레몬을 받으려면 감상을 이만큼은 써야 한다 (별점만 누른 리뷰 제외) */
+    static final int MIN_CONTENT_FOR_BONUS = 10;
 
     public ReviewService(ReviewRepository reviewRepository, BookRepository bookRepository,
                          UserRepository userRepository, NotificationService notificationService,
-                         com.remon.block.UserBlockRepository userBlockRepository) {
+                         com.remon.block.UserBlockRepository userBlockRepository,
+                         com.remon.lemon.service.LemonService lemonService) {
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.userBlockRepository = userBlockRepository;
+        this.lemonService = lemonService;
     }
 
     public ReviewResponse createReview(String email, Long bookId, ReviewRequest request) {
@@ -64,7 +70,10 @@ public class ReviewService {
                 .rating(request.getRating())
                 .content(request.getContent())
                 .build();
-        ReviewResponse response = toResponse(reviewRepository.save(review));
+        Review saved = reviewRepository.save(review);
+        String written = request.getContent() == null ? "" : request.getContent().trim();
+        boolean rewarded = written.length() >= MIN_CONTENT_FOR_BONUS && lemonService.grantReviewBonus(user.getId());
+        ReviewResponse response = toResponse(saved, rewarded);
         if (book.getPublishedBy() != null) {
             String message = user.getNickname() + "님이 '" + book.getTitle() + "'에 리뷰를 남겼습니다.";
             notificationService.createNotification(book.getPublishedBy(), user.getId(), NotificationType.REVIEW, message);
@@ -116,7 +125,12 @@ public class ReviewService {
     }
 
     private ReviewResponse toResponse(Review review) {
+        return toResponse(review, false);
+    }
+
+    private ReviewResponse toResponse(Review review, boolean lemonRewarded) {
         return ReviewResponse.builder()
+                .lemonRewarded(lemonRewarded)
                 .id(review.getId())
                 .bookId(review.getBook().getId())
                 .userId(review.getUser().getId())

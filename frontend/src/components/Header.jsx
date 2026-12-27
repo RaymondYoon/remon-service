@@ -140,7 +140,12 @@ const Header = () => {
     };
     fetchLemon();
     const interval = setInterval(fetchLemon, 60000);
-    return () => clearInterval(interval);
+    // 리뷰 보너스처럼 다른 화면에서 레몬이 바뀌면 알려 준다
+    window.addEventListener("remon:lemon-changed", fetchLemon);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("remon:lemon-changed", fetchLemon);
+    };
     // 책 생성 상태가 바뀌면(시작·실패 환불) 레몬 수를 바로 다시 읽는다
   }, [loggedIn, status]);
 

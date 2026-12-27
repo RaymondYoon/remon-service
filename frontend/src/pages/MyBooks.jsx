@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Sparkles, Trash2, PenLine, CloudOff, Lock, BookOpen, Eye, Heart, Star } from "lucide-react";
+import { Sparkles, Trash2, PenLine, CloudOff, Lock, BookOpen, Eye, Heart, Star, BookCheck } from "lucide-react";
 import BentoCard from "../components/ui/BentoCard";
 import { formatCount } from "../utils/format";
 import "./MyBooks.css";
@@ -51,11 +51,16 @@ const MyBooks = () => {
   const sum = (key) => done.reduce((total, b) => total + (b[key] || 0), 0);
   const reviewCount = sum("reviewCount");
   const ratingSum = done.reduce((total, b) => total + (b.averageRating || 0) * (b.reviewCount || 0), 0);
+  // 완독률 — 읽기 시작한 사람 중 끝까지 읽은 사람 (나 자신은 서버가 빼고 센다)
+  const readers = sum("readerCount");
+  const finished = sum("finishedCount");
+  const percent = (part, whole) => Math.round((part / whole) * 100);
   const stats = [
     { icon: BookOpen, label: "완성한 책", value: formatCount(done.length) },
     { icon: Eye, label: "조회수", value: formatCount(sum("viewCount")) },
     { icon: Heart, label: "좋아요", value: formatCount(sum("likeCount")) },
     { icon: Star, label: "리뷰", value: formatCount(reviewCount), sub: reviewCount > 0 ? `평균 ${(ratingSum / reviewCount).toFixed(1)}점` : "아직 없어요" },
+    { icon: BookCheck, label: "완독률", value: readers > 0 ? `${percent(finished, readers)}%` : "-", sub: readers > 0 ? `읽은 ${formatCount(readers)}명 중 ${formatCount(finished)}명` : "아직 읽은 사람이 없어요" },
   ];
 
   const createButton = (
@@ -105,6 +110,12 @@ const MyBooks = () => {
                 showAuthor={false}
                 linkState={{ from: "/my-books" }}
                 footer={
+                  <div className="mb-card-foot">
+                  {book.status === "DONE" && book.readerCount > 0 && (
+                    <p className="mb-readers">
+                      <BookCheck size={13} /> 읽은 사람 {formatCount(book.readerCount)}명 · 완독 {percent(book.finishedCount || 0, book.readerCount)}%
+                    </p>
+                  )}
                   <div className="mybooks-actions">
                     {book.status === "DONE" && (
                       <Link to={`/book/${book.id}/edit`} className="btn btn--ghost btn--sm">
@@ -121,6 +132,7 @@ const MyBooks = () => {
                     {book.public === false && (
                       <span className="badge mybooks-private"><Lock size={12} /> 비공개</span>
                     )}
+                  </div>
                   </div>
                 }
               />

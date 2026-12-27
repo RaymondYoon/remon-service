@@ -24,6 +24,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Query("SELECT r.book.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.book.id IN :bookIds GROUP BY r.book.id")
     List<Object[]> findAverageRatingsByBookIds(@Param("bookIds") List<Long> bookIds);
 
+    /** [책 id, 리뷰 수] — since 이후에 쓴 것만 (이번 주 인기 책) */
+    @Query("SELECT r.book.id, COUNT(r) FROM Review r WHERE r.createdAt >= :since GROUP BY r.book.id")
+    List<Object[]> countReviewsSince(@Param("since") java.time.LocalDateTime since);
+
     void deleteByBookId(Long bookId);
 
     /** 탈퇴한 사람이 쓴 리뷰를 모두 지운다 */

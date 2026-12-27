@@ -18,12 +18,19 @@ const LemonPanel = ({ lemonInfo }) => (
           <p className="generate-lemon-count">
             <span aria-hidden="true">🍋</span> <strong>{lemonInfo.lemonCount}</strong>개 남았어요
           </p>
-          <p className="generate-lemon-used">오늘 {lemonInfo.usedToday}/{lemonInfo.maxDaily}회 사용</p>
+          <p className="generate-lemon-used">
+            오늘 {lemonInfo.usedToday}/{Math.max(lemonInfo.maxDaily, lemonInfo.usedToday + lemonInfo.lemonCount)}회 사용
+            {lemonInfo.bonusAvailable && " · 리뷰를 쓰면 +1"}
+          </p>
         </>
       ) : (
         <>
           <p className="generate-lemon-count">오늘 레몬이 없어요</p>
-          <p className="generate-lemon-used">자정에 다시 충전돼요</p>
+          <p className="generate-lemon-used">
+            {lemonInfo.bonusAvailable
+              ? "다른 사람의 책에 리뷰(10자 이상)를 쓰면 지금 1개를 받을 수 있어요"
+              : "자정에 다시 충전돼요"}
+          </p>
         </>
       )}
     </div>
