@@ -483,11 +483,6 @@
     font-size: 13px;
   }
 
-  .tap-left,
-  .tap-right {
-    width: 35%;
-  }
-
   .read-nav {
     padding-bottom: env(safe-area-inset-bottom, 16px);
   }

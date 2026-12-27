@@ -9,31 +9,36 @@
 ![Railway](https://img.shields.io/badge/Railway-0B0D0E?style=flat&logo=railway&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat&logo=vercel&logoColor=white)
 
-> 키워드 몇 개와 취향을 고르면 AI가 6,000자 단편소설과 표지를 만들어 주고 — 그 소설이 **써지는 과정을 실시간으로** 보여준 뒤 — 책처럼 넘겨 읽을 수 있는 웹 + 모바일 서비스
+> 키워드 몇 개와 취향을 고르면 AI가 6,000자 단편소설과 표지를 만들어 주고 — 그 소설이 **써지는 과정을 실시간으로** 보여준 뒤 — 책처럼 넘겨 읽고, 다른 사람이 **다음 이야기를 이어 쓸 수 있는** 웹 + 모바일 서비스
 
 | | |
 |---|---|
 | 서비스 | https://remon-service.vercel.app |
-| API 문서 (Swagger) | https://remon-service-production.up.railway.app/swagger-ui.html |
+| API 문서 (Swagger) | 운영은 닫혀 있음 — 로컬 dev 프로파일에서 `http://localhost:8080/swagger-ui.html` |
 | 헬스체크 | https://remon-service-production.up.railway.app/actuator/health |
 
 ![홈 화면](docs/screenshots/web-home.png)
 
-| 책 읽기 (웹) | 모바일 웹 | 앱 — 써지는 과정 | 앱 — 프로필 캐릭터 |
-|---|---|---|---|
-| ![책 읽기](docs/screenshots/web-read.png) | ![모바일 웹](docs/screenshots/web-mobile.png) | ![앱 집필 화면](docs/screenshots/app-writing.png) | ![앱 마이페이지](docs/screenshots/app-mypage.png) |
+| 만들기 — 아이디어 뽑기 | 책 상세 | 책 읽기 |
+|---|---|---|
+| ![만들기 화면](docs/screenshots/web-generate.png) | ![책 상세](docs/screenshots/web-detail.png) | ![책 읽기](docs/screenshots/web-read.png) |
+
+| 모바일 웹 | 앱 — 써지는 과정 | 앱 — 프로필 캐릭터 |
+|---|---|---|
+| ![모바일 웹](docs/screenshots/web-mobile.png) | ![앱 집필 화면](docs/screenshots/app-writing.png) | ![앱 마이페이지](docs/screenshots/app-mypage.png) |
 
 ---
 
 ## 무엇을 하는 서비스인가
 
-1. **고른다** — 키워드(최대 4개), 장르 9종, 분위기 10종(최대 2), 결말, 주인공 이름(최대 3명)·성격(17종 중 최대 3), 서술 시점, 한 줄 시놉시스, 조연(최대 4명)
+1. **고른다** — 키워드(최대 4개), 장르 9종, 분위기 10종(최대 2), 결말, 주인공 이름(최대 3명)·성격(17종 중 최대 3), 서술 시점, 한 줄 시놉시스, 조연(최대 4명). 떠오르는 게 없으면 "아이디어 뽑기"가 준비된 설정으로 채워 준다
 2. **지켜본다** — Google Gemini 가 쓰는 본문이 **실시간으로 화면에 흘러나온다**(SSE). 다른 페이지로 가도 생성은 계속되고, 진행 상황은 작은 토스트로 따라다닌다
 3. **받는다** — 본문이 끝나면 OpenAI 이미지 모델이 지브리풍 표지를 그린다. 완성되면 알림이 온다
-4. **읽는다** — 웹은 책장을 넘기는 뷰어(react-pageflip), 앱은 스와이프 뷰어. 읽던 페이지는 저장된다
-5. **나눈다** — 서재, 별점·리뷰, 팔로우, 팔로잉 피드, 알림
+4. **읽는다** — 웹은 책장을 넘기는 뷰어(react-pageflip), 앱은 스와이프 뷰어. 읽던 페이지는 저장되고, 다 읽으면 다음에 읽을 책을 추천한다
+5. **잇는다** — 완성된 공개 책이면 작가가 아니어도 "다음 이야기"를 이어 써서 시리즈를 만든다
+6. **나눈다** — 서재, 별점·리뷰, 좋아요, 팔로우, 팔로잉 피드, 알림, 이번 주 인기 책
 
-책 생성에는 **레몬**이 든다. 레몬은 하루 2개(한국 시간 자정 기준) 충전되고 생성 1회에 1개를 쓰며, 생성이 실패하면 자동으로 환불된다.
+책 생성에는 **레몬**이 든다. 레몬은 하루 2개(한국 시간 자정 기준) 충전되고 생성 1회에 1개를 쓰며, 생성이 실패하면 자동으로 환불된다. 다른 사람의 책에 감상을 10자 이상 남기면 그날 쓸 레몬을 하나 더 받는다(하루 한 번).
 
 ---
 
@@ -41,12 +46,12 @@
 
 | 영역 | 기술 |
 |------|------|
-| Backend | Java 17, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, Flyway, Redis 캐시, Bucket4j, Micrometer, SseEmitter |
+| Backend | Java 17, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, Flyway, Redis 캐시, Bucket4j, Micrometer, SseEmitter, Brevo(인증번호·알림 메일) |
 | AI | Google Gemini `gemini-3.5-flash-lite`(본문, 스트리밍), OpenAI `gpt-image-2.5-sunburst`(표지, 설정으로 교체 가능), Cloudinary(이미지 CDN) |
-| Web | React 19, react-router-dom v7, axios, react-pageflip, fetch 스트림(SSE), CSS 변수(다크/라이트) |
+| Web | React 19, react-router-dom v7, axios, react-pageflip, fetch 스트림(SSE), CSS 변수(다크/라이트), 홈 화면 설치(PWA manifest) |
 | App | React Native 0.81 (Expo SDK 54), React Navigation v7, gesture-handler, AsyncStorage |
 | Infra | Railway(백엔드·MySQL·Redis), Vercel(웹), Docker Compose / H2 dev 프로파일(로컬), GitHub Actions(CI) |
-| Test | JUnit 5 + Mockito + H2 (116개), JaCoCo, Jest (27개) |
+| Test | JUnit 5 + Mockito + H2 (218개), JaCoCo, Jest (42개) |
 
 ---
 
@@ -69,7 +74,8 @@
             (Flyway)  (정렬     ├─ Gemini 3.5 Flash-Lite  (본문, streamGenerateContent)
                       캐시)     ├─ OpenAI Images     (표지)
                                ├─ Cloudinary        (표지 저장·CDN)
-                               └─ Kakao OAuth       (로그인)
+                               ├─ Kakao OAuth       (로그인)
+                               └─ Brevo             (인증번호·오류 알림 메일)
 ```
 
 ### 책 생성 파이프라인
@@ -83,13 +89,15 @@ POST /api/books/generate
    │  트랜잭션 커밋 후(AFTER_COMMIT) 생성 스레드풀에 등록
    ▼
 PENDING ─► GENERATING
-             │  ① Gemini 스트리밍 — 조각마다 [TITLE]/[CONTENT] 해석 → SSE 로 전달
-             │  ② 본문이 4,500자 미만이면 줄거리·결말 유지한 채 보강해 한 번 다시 쓰기
-             │  ③ 본문 저장 → 표지 생성 → Cloudinary 업로드
+             │  ① Gemini 스트리밍 — 장면 1~3 / 4~5 / 6~7 세 번에 나눠 쓰고 이어 붙임
+             │     조각마다 [TITLE]/[CONTENT] 해석 → SSE 로 전달
+             │  ② 그래도 4,500자 미만이면 줄거리·결말 유지한 채 보강해 한 번 다시 쓰기
+             │  ③ 본문 저장 → 표지 생성 → Cloudinary 업로드 (표지가 실패해도 책은 완성)
              ▼
-           DONE ─► 생성 완료 알림
+           DONE ─► 생성 완료 알림 (+ 팔로워에게 새 책 알림, 앞 편 작가에게 이어 쓰기 알림)
 
   예외 · 큐 포화 · 15분 넘게 멈춤 ─► FAILED + 레몬 환불(정확히 1회)
+  실패가 30분에 3건 쌓이면 ─► 관리자에게 알림 메일
 ```
 
 ---
@@ -121,6 +129,7 @@ PENDING ─► GENERATING
 - **문제**: 프롬프트에 "반드시 5,500~6,500자, 절대 3,000자 이하 금지"라고 써도 Gemini 는 3,000자대에서 이야기를 끝냈다. 모델은 글자 수를 잘 세지 못한다.
 - **해결**
   - 글자 수 대신 **구조**로 지시한다 — "7개 장면, 장면마다 문단 3~4개(약 800~900자), 7번째 장면 전에는 결말 금지".
+  - 한 번에 다 쓰게 하면 뒤로 갈수록 서둘러 끝내서, 장면 1~3 / 4~5 / 6~7 **세 번에 나눠 쓰게 하고 이어 붙인다**. 앞부분을 다음 요청에 넣어 줘 흐름이 끊기지 않는다.
   - 그래도 4,500자 미만이면, 이미 결말이 있는 이야기라 "이어쓰기"가 아니라 **줄거리·인물·결말을 유지한 채 보강해 다시 쓰기**를 한 번 요청한다. 화면에는 "이야기를 더 풍성하게 다듬고 있어요"가 뜨고 보강본이 다시 흘러나온다.
   - 보강 결과가 출력 한도로 잘렸거나(`finishReason != STOP`) 원문보다 길지 않으면 원문을 쓴다. 보강 실패가 책 생성 실패로 번지지 않는다.
 
@@ -168,16 +177,21 @@ PENDING ─► GENERATING
 
 | 영역 | 내용 |
 |------|------|
-| 책 생성 | 옵션 선택 → 비동기 생성, **실시간 집필 화면**(SSE), "간략히 보기"로 접고 다른 책 둘러보기(토스트가 진행 표시), 분량 보정, 완료 알림, 실패 시 레몬 환불 |
-| 표지 | AI 표지(지브리풍) · 표지가 없으면 장르별 색과 제목으로 만든 기본 표지 · 관리자 표지 재생성/일괄 생성 |
-| 읽기 | 웹: 2쪽 펼침(모바일 1쪽), 방향키, 다크/라이트 테마 · 앱: 스와이프 뷰어 · 공통: 마지막 페이지 저장, 이어 읽기 |
-| 서재 | 저장됨 / 읽는 중 / 완독 상태, 읽기 시작하면 자동 등록, 홈에서 읽은 책 ✓ 표시 |
-| 탐색 | 전체 목록 무한 스크롤(최신순), 평점·조회수 TOP 12, 제목·작가 검색, 장르 필터 |
-| 소셜 | 작가 프로필, 팔로우, 팔로잉 피드, 별점·리뷰(책당 1개), 알림(리뷰·팔로우·생성 완료), 공유 |
-| 계정 | 이메일 가입 + 카카오 로그인, 닉네임 변경(주 2회), 회원 탈퇴 |
-| 보안·운영 | IP 기준 Rate Limit(인증 10회/분, 그 외 60회/분), 관리자 API 분리, 관리자 비밀번호 환경변수 주입, 로그 내 개인정보 마스킹, 생성 지표(Micrometer, 관리자 전용) |
+| 책 생성 | 옵션 선택 → 비동기 생성, **실시간 집필 화면**(SSE), "간략히 보기"로 접고 다른 책 둘러보기(토스트가 진행 표시), 분량 보정, 완료 알림, 실패 시 레몬 환불 · "아이디어 뽑기"(준비된 이야기 씨앗 27개, AI 호출 없음) · 입력 임시 저장 |
+| 이어 쓰기 | 완성된 공개 책의 다음 편을 누구나 쓸 수 있다 · 책 상세의 "시리즈 · N편째 이야기", "이어지는 이야기" · 읽기 화면 마지막 쪽의 "다음 편 읽기" |
+| 내 책 | 제목·본문 고치기, 공개/나만 보기, 표지 다시 만들기(레몬 1개) · 조회수·좋아요·리뷰 합계와 **완독률** |
+| 표지 | AI 표지(지브리풍) · 표지가 없으면 장르별 색과 제목으로 만든 기본 표지 · 관리자 일괄 생성 |
+| 읽기 | 웹: 2쪽 펼침(모바일 1쪽), 방향키, 글자 크기, 다크/라이트 테마 · 앱: 스와이프 뷰어 · 공통: 마지막 페이지 저장, 홈의 "읽던 책 이어서 읽기" |
+| 서재 | 저장됨 / 읽는 중 / 완독 / 좋아요 탭, 읽기 시작하면 자동 등록, 홈에서 읽은 책 ✓ 표시 |
+| 탐색 | 최신·평점·조회수·좋아요순 무한 스크롤, 제목·작가·장르·키워드 검색, 장르 필터, **이번 주 인기 책**(최근 7일 조회수·좋아요·리뷰), **다음 책 추천**(같은 작가·같은 장르 3권) |
+| 소셜 | 작가 프로필, 팔로우, 팔로잉 피드, 별점·리뷰(책당 1개), 좋아요, 알림 6종(리뷰·팔로우·좋아요·생성 완료·이어 쓰기·팔로우한 작가의 새 책), 공유 미리보기(메신저에 제목·표지) |
+| 안전 | 책·리뷰 신고(3건 쌓인 책은 관리자 확인 전까지 목록에서 가림), 작가 숨기기, 내 신고·숨김 관리 화면 |
+| 계정 | 이메일 가입(메일 인증번호) + 카카오 로그인, 비밀번호 찾기, 닉네임 변경(주 2회), 프로필 캐릭터 11종, 회원 탈퇴 |
+| 레몬 | 하루 2개 충전, 생성·표지 다시 만들기에 1개, 실패 시 환불, 리뷰 보너스 +1(하루 한 번) |
+| 관리자 | 현황(가입자·책·생성 실패·신고), 가입자 목록·계정 정지, 신고 처리, 관리자가 한 일 기록 |
+| 보안·운영 | IP 기준 Rate Limit, 로그인 잠금, 로그아웃·비밀번호 변경 시 발급된 토큰 즉시 끊기, 보안 헤더(CSP·HSTS), 남의 비공개 책 접근 차단 테스트, 로그 내 개인정보 마스킹, 생성 지표(Micrometer), 생성·표지 실패가 몰리면 관리자에게 메일 |
 
-> 앱은 웹의 핵심 흐름(탐색 · 생성 · 읽기 · 서재 · 리뷰 · 작가 프로필)을 지원한다. 실시간 집필 화면, 시놉시스·조연 입력, 팔로우·알림, 카카오 로그인은 아직 웹에만 있다.
+> 앱은 웹의 핵심 흐름(탐색 · 생성과 실시간 집필 화면 · 이어 쓰기 · 읽기 · 서재 · 리뷰 · 작가 프로필 · 프로필 캐릭터)을 지원한다. 좋아요·신고·추천·내 책 고치기·팔로우·알림·카카오 로그인 등 그 뒤에 추가된 기능은 아직 웹에만 있다. 웹은 "앱으로 설치" 버튼으로 홈 화면에 깔아 앱처럼 쓸 수 있다.
 
 ---
 
@@ -187,15 +201,18 @@ PENDING ─► GENERATING
 remon-service/
 ├── backend/                 Spring Boot API
 │   └── src/main/java/com/remon/
-│       ├── book/            책 조회·생성
+│       ├── book/            책 조회·생성·수정·추천
 │       │   ├── ai/          Gemini(본문·스트리밍·분량 보정), OpenAI(표지), 스트림 파서
 │       │   └── service/     생성 파이프라인, 실패·환불, 멈춘 작업 복구, SSE 진행 허브
-│       ├── lemon/           레몬 충전·차감·환불
+│       ├── lemon/           레몬 충전·차감·환불·리뷰 보너스
 │       ├── library/         서재, 독서 상태
-│       ├── review/ follow/ notification/
-│       ├── user/            가입·로그인·카카오 OAuth·토큰
-│       ├── security/ ratelimit/ config/ exception/ logging/ admin/
-│       └── resources/db/migration/   Flyway V1~V6
+│       ├── review/ like/ follow/ notification/ share/
+│       ├── trending/        이번 주 인기 책 (하루 단위 조회수)
+│       ├── report/ block/   신고, 작가 숨기기
+│       ├── user/            가입·로그인·카카오 OAuth·토큰·메일 인증·탈퇴
+│       ├── admin/ alert/    관리자 화면 API, 서버 오류 알림 메일
+│       ├── security/ ratelimit/ config/ exception/ logging/
+│       └── resources/db/migration/   Flyway V1~V16
 ├── frontend/                React 19 웹
 │   └── src/  api/ · components/ · context/ · hooks/ · pages/ · styles/ · utils/
 ├── app/                     React Native (Expo) 앱
@@ -253,6 +270,8 @@ npm start
 | `OPENAI_IMAGE_MODEL` | 표지 모델 (선택, 기본 `gpt-image-2.5-sunburst`) |
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 로그인 |
 | `ADMIN_PASSWORD` | 관리자 계정 비밀번호 (12자 이상). 비워 두면 관리자 계정을 만들지 않는다 |
+| `MAIL_API_KEY`, `MAIL_FROM` | 가입 인증번호·비밀번호 찾기 메일 (Brevo, 선택 — 없으면 인증번호 없이 가입) |
+| `ALERT_EMAIL` | 서버 오류 알림을 받을 주소 (선택, 없으면 `MAIL_FROM`) |
 
 #### 2. 백엔드
 
@@ -287,19 +306,19 @@ API 주소는 `app/.env` 의 `EXPO_PUBLIC_API_URL` 로 바꾼다 (없으면 운�
 ## 테스트
 
 ```bash
-cd backend  && ./gradlew test                    # JUnit 116개 (H2, 외부 API 불필요) + JaCoCo 리포트
-cd frontend && npm test -- --watchAll=false      # Jest 27개 (인증 유틸, 페이지 분할, SSE 파서)
+cd backend  && ./gradlew test                    # JUnit 218개 (H2, 외부 API 불필요) + JaCoCo 리포트
+cd frontend && npm test -- --watchAll=false      # Jest 42개 (인증 유틸, 페이지 분할, SSE 파서, 이야기 씨앗, 리뷰·시리즈 컴포넌트)
 ```
 
 - 백엔드는 생성 파이프라인의 상태 전이, 환불 멱등성, 레몬 동시 차감·시간대, 스트리밍 파싱(로컬 HTTP 서버로 Gemini 흉내), 분량 보강, 도메인 서비스 규칙, 보안 설정을 검증한다.
+- `OwnershipAccessTest` 는 남의 책·리뷰·알림·계정·관리자 API 를 다른 계정 토큰으로 두드려 막히는지 확인한다.
 - `main` 으로의 push·PR 마다 GitHub Actions 가 두 테스트와 웹 빌드를 실행한다.
 
 ---
 
 ## 다음 계획
 
-- 앱에서도 실시간 집필 화면 (웹은 지원)
-- 시리즈(이어쓰기), DB 기반 생성 작업 큐
-- 앱: 시놉시스·조연 입력, 팔로우·알림, 스토어 배포(EAS Build)
-- Refresh Token httpOnly 쿠키 전환 (커스텀 도메인 연결 후)
+- 앱에도 적용: 좋아요·신고·추천·내 책 고치기·팔로우·알림, 다크 모드, 스토어 배포(EAS Build)
+- 토큰을 httpOnly 쿠키로 (커스텀 도메인 연결 후) · 관리자 2단계 인증
+- DB·Redis 기반 생성 작업 큐
 - CD (main 머지 시 자동 배포 검증)

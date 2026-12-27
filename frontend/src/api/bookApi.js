@@ -133,11 +133,6 @@ export const getFeedBooks = async () => {
   return await axiosInstance.get("/api/books/feed");
 };
 
-// 내 서재 책 ID 목록 (인증 필요)
-export const getMyBookIds = async () => {
-  return await axiosInstance.get("/api/library/my-book-ids");
-};
-
 // 읽기 시작한 책 ID 목록 (READING + DONE, 인증 필요) — 홈 ✓ 배지용
 export const getMyReadingBookIds = async () => {
   return await axiosInstance.get("/api/library/my-reading-book-ids");

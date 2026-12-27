@@ -101,7 +101,6 @@ src/
 │   ├── Toast.jsx           — 토스트 알림 UI
 │   ├── ProtectedRoute.jsx  — 로그인 필요 라우트 가드
 │   ├── GenerationToast.jsx — 전역 책 생성 진행/완료 토스트 (`/writing/*` 에서는 숨김)
-│   ├── Footer.jsx
 │   └── generate/           — GeneratePage 섹션 컴포넌트
 │       ├── generateOptions.js — 장르·분위기·결말·시점·성격 상수와 최대 개수
 │       ├── storySeeds.js   — "아이디어 뽑기" 가 채워 넣는 준비된 설정 27개 (값은 generateOptions 와 맞아야 함 — storySeeds.test.js 가 확인)
@@ -110,7 +109,6 @@ src/
 ├── context/
 │   └── BookGenerationContext.jsx — 전역 생성 상태 (SSE 스트림 + 2초 폴링, 페이지 이동해도 유지)
 ├── hooks/
-│   ├── useBooks.js         — 책 목록 + 키워드 필터 fetch
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
 │   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태 (글자 크기 바뀌면 재분할)
 │   ├── useInstallApp.js    — "앱으로 설치" 버튼 표시 여부·동작 (상단 메뉴·홈·마이페이지 공용)

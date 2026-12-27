@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-27 — README·스크린샷 갱신 · 안 쓰는 코드 정리
+- README 를 지금 기능에 맞게 고침(이어 쓰기·좋아요·신고·추천·인기 책·리뷰 보너스·관리자·보안, 테스트 수, Flyway V16, 환경변수) · `backend/README.md`·`frontend/README.md` 는 옛 내용을 지우고 실행법만 남김
+- 스크린샷 다시 촬영(홈·책 읽기·모바일) + 만들기·책 상세 추가 (`docs/screenshots/`)
+- 안 쓰는 것 삭제: 웹 `Footer.jsx`·`hooks/useBooks.js`·`getMyBookIds`·쓰이지 않는 CSS 클래스 5개, 백엔드 `ReviewRepository.findByBookIdAndUserId`, `backend/Procfile`(Railway 는 `railway.json` 으로 실행), 중복 파일 `frontend/gitignore`, 깃에 올라가 있던 `.idea/`(이미 `.gitignore` 대상)
+
 ## 2026-12-27 — 이번 주 인기 책 · 리뷰 보너스 레몬 · 완독률
 - **이번 주 인기 책**: `GET /api/books/trending`(최대 10권) — 최근 7일의 조회수 + 좋아요×3 + 리뷰×3 순. 조회수는 `book_daily_views`(V16)에 하루 단위로 쌓는다(조회수가 실제로 올라갈 때만, 30일 지나면 삭제) — 배포한 날부터 쌓이므로 처음 며칠은 좋아요·리뷰 위주다. 웹 홈의 "많이 읽힌 책" 칸이 3권 이상 모이면 "이번 주 인기 책"으로 바뀐다
 - **리뷰 보너스 레몬**: 다른 사람의 책에 감상을 10자 이상 쓰면 레몬 +1(하루 한 번, `user_lemon.last_bonus_date` V16). 그날만 쓸 수 있고(다음 날 충전 때 2개로 돌아감) 받은 날은 3개까지 가질 수 있다. 응답 `lemonRewarded`, 레몬 조회 `bonusAvailable`. 관리자는 제외
