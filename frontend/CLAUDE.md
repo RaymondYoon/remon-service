@@ -113,6 +113,7 @@ src/
 │   ├── useBooks.js         — 책 목록 + 키워드 필터 fetch
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
 │   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태 (글자 크기 바뀌면 재분할)
+│   ├── useInstallApp.js    — "앱으로 설치" 버튼 표시 여부·동작 (상단 메뉴·홈·마이페이지 공용)
 │   ├── useCurrentUser.js   — 로그인 사용자 정보(localStorage) 상태 — `updateStoredUser` 로 바꾸면 헤더 등에 바로 반영
 │   ├── useTheme.js         — `ThemeProvider` + `useTheme()` (data-theme + localStorage, 헤더·뷰어가 같은 상태 공유)
 │   └── useToast.js         — 토스트 알림 상태 관리

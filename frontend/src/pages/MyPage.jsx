@@ -7,12 +7,12 @@ import Avatar, { AVATARS, DEFAULT_AVATAR } from "../components/Avatar";
 import { deleteAccount } from "../api/bookApi";
 import { getFollowers, getFollowing } from "../api/followApi";
 import { useToast } from "../hooks/useToast";
+import useInstallApp from "../hooks/useInstallApp";
 import { BookOpen, Library, Rss, Compass, LogOut, X, ChevronRight, Settings, Download, Flag, EyeOff } from "lucide-react";
 import LemonTree from "../components/LemonTree";
 import BentoCard from "../components/ui/BentoCard";
 import SegmentedTabs from "../components/ui/SegmentedTabs";
 import { getErrorMessage } from "../api/errors";
-import { canPromptInstall, promptInstall, subscribeInstall, isStandalone, isIos } from "../utils/installPrompt";
 import "./MyPage.css";
 
 const MyPage = () => {
@@ -22,17 +22,7 @@ const MyPage = () => {
   const [lemonInfo, setLemonInfo] = useState({ lemonCount: 0, maxDaily: 3, usedToday: 0 });
   const [loading, setLoading] = useState(true);
   const showToast = useToast();
-  // 홈 화면 앱 설치: 브라우저가 설치 가능하다고 알려 왔거나(안드로이드·PC 크롬), 아이폰이면 버튼을 보여 준다
-  const [installable, setInstallable] = useState(canPromptInstall());
-  useEffect(() => subscribeInstall(() => setInstallable(canPromptInstall())), []);
-  const showInstall = !isStandalone() && (installable || isIos());
-  const handleInstall = async () => {
-    if (installable) {
-      if (await promptInstall()) showToast("홈 화면에 Remon 을 추가했어요!", "success");
-      return;
-    }
-    showToast("사파리 아래 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.", "info");
-  };
+  const { showInstall, install } = useInstallApp();
   const [nicknameInput, setNicknameInput] = useState(user?.nickname ?? "");
   const [followers, setFollowers] = useState([]);
   const [following, setFollowing] = useState([]);
@@ -236,7 +226,7 @@ const MyPage = () => {
               <EyeOff size={15} /> 신고 · 숨김 관리
             </Link>
             {showInstall && (
-              <button type="button" className="btn btn--secondary btn--sm" onClick={handleInstall}>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={install}>
                 <Download size={15} /> 앱으로 설치
               </button>
             )}

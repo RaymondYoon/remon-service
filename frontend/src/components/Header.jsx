@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   Bell, Moon, Sun, Sparkles, User, LogIn, House, Compass, Rss, Library, BookOpen,
-  MessageSquareText, UserPlus, BookCheck, Heart,
+  MessageSquareText, UserPlus, BookCheck, Heart, Download,
 } from "lucide-react";
 import { isLoggedIn } from "../utils/auth";
 import useCurrentUser from "../hooks/useCurrentUser";
@@ -12,6 +12,7 @@ import { getNotifications, getUnreadCount, markAsRead, markAllAsRead } from "../
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
 import { useTheme } from "../hooks/useTheme";
+import useInstallApp from "../hooks/useInstallApp";
 import "./Header.css";
 
 // 데스크톱 상단 탭 / 모바일 하단 탭 — 로그인 여부에 따라 노출
@@ -200,6 +201,7 @@ const Header = () => {
     }
   };
 
+  const { showInstall, install } = useInstallApp();
   const navItems = NAV_ITEMS.filter((item) => !item.auth || loggedIn);
   const showBottomNav = !HIDE_BOTTOM_NAV.some((re) => re.test(pathname));
 
@@ -220,6 +222,12 @@ const Header = () => {
                 <span aria-hidden="true">🍋</span>
                 <span className="header-lemon-num">{lemonCount}</span>
               </Link>
+            )}
+
+            {showInstall && (
+              <button type="button" className="icon-btn" onClick={install} aria-label="앱으로 설치" title="앱으로 설치">
+                <Download size={19} />
+              </button>
             )}
 
             <button

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  Search, Sparkles, ArrowRight, BookOpen, Flame, TrendingUp, Hash, PenLine, ImageIcon, Star, Eye, CloudOff, X,
+  Search, Sparkles, ArrowRight, BookOpen, Flame, TrendingUp, Hash, PenLine, ImageIcon, Star, Eye, CloudOff, X, Download,
 } from "lucide-react";
 import BookList from "../components/BookList";
 import BentoCard from "../components/ui/BentoCard";
@@ -11,6 +11,7 @@ import EmptyState from "../components/ui/EmptyState";
 import { coverUrl, COVER_WIDTH } from "../utils/cover";
 import DefaultCover, { GENRE_KEYS } from "../components/DefaultCover";
 import useInfiniteBooks from "../hooks/useInfiniteBooks";
+import useInstallApp from "../hooks/useInstallApp";
 import { getMyReadingBookIds, getBooksCursor, getMyLibrary } from "../api/bookApi";
 import { getLemonInfo } from "../api/userApi";
 import { GENRES } from "../components/generate/generateOptions";
@@ -90,6 +91,7 @@ const PopularList = ({ books }) => {
 
 const Home = () => {
   const location = useLocation();
+  const { showInstall, install } = useInstallApp();
   const loggedIn = isLoggedIn();
   // 책 상세의 키워드를 누르면 /?q=키워드 로 온다
   const initialQuery = useMemo(() => new URLSearchParams(location.search).get("q")?.trim() || "", [location.search]);
@@ -212,6 +214,11 @@ const Home = () => {
             <Link to="/explore" className="btn btn--ghost btn--lg">
               둘러보기 <ArrowRight size={18} />
             </Link>
+            {showInstall && (
+              <button type="button" className="btn btn--ghost btn--lg" onClick={install}>
+                <Download size={18} /> 앱으로 설치
+              </button>
+            )}
           </div>
           <form
             className="hb-search"
