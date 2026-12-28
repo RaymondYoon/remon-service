@@ -41,6 +41,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 ```
 com.remon/
 ├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성, 현황 숫자 `AdminStatsService`) — 서비스 계층만 호출
+├── aiusage/            — AI 사용량 (AiUsageDaily 하루 한 줄, AiUsageService — 호출 기록·합계). Gemini·OpenAI 생성기가 호출마다 부른다
 ├── alert/              — 운영 알림 (OpsAlertService — 생성·표지 실패가 몰리면 관리자에게 메일, 횟수는 서버 메모리)
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
 │   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini — 호출·나누어 쓰기·응답 해석)
@@ -105,6 +106,7 @@ com.remon/
 | `reports` | id, reporter_id, target_type(BOOK/REVIEW), target_id, reason, detail, status(OPEN/RESOLVED), created_at, resolved_at | UNIQUE(reporter_id, target_type, target_id) — V10 |
 | `user_blocks` | id, blocker_id, blocked_id, created_at | UNIQUE(blocker_id, blocked_id) — V11. blocker 에게 blocked 의 책·리뷰를 보여 주지 않는다 |
 | `book_daily_views` | id, book_id, view_date, views | UNIQUE(book_id, view_date) — V16. 책별 하루 조회수(이번 주 인기 책). 책 삭제 시 함께 삭제, 30일 지나면 삭제 |
+| `ai_usage_daily` | id, usage_date, provider(GEMINI/OPENAI), calls, failures, input_tokens, output_tokens, last_error, last_error_at | UNIQUE(usage_date, provider) — V19. 사용자·책을 가리키지 않아 탈퇴·책 삭제 정리 대상이 아니다 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -214,6 +216,7 @@ com.remon/
 | GET | `/api/admin/users` | 가입자 목록 `?keyword=`(이메일·닉네임) — 최근 가입한 사람부터 200명 `[{ id, email, nickname, avatar, provider, role, joinedAt, bookCount }]` | 필요 (ADMIN) |
 | POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지한 계정의 책은 목록에서 빠진다(`BookRepository.VISIBLE` — 상세 주소로는 열림, 해제하면 다시 보임). 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
+| GET | `/api/admin/ai-usage` | AI 사용량 `{ gemini, openai }` — 각각 `{ today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt }`. "오늘"은 서비스 시간대 날짜, month 는 이번 달 1일부터 | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
@@ -296,6 +299,8 @@ Authorization: Bearer <token>
   - 스트림에는 `step: REVISE` + `reset` 후 다시 쓴 본문이 흘러간다 (화면 문구 "이야기를 더 풍성하게 다듬고 있어요")
   - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
+- **등장인물·일관성**: 주인공 이름·조연을 넣었으면 첫 프롬프트에서 "이름이 본문에 반드시 나올 것 / 조연은 한 명도 빠뜨리지 말 것"을 시키고, 이어 쓰는 요청마다 `StoryPrompts.withCast` 로 "등장인물 확인" 한 줄을 붙인다. `CONTINUE_RULES` 는 이어 쓰기 전에 인물의 위치·가진 물건·아는 사실을 정리하게 한다 (나누어 쓰는 이음매에서 설정이 어긋나던 문제 대응)
+- **호출 수**: 책 한 권에 Gemini 4번(본문 3 + 표지 설명 1)이 기본, 분량이 모자라면 장면 추가 최대 2번 + 보강 1번까지 7번. 호출마다 `AiUsageService` 에 기록(스트리밍은 마지막 이벤트의 `usageMetadata`, 출력 토큰에 사고 토큰 포함)
 - 표지 장면 설명: 그리기 전에 `StoryTextGenerator.describeCover`(Gemini, 문구는 `StoryPrompts.coverBrief`)로 주인공 성별·나이대·겉모습·배경을 영어 2~3문장으로 뽑아 그림 요청에 쓴다 — 본문 앞부분만 보고 그리면 주인공 성별이 바뀌던 문제 대응. 실패하면 본문 앞 700자
 - 목록 응답(`BookSummaryResponse`)의 `reviewCount` — 리뷰 수(평균 별점과 같은 쿼리에서 함께 읽는다)
 - 목록 응답(`BookSummaryResponse`)의 `parentTitle` — 이어 쓴 책의 앞 편 제목(공개·완성된 앞 편만, 한 번에 조회)
@@ -333,6 +338,7 @@ Authorization: Bearer <token>
 | `GEMINI_API_KEY` | Google Gemini API 키 | Railway 환경변수 |
 | `GEMINI_MODEL` | 본문 모델 ID (기본 `gemini-3.5-flash-lite`) | 선택 |
 | `GEMINI_PARTS` / `GEMINI_LENGTH_BEFORE_ENDING` | 나누어 쓰는 횟수(기본 3, 1 = 한 번에) / 결말 전 최소 분량(기본 4000) | 선택 |
+| `GEMINI_DAILY_LIMIT` | Gemini 요금제의 하루 호출 한도 — 넣으면 관리자 화면에 "오늘 남은 호출"을 보여 준다 (기본 0 = 쓴 양만). `ai.usage.gemini-daily-limit` | 선택 |
 | `OPENAI_API_KEY` | OpenAI API 키 (표지 이미지) | Railway 환경변수 |
 | `OPENAI_IMAGE_MODEL` | 표지 이미지 모델 ID (기본 `gpt-image-2.5-sunburst`) — OpenAI 가 모델을 종료하면 이 값만 바꾸면 된다 | 선택 |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | Railway 환경변수 |

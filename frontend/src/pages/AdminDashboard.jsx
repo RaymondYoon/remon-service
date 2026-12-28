@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, CloudOff, EyeOff, Flag, Heart, RefreshCw, Users } from "lucide-react";
+import { ArrowRight, BookOpen, CloudOff, EyeOff, Flag, Heart, Image, PenLine, RefreshCw, Users } from "lucide-react";
 import BentoCard from "../components/ui/BentoCard";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminStats, getAdminAudit } from "../api/bookApi";
+import { getAdminStats, getAdminAudit, getAdminAiUsage } from "../api/bookApi";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
 import { formatCount } from "../utils/format";
@@ -21,10 +21,19 @@ const AUDIT_LABEL = {
   UNSUSPEND_USER: "정지 해제",
 };
 
+const AI_PROVIDERS = [
+  { key: "gemini", icon: PenLine, name: "Gemini · 본문", unit: "번", todayLabel: "오늘 호출", href: "https://aistudio.google.com", site: "Google AI Studio" },
+  { key: "openai", icon: Image, name: "OpenAI · 표지", unit: "장", todayLabel: "오늘 그린 표지", href: "https://platform.openai.com/usage", site: "OpenAI 사용량 화면" },
+];
+
+const usageLine = (period, unit) =>
+  `${formatCount(period.calls)}${unit}${period.failures > 0 ? ` (실패 ${formatCount(period.failures)})` : ""} · 토큰 ${formatCount(period.inputTokens + period.outputTokens)}`;
+
 /** 관리자: 서비스 현황 한눈에 보기 */
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
   const [audit, setAudit] = useState([]);
+  const [aiUsage, setAiUsage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const admin = isAdmin();
@@ -39,6 +48,9 @@ const AdminDashboard = () => {
     getAdminAudit()
       .then((res) => setAudit(Array.isArray(res.data) ? res.data : []))
       .catch(() => {});
+    getAdminAiUsage()
+      .then((res) => setAiUsage(res.data))
+      .catch(() => setAiUsage(null));
   }, []);
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
@@ -93,6 +105,40 @@ const AdminDashboard = () => {
               <RefreshCw size={16} /> 새로 고침
             </button>
           </div>
+
+          {aiUsage && (
+            <section className="ad-audit">
+              <h2 className="ad-audit-title">AI 사용량</h2>
+              <p className="ad-sub">서버가 부른 횟수와 쓴 토큰이에요. 남은 크레딧은 각 회사 화면에서만 볼 수 있어요.</p>
+              <div className="ad-ai-grid">
+                {AI_PROVIDERS.map(({ key, icon: Icon, name, unit, todayLabel, href, site }) => {
+                  const usage = aiUsage[key];
+                  if (!usage) return null;
+                  const left = usage.dailyLimit > 0 ? Math.max(0, usage.dailyLimit - usage.today.calls) : null;
+                  return (
+                    <BentoCard key={key} className={`ad-card${usage.today.failures > 0 ? " ad-card--warn" : ""}`}>
+                      <span className="ad-label"><Icon size={14} /> {name}</span>
+                      <span className="ad-num">{formatCount(usage.today.calls)}<span className="ad-unit">{todayLabel}</span></span>
+                      {left !== null && (
+                        <span className="ad-sub">오늘 남은 호출 약 {formatCount(left)} / {formatCount(usage.dailyLimit)}</span>
+                      )}
+                      <dl className="ad-ai-rows">
+                        <div><dt>오늘</dt><dd>{usageLine(usage.today, unit)}</dd></div>
+                        <div><dt>최근 7일</dt><dd>{usageLine(usage.week, unit)}</dd></div>
+                        <div><dt>이번 달</dt><dd>{usageLine(usage.month, unit)}</dd></div>
+                      </dl>
+                      {usage.lastError && (
+                        <span className="ad-ai-error">마지막 오류 {usage.lastErrorAt} — {usage.lastError}</span>
+                      )}
+                      <a className="ad-ai-link" href={href} target="_blank" rel="noopener noreferrer">
+                        {site}에서 남은 양 보기 <ArrowRight size={13} />
+                      </a>
+                    </BentoCard>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           <section className="ad-audit">
             <h2 className="ad-audit-title">관리자 기록</h2>

@@ -63,6 +63,11 @@ export const getAdminAudit = async () => {
   return await axiosInstance.get("/api/admin/audit");
 };
 
+/** 관리자: AI 사용량 { gemini, openai } — 각각 { today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt } */
+export const getAdminAiUsage = async () => {
+  return await axiosInstance.get("/api/admin/ai-usage");
+};
+
 // 내 서재 조회 (인증 필요)
 export const getMyLibrary = async () => {
   return await axiosInstance.get("/api/library");

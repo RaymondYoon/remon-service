@@ -141,7 +141,7 @@ remon-service/
 - 알림: REVIEW / FOLLOW / LIKE / BOOK_GENERATED / SEQUEL / NEW_BOOK(팔로우한 작가의 새 책) / REVIEW_REPLY(내 리뷰에 작가의 답글), 헤더 뱃지 + 드롭다운
 - 작가의 리뷰 답글(내 책에 달린 리뷰에 한 줄 답글 — 리뷰 쓴 사람에게 알림) · 문장 카드(읽기 화면에서 문장을 골라 표지·제목이 들어간 그림으로 저장·공유) — 웹
 - 좋아요(책 상세 하트, 홈 "좋아요순", 서재 "좋아요" 탭, 작가에게 알림) · 신고(책·리뷰 → 관리자 `/admin/reports`, 신고 3건이 쌓인 책은 관리자가 확인할 때까지 목록에서 가림) — 웹
-- 관리자 화면(`/admin` — 가입자·책·생성 실패·신고 현황, 가입자 목록·계정 정지 `/admin/users` — 정지된 계정의 책은 목록에서 빠진다) — 웹
+- 관리자 화면(`/admin` — 가입자·책·생성 실패·신고 현황, AI 사용량(Gemini·OpenAI 호출 수·토큰·마지막 오류), 가입자 목록·계정 정지 `/admin/users` — 정지된 계정의 책은 목록에서 빠진다) — 웹
 - 홈 "읽던 책 이어서 읽기", 내 책 반응 합계(조회수·좋아요·리뷰), 만들기 화면 입력 임시 저장 — 웹
 - 다음 책 추천(책 상세 "이런 책은 어때요", 읽기 화면 마지막 쪽 "다음에 읽을 책" — 같은 작가·같은 장르 3권) · 만들기 화면 "아이디어 뽑기"(준비된 이야기 씨앗, AI 호출 없음) — 웹
 - 이번 주 인기 책(홈 — 최근 7일 조회수·좋아요·리뷰 순, 3권이 안 되면 전체 조회수 순으로 대신) · 내 책 완독률(읽기 시작한 사람 중 다 읽은 사람) — 웹
@@ -164,7 +164,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V18) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V19) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 서버 오류 알림: 책 생성·표지 실패가 30분에 3건 쌓이면 관리자에게 메일(`OpsAlertService` — 받는 주소 `ALERT_EMAIL`, 없으면 `MAIL_FROM`)
@@ -241,7 +241,7 @@ npx expo start --clear    # 캐시 초기화 후 실행
 - [x] 서비스 스크린샷 촬영 및 README 갱신 (`docs/screenshots/`)
 - [x] 앱에 프로필 캐릭터 적용 (`react-native-svg`)
 - [ ] 프로필 사진 업로드 기능 (아바타 이미지 → Cloudinary)
-- [x] 테스트 코드 작성 (백엔드 JUnit 221개 — 생성 파이프라인·레몬·도메인 서비스·보안)
+- [x] 테스트 코드 작성 (백엔드 JUnit 225개 — 생성 파이프라인·레몬·도메인 서비스·보안)
 - [x] 프론트엔드 Jest (52개, CI 실행) / [ ] 컴포넌트·훅 테스트
 - [x] 평점순/조회수순 정렬 무한 스크롤 지원
 - [ ] Python 분석 스크립트 (생성 책 장르·분위기 분포, 사용자 활동 통계)

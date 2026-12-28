@@ -1,5 +1,7 @@
 package com.remon.admin;
 
+import com.remon.aiusage.AiUsageResponse;
+import com.remon.aiusage.AiUsageService;
 import com.remon.book.service.BookService;
 import com.remon.review.service.ReviewService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,13 @@ public class AdminController {
     private final AdminStatsService adminStatsService;
     private final AdminAuditService adminAuditService;
     private final AdminUserService adminUserService;
+    private final AiUsageService aiUsageService;
+
+    /** AI 사용량 — Gemini·OpenAI 를 오늘 / 최근 7일 / 이번 달에 부른 횟수·토큰과 가장 최근 오류 */
+    @GetMapping("/ai-usage")
+    public AiUsageResponse getAiUsage() {
+        return aiUsageService.summary();
+    }
 
     /** 계정 정지 — 로그인을 막고 이미 로그인된 기기도 끊는다 (관리자 계정은 정지할 수 없다) */
     @PostMapping("/users/{id}/suspend")

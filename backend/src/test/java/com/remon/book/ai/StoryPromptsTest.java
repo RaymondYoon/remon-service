@@ -38,6 +38,25 @@ class StoryPromptsTest {
     }
 
     @Test
+    @DisplayName("주인공 이름과 조연이 빠지지 않게 첫 요청과 이어 쓰는 요청 모두에서 다시 짚는다")
+    void 등장인물_확인() {
+        StoryPrompt named = prompt(null, null);
+        StoryPrompt unnamed = new StoryPrompt(List.of("바다"), "일상", List.of("WARM"), "OPEN",
+                List.of(), List.of(), "3인칭", null, List.of());
+
+        assertThat(StoryPrompts.buildPrompt(named, StoryPrompts.LENGTH_SINGLE))
+                .contains("주인공의 이름은 본문에 반드시 나와야 한다", "조연은 한 명도 빠뜨리지 말 것", "[일관성과 낱말]");
+        assertThat(StoryPrompts.buildPrompt(unnamed, StoryPrompts.LENGTH_SINGLE))
+                .doesNotContain("주인공의 이름은 본문에 반드시 나와야 한다", "조연은 한 명도 빠뜨리지 말 것");
+
+        assertThat(StoryPrompts.withCast(StoryPrompts.MIDDLE_PART_PROMPT, named))
+                .startsWith(StoryPrompts.MIDDLE_PART_PROMPT).contains("등장인물 확인: 주인공 지우", "조연 박사 김현우");
+        assertThat(StoryPrompts.lastPartPrompt("6~7", named)).contains("해피엔딩", "등장인물 확인");
+        assertThat(StoryPrompts.withCast(StoryPrompts.EXTRA_PART_PROMPT, unnamed)).isEqualTo(StoryPrompts.EXTRA_PART_PROMPT);
+        assertThat(StoryPrompts.lastPartPrompt("6~7", unnamed)).doesNotContain("등장인물 확인");
+    }
+
+    @Test
     @DisplayName("buildPrompt - 이어 쓰기는 요청의 시점 대신 앞 편의 시점·주인공을 따르게 한다")
     void buildPrompt_이어쓰기_고정값() {
         StoryPrompt base = new StoryPrompt(List.of("바다"), "로맨스", List.of("WARM"), "HAPPY",

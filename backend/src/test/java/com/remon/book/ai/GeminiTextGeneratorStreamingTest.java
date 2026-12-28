@@ -113,6 +113,33 @@ class GeminiTextGeneratorStreamingTest {
     }
 
     @Test
+    @DisplayName("호출마다 사용량을 기록한다 — 성공은 응답의 토큰 수(사고 토큰 포함), 실패는 오류와 함께")
+    void 사용량_기록() {
+        com.remon.aiusage.AiUsageService usage = org.mockito.Mockito.mock(com.remon.aiusage.AiUsageService.class);
+        generator.setUsage(usage);
+        server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {
+            if (streamCalls.incrementAndGet() == 1) {
+                respond(exchange, 429, "application/json", "{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}");
+                return;
+            }
+            respond(exchange, 200, "text/event-stream", event("[TITLE] 별\n[CONTENT]\n본문.")
+                    + "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"\"}]},\"finishReason\":\"STOP\"}],"
+                    + "\"usageMetadata\":{\"promptTokenCount\":120,\"candidatesTokenCount\":30,\"thoughtsTokenCount\":50}}\n\n");
+        });
+        server.createContext("/v1beta/models/test:generateContent", exchange -> respond(exchange, 200, "application/json",
+                "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"[TITLE] 별\\n[CONTENT]\\n본문.\"}]}}],"
+                        + "\"usageMetadata\":{\"promptTokenCount\":7,\"candidatesTokenCount\":3}}"));
+        server.start();
+
+        generator.generate(PROMPT, listener);   // 스트리밍 429 → 일반 호출로 대체
+        generator.generate(PROMPT, listener);   // 스트리밍 성공
+
+        org.mockito.Mockito.verify(usage).recordFailure(org.mockito.ArgumentMatchers.eq("GEMINI"), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(usage).recordSuccess("GEMINI", 7, 3);
+        org.mockito.Mockito.verify(usage).recordSuccess("GEMINI", 120, 80);
+    }
+
+    @Test
     @DisplayName("스트리밍 호출이 실패하면 미리보기를 초기화하고 일반 호출 결과로 대체한다")
     void 스트리밍_실패_시_일반_호출() {
         server.createContext("/v1beta/models/test:streamGenerateContent", exchange -> {

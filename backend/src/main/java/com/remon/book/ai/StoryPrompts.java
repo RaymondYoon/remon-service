@@ -62,6 +62,12 @@ final class StoryPrompts {
             - 중반 이후에 독자의 예상을 뒤집는 반전을 하나 넣을 것
             - 각 장면은 다음이 궁금해지는 지점에서 끊고, 다음 장면의 첫 문장에서 시간과 장소가 어떻게 바뀌었는지 자연스럽게 알려 줄 것
             - 초반에 등장시킨 사물이나 대사나 버릇을 결말에서 다시 꺼내 의미가 달라지게 할 것 (복선과 회수)
+            [일관성과 낱말]
+            - 한번 정한 사실은 끝까지 바꾸지 말 것 — 누가 살아 있고 죽었는지, 물건이 지금 누구 손에 있는지, 여기가 어디인지
+            - 인물은 자기가 직접 보거나 들은 것만 안다. 듣지 못한 사실을 이미 아는 것처럼 말하게 하지 말 것
+            - 같은 몸짓이나 표현(식은땀을 흘리다, 몸을 떨다, 멱살을 잡다, 소리를 지르다 등)을 작품 전체에서 두 번 넘게 쓰지 말 것. 두려움과 긴장은 매번 다른 행동과 감각으로 보여 줄 것
+            - 사전에 없는 낱말을 지어내지 말 것. 낱말이 맞는지 확신이 없으면 더 쉬운 말로 바꿔 쓸 것
+            - 이야기의 무대에 없을 물건이나 말을 끌어들이지 말 것 (예: 중세풍 판타지에 지폐, 휴대폰. 성 안인데 골목)
             [표기]
             - 숫자는 아라비아 숫자로 쓸 것 (예: 42분, 3구역)
 
@@ -143,7 +149,9 @@ final class StoryPrompts {
             - 각 장면은 문단 4~5개(약 900자)로 충분히 묘사할 것. 사건을 요약해서 건너뛰지 말고 대화와 행동으로 길게 보여 줄 것
             - 서술 시점, 인물의 이름과 말투, 분위기, "문장과 흐름" 규칙을 앞부분과 똑같이 유지할 것
             - 새로운 주요 인물을 추가하지 말 것
-            - 앞부분과 어긋나지 않게 쓸 것 — 지금이 몇 시인지, 어디인지, 누가 무엇을 들고 있는지, 이미 벌어진 일을 그대로 이어받을 것. 시간이 건너뛰면 얼마나 지났는지 밝힐 것
+            - 쓰기 전에 앞부분을 다시 읽고 다음을 머릿속으로 정리할 것(출력 금지): 인물마다 지금 어디에 있고 무엇을 들고 있는지, 누가 어떤 사실을 알고 누가 모르는지, 이미 밝혀진 설정(누가 죽었는지, 무엇이 어디에 있는지)
+            - 그 정리와 어긋나는 문장은 쓰지 말 것. 앞에서 한 인물이 가져간 물건이 다른 인물에게 가 있거나, 듣지 못한 사실을 아는 것처럼 말하거나, 이미 정한 설정이 바뀌면 안 된다. 시간이 건너뛰면 얼마나 지났는지 밝힐 것
+            - 앞부분에서 이미 쓴 몸짓과 표현과 대사를 되풀이하지 말 것. 같은 감정도 다른 행동으로 보여 줄 것
             - 긴장은 인물 사이의 감정과 선택으로 키울 것. 앞부분의 장르와 무대에 어울리지 않는 큰 사건(폭발, 화재, 추격, 범죄 음모 등)을 갑자기 끌어들이지 말 것
             - 앞부분에서 문장이 길어졌더라도 여기서는 문장을 짧게 끊어 쓸 것. 인물의 말은 지문으로 요약하지 말고 큰따옴표 안에 쓸 것
             - 마크다운, 장면 번호, 소제목, 장식 구분선 사용 금지. 문단 구분은 빈 줄로만
@@ -168,6 +176,31 @@ final class StoryPrompts {
             - 클라이맥스와 결말은 다음 요청에서 이어 쓴다
             """ + CONTINUE_RULES;
 
+    /**
+     * 이어 쓰는 요청 뒤에 붙이는 등장인물 확인 — 나누어 쓰는 동안 주인공 이름이 한 번도 안 나오거나
+     * 조연이 빠지는 일을 막는다. 사용자가 이름을 넣지 않았으면 아무것도 붙이지 않는다.
+     */
+    static String withCast(String prompt, StoryPrompt storyPrompt) {
+        List<String> names = present(storyPrompt.protagonistNames());
+        List<String> cast = present(storyPrompt.characters());
+        if (names.isEmpty() && cast.isEmpty()) return prompt;
+        StringBuilder line = new StringBuilder("\n- 등장인물 확인:");
+        if (!names.isEmpty()) {
+            line.append(" 주인공 ").append(String.join(", ", names))
+                .append(" — 앞부분에서 이 이름이 한 번도 불리지 않았다면 이번 부분에서 다른 인물이 이름으로 부르게 할 것.");
+        }
+        if (!cast.isEmpty()) {
+            line.append(" 조연 ").append(String.join(", ", cast))
+                .append(" — 아직 대사와 행동으로 등장하지 않은 조연이 있으면 이번 부분에서 사건에 끼어들게 할 것. 적어 준 정체와 특징을 바꾸지 말 것.");
+        }
+        return prompt + line;
+    }
+
+    private static List<String> present(List<String> values) {
+        return values == null ? List.of()
+                : values.stream().filter(v -> v != null && !v.isBlank()).collect(Collectors.toList());
+    }
+
     static String endingDesc(String ending) {
         return switch (ending != null ? ending.toUpperCase() : "HAPPY") {
             case "SAD"  -> "새드엔딩 (슬프고 여운이 남는 결말)";
@@ -179,15 +212,14 @@ final class StoryPrompts {
     /** 나누어 쓸 때 마지막 요청 — 앞선 대화에 이어 클라이맥스와 결말을 쓰게 한다 (scenes: "5~7" 또는 "6~7") */
     static String lastPartPrompt(String scenes, StoryPrompt storyPrompt) {
         boolean withTwist = scenes.startsWith("5");
-        return """
+        return withCast("""
                 좋다. 이제 같은 소설의 마지막 부분인 장면 %s을 이어서 써라. 이번 응답 전체는 %s자 이상이 되게 할 것.
 
                 %s- 클라이맥스 장면: 가장 큰 장애물과 정면으로 부딪히는 순간을 대화와 행동으로 길게 보여 줄 것
                 - 마지막 장면: 결말 — %s. 앞에 나온 사물이나 대사나 버릇을 다시 꺼내 여운이 남게 마무리할 것
-                %s
-                """.formatted(scenes, withTwist ? "3000" : "2000",
+                %s""".formatted(scenes, withTwist ? "3000" : "2000",
                 withTwist ? "- 장면 5: 앞에서 한 선택의 결과로 독자의 예상을 뒤집는 반전이 드러난다\n" : "",
-                endingDesc(storyPrompt.ending()), CONTINUE_RULES);
+                endingDesc(storyPrompt.ending()), CONTINUE_RULES), storyPrompt);
     }
 
     static String buildPrompt(StoryPrompt storyPrompt, String lengthBlock) {
@@ -227,7 +259,8 @@ final class StoryPrompts {
         String protagonistLine = validProtagonists.isEmpty()
                 ? (sequel ? "주인공: 앞 편의 주인공 그대로 (이름·성격·말투를 바꾸지 말 것)" : "주인공 이름: AI가 자유롭게 결정")
                 : "주인공: " + String.join(", ", validProtagonists)
-                  + (validProtagonists.size() > 1 ? " (여러 명이 함께 이야기를 이끌어갈 것)" : "");
+                  + (validProtagonists.size() > 1 ? " (여러 명이 함께 이야기를 이끌어갈 것)" : "")
+                  + "\n- 주인공의 이름은 본문에 반드시 나와야 한다. 1인칭 시점이어도 다른 인물이 그 이름으로 부르는 대사를 두 번 이상 넣을 것";
 
         List<String> validCharacters = (characters != null)
                 ? characters.stream().filter(c -> c != null && !c.isBlank()).collect(Collectors.toList())
@@ -236,6 +269,8 @@ final class StoryPrompts {
                 ? ""
                 : "조연 등장인물: " + String.join(", ", validCharacters)
                   + "\n- 조연은 이야기에 자연스럽게 등장하되 주인공의 서사를 보조할 것"
+                  + "\n- 조연은 한 명도 빠뜨리지 말 것. 각자 적어도 한 장면에서 대사와 행동으로 사건에 끼어들어야 한다 (한 줄 언급으로 넘기지 말 것)"
+                  + "\n- 적어 준 조연의 정체와 특징(직업, 종족, 버릇 등)을 다른 것으로 바꾸지 말 것"
                   + (sequel ? "\n- 앞 편에 없던 이름이면 이번 편에 새로 등장하는 인물이다. 첫 등장 장면에서 누구인지 자연스럽게 드러낼 것" : "");
 
         // 이어 쓰기는 앞 편의 시점을 그대로 따른다 (요청의 시점 값은 쓰지 않는다)

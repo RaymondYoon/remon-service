@@ -4,8 +4,10 @@ import static com.remon.book.ai.StoryPrompts.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.remon.aiusage.AiUsageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -73,6 +75,34 @@ public class GeminiTextGenerator implements StoryTextGenerator {
 
     private static final int CONNECT_TIMEOUT_MS = 10_000;
 
+    /** 호출 횟수·토큰 기록 (관리자 화면의 AI 사용량) — 없으면 기록하지 않는다 */
+    private AiUsageService usage;
+
+    @Autowired(required = false)
+    void setUsage(AiUsageService usage) {
+        this.usage = usage;
+    }
+
+    /** 응답의 usageMetadata 로 호출 한 번을 기록한다 — 출력 토큰에는 사고(thinking) 토큰도 더한다 */
+    private void recordUsage(JsonNode usageMetadata) {
+        if (usage == null) return;
+        JsonNode meta = usageMetadata == null ? objectMapper.missingNode() : usageMetadata;
+        usage.recordSuccess(AiUsageService.GEMINI, meta.path("promptTokenCount").asLong(0),
+                meta.path("candidatesTokenCount").asLong(0) + meta.path("thoughtsTokenCount").asLong(0));
+    }
+
+    private void recordFailure(Exception e) {
+        if (usage != null) usage.recordFailure(AiUsageService.GEMINI, e);
+    }
+
+    private JsonNode usageOf(String responseBody) {
+        try {
+            return objectMapper.readTree(responseBody).path("usageMetadata");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** gemini-3.5-flash-lite 는 사고(thinking) 토큰도 출력 한도에 포함되므로 6000자 본문 + 사고 과정이 들어갈 만큼 여유를 둔다 */
     private static final int MAX_OUTPUT_TOKENS = 16_384;
 
@@ -135,8 +165,10 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 String responseBody = response.getBody();
                 log.info("Gemini 응답 수신 - status: {}, bodyLength: {}",
                         response.getStatusCode(), responseBody != null ? responseBody.length() : 0);
+                recordUsage(usageOf(responseBody));
                 return parseResponse(responseBody);
             } catch (HttpServerErrorException.InternalServerError | HttpServerErrorException.ServiceUnavailable e) {
+                recordFailure(e);
                 log.warn("Gemini {} 오류 (attempt {}/{}) - 3초 후 재시도. responseBody: {}",
                         e.getStatusCode(), attempt, maxAttempts, e.getResponseBodyAsString());
                 if (attempt == maxAttempts) {
@@ -144,6 +176,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 }
                 try { Thread.sleep(3000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             } catch (HttpStatusCodeException e) {
+                recordFailure(e);
                 log.error("Gemini HTTP 오류 - status: {}, responseBody: {}",
                         e.getStatusCode(), e.getResponseBodyAsString(), e);
                 throw new RuntimeException("Gemini API HTTP 오류: " + e.getStatusCode(), e);
@@ -166,7 +199,14 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             Map<String, Object> body = Map.of(
                     "contents", List.of(userTurn(StoryPrompts.coverBrief(title, content))),
                     "generationConfig", Map.of("maxOutputTokens", COVER_BRIEF_MAX_TOKENS));
-            String responseBody = restTemplate.postForEntity(apiUrl, new HttpEntity<>(body, headers), String.class).getBody();
+            String responseBody;
+            try {
+                responseBody = restTemplate.postForEntity(apiUrl, new HttpEntity<>(body, headers), String.class).getBody();
+            } catch (Exception e) {
+                recordFailure(e);
+                throw e;
+            }
+            recordUsage(usageOf(responseBody));
             String brief = objectMapper.readTree(responseBody)
                     .path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("").strip();
             if (brief.isEmpty()) return null;
@@ -231,12 +271,12 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         int partNo = 1;
 
         if (three) {
-            continueStory(contents, content, MIDDLE_PART_PROMPT, ++partNo, listener);
+            continueStory(contents, content, withCast(MIDDLE_PART_PROMPT, storyPrompt), ++partNo, listener);
         }
         // 부분마다 분량이 기대보다 짧게 나오면, 결말을 쓰기 전에 장면을 더 이어 쓰게 해 분량을 채운다
         for (int extra = 0; extra < MAX_EXTRA_PARTS && content.length() < lengthBeforeEnding; extra++) {
             log.info("결말 전 분량 부족 ({}자 / {}자) — 장면 추가 요청", content.length(), lengthBeforeEnding);
-            continueStory(contents, content, EXTRA_PART_PROMPT, ++partNo, listener);
+            continueStory(contents, content, withCast(EXTRA_PART_PROMPT, storyPrompt), ++partNo, listener);
         }
         continueStory(contents, content, lastPrompt, ++partNo, listener);
         log.info("나누어 쓰기 완료 - {}번 호출, 전체 {}자", partNo, content.length());
@@ -324,7 +364,9 @@ public class GeminiTextGenerator implements StoryTextGenerator {
 
         StringBuilder collected = new StringBuilder();
         String[] finishReason = {null};
-        restTemplate.execute(streamUrl(), HttpMethod.POST,
+        JsonNode[] usageMetadata = {null};
+        try {
+            restTemplate.execute(streamUrl(), HttpMethod.POST,
                 request -> {
                     request.getHeaders().setContentType(MediaType.APPLICATION_JSON);
                     request.getHeaders().set("x-goog-api-key", apiKey);
@@ -345,10 +387,17 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                             }
                             String reason = event.path("candidates").path(0).path("finishReason").asText("");
                             if (!reason.isEmpty()) finishReason[0] = reason;
+                            // 토큰 수는 스트림 뒤쪽 이벤트에 실려 오므로 마지막 것을 쓴다
+                            if (event.has("usageMetadata")) usageMetadata[0] = event.get("usageMetadata");
                         }
                     }
                     return null;
                 });
+        } catch (RuntimeException e) {
+            recordFailure(e);
+            throw e;
+        }
+        recordUsage(usageMetadata[0]);
 
         String raw = collected.toString().strip();
         if (raw.isEmpty()) {

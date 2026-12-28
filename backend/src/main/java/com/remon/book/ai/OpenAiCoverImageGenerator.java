@@ -1,7 +1,9 @@
 package com.remon.book.ai;
 
+import com.remon.aiusage.AiUsageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -32,6 +34,27 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
     private final RestTemplate restTemplate;
     private final String quality;
     private final String model;
+
+    /** 호출 횟수·토큰 기록 (관리자 화면의 AI 사용량) — 없으면 기록하지 않는다 */
+    private AiUsageService usage;
+
+    @Autowired(required = false)
+    void setUsage(AiUsageService usage) {
+        this.usage = usage;
+    }
+
+    /** 응답의 usage(input_tokens / output_tokens)로 그림 한 장을 기록한다 — 없으면 토큰 0 */
+    private void recordUsage(Map<?, ?> responseBody) {
+        if (usage == null) return;
+        Object tokens = responseBody == null ? null : responseBody.get("usage");
+        long input = 0;
+        long output = 0;
+        if (tokens instanceof Map<?, ?> map) {
+            if (map.get("input_tokens") instanceof Number n) input = n.longValue();
+            if (map.get("output_tokens") instanceof Number n) output = n.longValue();
+        }
+        usage.recordSuccess(AiUsageService.OPENAI, input, output);
+    }
 
     /**
      * @param readTimeoutMs 세로 이미지(1024x1536)는 60초를 넘기는 경우가 많아 기본 180초
@@ -80,6 +103,7 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
 
             ResponseEntity<Map> response = restTemplate.postForEntity(
                     "https://api.openai.com/v1/images/generations", request, Map.class);
+            recordUsage(response.getBody());
 
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 List<Map<String, Object>> data = (List<Map<String, Object>>) response.getBody().get("data");
@@ -95,6 +119,8 @@ public class OpenAiCoverImageGenerator implements CoverImageGenerator {
                 }
             }
         } catch (Exception e) {
+            // 그림을 받은 뒤 내려받기에서 난 오류도 여기로 오지만 드물어 호출 실패로 함께 센다
+            if (usage != null) usage.recordFailure(AiUsageService.OPENAI, e);
             log.warn("표지 이미지 생성 실패 - title: {}, message: {}", title, e.getMessage());
         }
         return null;
