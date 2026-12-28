@@ -164,7 +164,7 @@ remon-service/
 - 오류 응답 형식: `{ "error": "메시지", "code": "BOOK_NOT_FOUND" }`
 
 ### 인프라 · 품질
-- Flyway(V1~V19) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
+- Flyway(V1~V20) + `ddl-auto=validate`, DB 인덱스, Redis 캐시(`books-rating`/`books-views`)
 - GitHub Actions CI: 백엔드 빌드 + 테스트(H2) + JaCoCo 리포트, 프론트 테스트(Jest) + 빌드
 - 책 생성 지표(Micrometer `remon.book.generation*`) — `/actuator/metrics` 는 ADMIN 전용
 - 서버 오류 알림: 책 생성·표지 실패가 30분에 3건 쌓이면 관리자에게 메일(`OpsAlertService` — 받는 주소 `ALERT_EMAIL`, 없으면 `MAIL_FROM`)

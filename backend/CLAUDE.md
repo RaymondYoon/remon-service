@@ -106,7 +106,7 @@ com.remon/
 | `reports` | id, reporter_id, target_type(BOOK/REVIEW), target_id, reason, detail, status(OPEN/RESOLVED), created_at, resolved_at | UNIQUE(reporter_id, target_type, target_id) — V10 |
 | `user_blocks` | id, blocker_id, blocked_id, created_at | UNIQUE(blocker_id, blocked_id) — V11. blocker 에게 blocked 의 책·리뷰를 보여 주지 않는다 |
 | `book_daily_views` | id, book_id, view_date, views | UNIQUE(book_id, view_date) — V16. 책별 하루 조회수(이번 주 인기 책). 책 삭제 시 함께 삭제, 30일 지나면 삭제 |
-| `ai_usage_daily` | id, usage_date, provider(GEMINI/OPENAI), calls, failures, input_tokens, output_tokens, last_error, last_error_at | UNIQUE(usage_date, provider) — V19. 사용자·책을 가리키지 않아 탈퇴·책 삭제 정리 대상이 아니다 |
+| `ai_usage_daily` | id, usage_date, provider(GEMINI/OPENAI), calls, failures, input_tokens, output_tokens, last_error, last_error_at | UNIQUE(usage_date, provider) — V19. 기록 시작 전 2026-12 사용분은 V20 이 2026-12-27 한 줄로 채웠다. 사용자·책을 가리키지 않아 탈퇴·책 삭제 정리 대상이 아니다 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
