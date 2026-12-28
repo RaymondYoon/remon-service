@@ -1,6 +1,5 @@
 package com.remon.book.controller;
 
-import com.remon.book.dto.BookRequest;
 import com.remon.book.dto.BookCursorResponse;
 import com.remon.book.dto.BookResponse;
 import com.remon.book.dto.BookStatusResponse;
@@ -9,15 +8,12 @@ import com.remon.book.dto.GenerateBookRequest;
 import com.remon.book.dto.UpdateBookRequest;
 import com.remon.book.service.BookService;
 import com.remon.ratelimit.RateLimitFilter;
+import com.remon.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -37,24 +33,6 @@ public class BookController {
         this.bookService = bookService;
     }
 
-    @PostMapping
-    public BookResponse createBook(@Valid @RequestBody BookRequest request){
-        return bookService.createBook(request);
-    }
-
-    @GetMapping
-    public Object getAllBooks(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(defaultValue = "12") int size,
-            Authentication authentication) {
-        if (page != null) {
-            PageRequest pageable = PageRequest.of(page, clampSize(size), Sort.by(Sort.Direction.DESC, "id"));
-            return bookService.getAllBooksPageable(keyword, pageable);
-        }
-        return bookService.getAllBooks(keyword, viewerEmail(authentication));
-    }
-
     @GetMapping("/my")
     public List<BookSummaryResponse> getMyBooks(Authentication authentication) {
         return bookService.getMyBooks(authentication.getName());
@@ -68,21 +46,15 @@ public class BookController {
 
     /** 조회수 중복 집계 방지용 열람자 식별 값 — 로그인 사용자는 이메일, 비로그인은 클라이언트 IP */
     private static String viewerKey(Authentication authentication, HttpServletRequest request) {
-        if (authentication != null && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken)) {
-            return BookService.VIEWER_USER_PREFIX + authentication.getName();
-        }
+        String email = CurrentUser.emailOrNull(authentication);
+        if (email != null) return BookService.VIEWER_USER_PREFIX + email;
         Object clientIp = request.getAttribute(RateLimitFilter.CLIENT_IP_ATTRIBUTE);
         return "ip:" + (clientIp != null ? clientIp : request.getRemoteAddr());
     }
 
     /** 로그인한 사용자의 이메일 (아니면 null) — 숨긴 작가의 책을 목록에서 빼는 데 쓴다 */
     private static String viewerEmail(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication instanceof AnonymousAuthenticationToken) {
-            return null;
-        }
-        return authentication.getName();
+        return CurrentUser.emailOrNull(authentication);
     }
 
     /** 이 책을 이어 쓴 다음 편 목록 */
@@ -101,6 +73,18 @@ public class BookController {
     @GetMapping("/{id}/series")
     public List<BookSummaryResponse> getSeries(@PathVariable Long id) {
         return bookService.getSeries(id);
+    }
+
+    /** 시리즈 전체 — 첫 편부터 이어 쓴 모든 편 (각 책의 episode = 몇 번째 편인지) */
+    @GetMapping("/{id}/series/all")
+    public List<BookSummaryResponse> getFullSeries(@PathVariable Long id, Authentication authentication) {
+        return bookService.getFullSeries(id, viewerEmail(authentication));
+    }
+
+    /** 한 작가의 공개 책 (최신순) — 작가 프로필 */
+    @GetMapping("/by-author/{userId}")
+    public List<BookSummaryResponse> getBooksByAuthor(@PathVariable Long userId, Authentication authentication) {
+        return bookService.getBooksByAuthor(userId, viewerEmail(authentication));
     }
 
     /** 내 책 수정 — 제목·본문·공개 여부 중 보낸 값만 바꾼다 */

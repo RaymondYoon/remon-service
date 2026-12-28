@@ -125,14 +125,6 @@ public class LibraryService {
     }
 
     @Transactional(readOnly = true)
-    public List<Long> getMyBookIds(String email) {
-        User user = userRepository.getByEmail(email);
-        return userBookRepository.findByUserId(user.getId()).stream()
-                .map(ub -> ub.getBook().getId())
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public List<Long> getMyReadingBookIds(String email) {
         User user = userRepository.getByEmail(email);
         return userBookRepository

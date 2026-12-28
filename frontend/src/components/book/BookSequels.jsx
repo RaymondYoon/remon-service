@@ -19,6 +19,12 @@ const BookSequels = ({ bookId, sequels }) => (
           {sequels.length > 0
             ? "이 이야기의 뒤를 누군가 이어 썼어요. 다른 전개가 떠오르면 직접 써 보세요."
             : "결말 뒤가 궁금한가요? 작가가 아니어도 누구나 다음 이야기를 쓸 수 있어요."}
+          {sequels.length > 0 && (
+            <>
+              {" "}
+              <Link to={`/series/${bookId}`} className="bd-series-all">시리즈 모아 보기 <ArrowRight size={13} /></Link>
+            </>
+          )}
         </p>
       </div>
       <Link to={`/generate?sequelOf=${bookId}`} className="btn btn--primary bd-sequel-cta">

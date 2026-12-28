@@ -85,19 +85,17 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<ReviewResponse> getReviews(Long bookId, String viewerEmail) {
         Book book = bookRepository.findById(bookId).orElse(null);
+        Long viewerId = viewerEmail == null ? null
+                : userRepository.findByEmail(viewerEmail).map(User::getId).orElse(null);
         if (book != null) {
             boolean listed = book.isPublic()
                     && (!book.isAiGenerated() || book.getStatus() == com.remon.book.entity.BookStatus.DONE);
-            boolean mine = viewerEmail != null && book.getPublishedBy() != null
-                    && userRepository.findByEmail(viewerEmail)
-                            .map(viewer -> viewer.getId().equals(book.getPublishedBy())).orElse(false);
+            boolean mine = viewerId != null && viewerId.equals(book.getPublishedBy());
             if (!listed && !mine) throw new BookNotFoundException(bookId);
         }
         // 내가 숨긴 사람의 리뷰는 보여 주지 않는다
-        java.util.Set<Long> blocked = viewerEmail == null ? java.util.Set.of()
-                : userRepository.findByEmail(viewerEmail)
-                        .map(viewer -> java.util.Set.copyOf(userBlockRepository.findBlockedIds(viewer.getId())))
-                        .orElse(java.util.Set.of());
+        java.util.Set<Long> blocked = viewerId == null ? java.util.Set.of()
+                : java.util.Set.copyOf(userBlockRepository.findBlockedIds(viewerId));
         return reviewRepository.findByBookIdOrderByCreatedAtDesc(bookId, Limit.of(100)).stream()
                 .filter(review -> !blocked.contains(review.getUser().getId()))
                 .map(this::toResponse)
@@ -106,15 +104,47 @@ public class ReviewService {
 
     public void deleteReview(String email, Long bookId, Long reviewId) {
         User user = userRepository.getByEmail(email);
+        Review review = reviewOfBook(bookId, reviewId);
+        if (!review.getUser().getId().equals(user.getId())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "삭제 권한이 없습니다.");
+        }
+        reviewRepository.delete(review);
+    }
+
+    /** 작가의 답글 — 이 책을 만든 사람만 쓴다. 처음 달 때만 리뷰를 쓴 사람에게 알린다 (고칠 때는 알리지 않음) */
+    public ReviewResponse replyToReview(String email, Long bookId, Long reviewId, String content) {
+        User author = userRepository.getByEmail(email);
+        Review review = reviewOfBook(bookId, reviewId);
+        Book book = review.getBook();
+        if (!author.getId().equals(book.getPublishedBy())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "내가 만든 책의 리뷰에만 답글을 달 수 있습니다.");
+        }
+        boolean first = review.getAuthorReply() == null;
+        review.writeReply(content.strip(), java.time.LocalDateTime.now());
+        if (first) {
+            String message = author.getNickname() + "님이 '" + book.getTitle() + "'에 남긴 리뷰에 답글을 달았습니다.";
+            notificationService.createNotification(review.getUser().getId(), author.getId(),
+                    NotificationType.REVIEW_REPLY, message, bookId);
+        }
+        return toResponse(review);
+    }
+
+    public void deleteReply(String email, Long bookId, Long reviewId) {
+        User author = userRepository.getByEmail(email);
+        Review review = reviewOfBook(bookId, reviewId);
+        if (!author.getId().equals(review.getBook().getPublishedBy())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "삭제 권한이 없습니다.");
+        }
+        review.removeReply();
+    }
+
+    private Review reviewOfBook(Long bookId, Long reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "리뷰를 찾을 수 없습니다. id=" + reviewId));
         if (!review.getBook().getId().equals(bookId)) {
             throw new IllegalArgumentException("해당 책의 리뷰가 아닙니다.");
         }
-        if (!review.getUser().getId().equals(user.getId())) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED, "삭제 권한이 없습니다.");
-        }
-        reviewRepository.delete(review);
+        return review;
     }
 
     /** 관리자 리뷰 삭제 — 작성자 확인 없이 삭제 */
@@ -140,6 +170,9 @@ public class ReviewService {
                 .content(review.getContent())
                 .createdAt(review.getCreatedAt() != null
                         ? review.getCreatedAt().toLocalDate().toString() : null)
+                .reply(review.getAuthorReply())
+                .repliedAt(review.getAuthorRepliedAt() != null
+                        ? review.getAuthorRepliedAt().toLocalDate().toString() : null)
                 .build();
     }
 }

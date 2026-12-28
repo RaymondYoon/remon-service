@@ -18,7 +18,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import com.remon.config.BusinessTime;
@@ -56,7 +55,15 @@ class BookServiceTest {
     @Spy private ViewCountGuard viewCountGuard = new ViewCountGuard(24);
     @Spy private GenerationProgressHub progressHub = new GenerationProgressHub();
 
-    @InjectMocks private BookService bookService;
+    private BookService bookService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        bookService = new BookService(bookRepository, userRepository, userBookRepository, eventPublisher,
+                followRepository, reviewRepository, notificationRepository, lemonService, null,
+                businessTime, viewCountGuard, progressHub, bookLikeRepository, userBlockRepository, trendingService,
+                new BookSummaryAssembler(bookRepository, userRepository, reviewRepository));
+    }
 
     @Test
     @DisplayName("getBooksCursor - 작가 없는 책(관리자 직접 등록)이 섞여 있어도 목록이 정상 반환된다 (기존: NPE 500)")
@@ -149,21 +156,6 @@ class BookServiceTest {
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().bookId()).isEqualTo(42L);
         assertThat(event.getValue().prompt().keywords()).containsExactly("우주");
-    }
-
-    @Test
-    @DisplayName("createBook - 발행일을 비우면 오늘 날짜로 등록된다 (기존: NPE 500)")
-    void createBook_발행일없음() {
-        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
-        com.remon.book.dto.BookRequest request = new com.remon.book.dto.BookRequest();
-        ReflectionTestUtils.setField(request, "title", "제목");
-        ReflectionTestUtils.setField(request, "author", "작가");
-
-        bookService.createBook(request);
-
-        ArgumentCaptor<Book> saved = ArgumentCaptor.forClass(Book.class);
-        verify(bookRepository).save(saved.capture());
-        assertThat(saved.getValue().getPublishedDate()).isEqualTo(businessTime.today());
     }
 
     private static GenerateBookRequest sequelRequest(Long parentId) {
@@ -332,6 +324,30 @@ class BookServiceTest {
         assertThat(bookService.getSeries(4L)).extracting("title").containsExactly("1편", "2편", "3편");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> bookService.getSeries(1L))
                 .isInstanceOf(com.remon.exception.BookNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("getFullSeries - 가운데 편에서 열어도 첫 편부터 모든 편을 편수와 함께 주고, 숨긴 작가의 갈래는 뺀다")
+    void getFullSeries() {
+        Book first = Book.builder().id(2L).title("1편").isAiGenerated(true).status(BookStatus.DONE).publishedBy(7L).build();
+        Book second = Book.builder().id(3L).title("2편").isAiGenerated(true).status(BookStatus.DONE).publishedBy(7L).parentBookId(2L).build();
+        Book branch = Book.builder().id(5L).title("2편 다른 갈래").isAiGenerated(true).status(BookStatus.DONE).publishedBy(8L).parentBookId(2L).build();
+        Book blockedBranch = Book.builder().id(6L).title("숨긴 작가의 2편").isAiGenerated(true).status(BookStatus.DONE).publishedBy(9L).parentBookId(2L).build();
+        Book third = Book.builder().id(4L).title("3편").isAiGenerated(true).status(BookStatus.DONE).publishedBy(7L).parentBookId(3L).build();
+        when(bookRepository.findById(3L)).thenReturn(Optional.of(second));
+        when(bookRepository.findById(2L)).thenReturn(Optional.of(first));
+        when(bookRepository.findSequelsOf(eq(List.of(2L)), any(), any())).thenReturn(List.of(second, branch, blockedBranch));
+        when(bookRepository.findSequelsOf(eq(List.of(3L, 5L)), any(), any())).thenReturn(List.of(third));
+        when(bookRepository.findSequelsOf(eq(List.of(4L)), any(), any())).thenReturn(List.of());
+        when(reviewRepository.findAverageRatingsByBookIds(any())).thenReturn(List.of());
+        User viewer = User.builder().id(1L).email("me@test.com").build();
+        when(userRepository.findByEmail("me@test.com")).thenReturn(Optional.of(viewer));
+        when(userBlockRepository.findBlockedIds(1L)).thenReturn(List.of(9L));
+
+        var series = bookService.getFullSeries(3L, "me@test.com");
+
+        assertThat(series).extracting("title").containsExactly("1편", "2편", "2편 다른 갈래", "3편");
+        assertThat(series).extracting("episode").containsExactly(1, 2, 2, 3);
     }
 
     @Test

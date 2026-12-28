@@ -34,6 +34,7 @@ const BookEdit = lazy(() => import("./pages/BookEdit"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const SeriesPage = lazy(() => import("./pages/SeriesPage"));
 const SafetyPage = lazy(() => import("./pages/SafetyPage"));
 
 function App() {
@@ -62,6 +63,7 @@ function App() {
             <Route path="/profile/:userId" element={<UserProfilePage />} />
             <Route path="/book/:id" element={<BookDetail />} />
             <Route path="/book/:id/read" element={<ReadPage />} />
+            <Route path="/series/:id" element={<SeriesPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -3,11 +3,12 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import HTMLFlipBook from "react-pageflip";
 import { getBookById, getSequels, getRecommendations, startReading, savePage, markAsDone } from "../api/bookApi";
 import { isLoggedIn, getUser } from "../utils/auth";
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff, X, BookOpen } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff, X, BookOpen, Quote } from "lucide-react";
 import usePagination from "../hooks/usePagination";
 import { useTheme } from "../hooks/useTheme";
 import EmptyState from "../components/ui/EmptyState";
 import BookRecommendations from "../components/book/BookRecommendations";
+import QuoteCard from "../components/book/QuoteCard";
 import "./ReadPage.css";
 
 const SAVE_DEBOUNCE_MS = 1500;
@@ -114,6 +115,7 @@ const ReadPage = () => {
   // 다 읽은 뒤 권할 책 — 마지막 쪽의 "다음에 읽을 책" 버튼으로 연다
   const [recommendations, setRecommendations] = useState([]);
   const [showRecommendations, setShowRecommendations] = useState(false);
+  const [showQuoteCard, setShowQuoteCard] = useState(false);
   useEffect(() => {
     setRecommendations([]);
     setShowRecommendations(false);
@@ -234,6 +236,10 @@ const ReadPage = () => {
     sequels.length === 1
       ? navigate(`/book/${sequels[0].id}/read`, { state: { from } })
       : navigate(`/book/${id}`, { state: { from } });
+  // 문장 카드에 쓸 문단 — 지금 펼친 쪽 (두 쪽 보기는 왼쪽·오른쪽 모두)
+  const visibleParagraphs = dim.isMobile
+    ? pages[currentPage] || []
+    : [...(pages[currentPage - (currentPage % 2)] || []), ...(pages[currentPage - (currentPage % 2) + 1] || [])];
   // 헤더·진행바를 책 너비에 맞춘다 (데스크톱은 두 쪽 너비)
   const bookWidthStyle = !dim.isMobile ? { maxWidth: dim.width * 2 } : undefined;
 
@@ -278,6 +284,15 @@ const ReadPage = () => {
             <Plus size={14} />
           </button>
           <span className="read-tool-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="read-tool"
+            onClick={() => setShowQuoteCard(true)}
+            aria-label="문장 카드 만들기"
+            title="문장 카드 만들기"
+          >
+            <Quote size={14} />
+          </button>
           <button
             type="button"
             className="read-tool"
@@ -363,6 +378,10 @@ const ReadPage = () => {
           )}
         </div>
       </div>
+
+      {showQuoteCard && (
+        <QuoteCard book={book} paragraphs={visibleParagraphs} onClose={() => setShowQuoteCard(false)} />
+      )}
 
       {showRecommendations && (
         <div className="read-rec-backdrop" onClick={() => setShowRecommendations(false)}>

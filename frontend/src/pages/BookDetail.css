@@ -577,6 +577,51 @@
   word-break: keep-all;
 }
 
+/* 작가의 답글 */
+.review-reply {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary-border);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--color-bg-subtle);
+}
+
+.review-reply-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.review-reply-date {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.review-reply-content {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+
+.review-reply-form {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.review-reply-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .review-delete-btn {
   display: inline-flex;
   align-items: center;
@@ -706,6 +751,29 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-card);
+}
+
+.bd-series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bd-series-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.bd-series-all:hover {
+  text-decoration: underline;
 }
 
 .bd-series-list {

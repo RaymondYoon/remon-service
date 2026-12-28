@@ -112,7 +112,7 @@ class TrendingBooksTest {
         assertThat(JsonPath.<List<Integer>>read(body, "$[?(@.title=='완독률 책')].readerCount")).containsExactly(2);
         assertThat(JsonPath.<List<Integer>>read(body, "$[?(@.title=='완독률 책')].finishedCount")).containsExactly(1);
         // 다른 목록에는 싣지 않는다
-        assertThat(JsonPath.<List<Object>>read(json("/api/books", null), "$[?(@.title=='완독률 책')].readerCount"))
+        assertThat(JsonPath.<List<Object>>read(json("/api/books/cursor", null), "$.books[?(@.title=='완독률 책')].readerCount"))
                 .containsOnlyNulls();
     }
 

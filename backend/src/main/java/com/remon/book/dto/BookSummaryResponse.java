@@ -42,4 +42,7 @@ public class BookSummaryResponse {
     private Long parentBookId;
     /** 앞 편 제목 — 앞 편이 공개·완성된 책일 때만 */
     private String parentTitle;
+    /** 시리즈에서 몇 번째 편인지 (1부터) — 시리즈 모아 보기(/api/books/{id}/series/all)에서만 채운다 */
+    @lombok.Setter
+    private Integer episode;
 }

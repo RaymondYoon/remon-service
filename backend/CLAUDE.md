@@ -48,11 +48,12 @@ com.remon/
 │   │                   CoverImageGenerator ← OpenAiCoverImageGenerator (표지, OpenAI 이미지 모델)
 │   │                   StoryPrompt (생성 입력 값 객체), GeneratedStory (제목+본문)
 │   ├── controller/     BookController.java
-│   ├── dto/            BookRequest, BookResponse(상세, 본문 포함), BookSummaryResponse(목록, 본문 제외),
+│   ├── dto/            BookResponse(상세, 본문 포함), BookSummaryResponse(목록, 본문 제외),
 │   │                   BookStatusResponse, BookCursorResponse, GenerateBookRequest
 │   ├── entity/         Book.java, BookStatus.java
 │   ├── repository/     BookRepository.java (공통 JPQL 조건 상수 VISIBLE / KEYWORD_MATCH)
-│   └── service/        BookService, BookGenerationTask (커밋 후 생성 실행),
+│   └── service/        BookService (어떤 책을 보여 줄지), BookSummaryAssembler (목록 응답 만들기 — 평점·작가·앞 편 제목을 각각 한 번에 조회),
+│                       BookGenerationTask (커밋 후 생성 실행),
 │                       BookGenerationFailureService (FAILED + 레몬 환불, 멱등),
 │                       StaleGenerationRecoveryJob (멈춘 생성 복구), CloudinaryService,
 │                       BookCoverCleanupListener (삭제 커밋 후 표지 삭제), ViewCountGuard (조회수 중복 방지),
@@ -73,8 +74,8 @@ com.remon/
 ├── logging/            — 로그 마스킹 처리 (MaskingMessageConverter, MaskingUtil)
 ├── notification/       — 알림 (리뷰/팔로우 이벤트 자동 생성)
 ├── ratelimit/          — API 요청 제한 (bucket4j, RateLimitFilter)
-├── review/             — 별점·리뷰 CRUD, 평균 평점
-├── security/           — JwtTokenProvider, JwtAuthenticationFilter, SessionGuard(끊긴 토큰 거절 — 토큰의 `ver` 와 user.token_version 비교)
+├── review/             — 별점·리뷰 CRUD, 평균 평점, 작가의 답글
+├── security/           — CurrentUser(컨트롤러에서 "로그인했으면 이메일, 아니면 null"), JwtTokenProvider, JwtAuthenticationFilter, SessionGuard(끊긴 토큰 거절 — 토큰의 `ver` 와 user.token_version 비교)
 └── user/               — 회원가입, 로그인(JWT), 카카오 OAuth, 유저 프로필
     ├── controller/     AuthController, KakaoAuthController, UserController
     ├── entity/         User, RefreshToken, OAuthCode
@@ -94,9 +95,9 @@ com.remon/
 | `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
 | `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt, last_read_at (V14 — 마지막으로 읽은 시각) | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
-| `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt | UNIQUE(book_id, user_id) — 중복 방지 |
+| `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt, author_reply (TEXT)·author_replied_at (V17 — 작가의 답글, 없으면 NULL) | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
-| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL/NEW_BOOK — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
+| `notifications` | id, receiverId, senderId, type, message, bookId, isRead, createdAt | type: REVIEW/FOLLOW/LIKE/BOOK_GENERATED/SEQUEL/NEW_BOOK/REVIEW_REPLY — 책 삭제 시 함께 삭제. LIKE 는 (받는 사람, 누른 사람, 책)마다 한 번만 |
 | `user_lemons` | userId (PK), lemonCount, lastChargeDate, last_bonus_date (V16 — 리뷰 보너스를 마지막으로 받은 날) | 유저 1명당 1행 |
 | `refresh_tokens` | id, email, token, expiryDate, previous_token, rotated_at (V9 — 교체 전 토큰과 교체 시각) | email 인덱스 |
 | `email_verifications` | id, email, code_hash, expires_at, attempts, sent_at | email UNIQUE — V9 |
@@ -128,9 +129,7 @@ com.remon/
 ### 유저 (`/api/users`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| GET | `/api/users` | 전체 유저 목록 (`MeResponse` 목록) | 필요 (ADMIN) |
 | GET | `/api/users/me` | 내 계정 정보 `{ id, email, nickname, avatar, role }` | 필요 |
-| GET | `/api/users/{email}` | 예전 클라이언트 호환용 — 본인 이메일만 조회 가능(다른 이메일은 403), 응답은 `/me` 와 같음 | 필요 |
 | GET | `/api/users/{userId}/profile` | 유저 프로필 + 팔로우 상태 | 선택 |
 | GET | `/api/users/me/lemon` | 내 레몬 잔량 + 오늘 사용 횟수 | 필요 |
 | PATCH | `/api/users/me/nickname` | 닉네임 변경 | 필요 |
@@ -140,7 +139,6 @@ com.remon/
 ### 책 (`/api/books`)
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
-| GET | `/api/books` | 책 목록 (keyword, page, size 쿼리) — keyword 는 제목·작가·장르·키워드(description)에서 찾는다 | 불필요 |
 | GET | `/api/books/my` | 내가 만든 책 목록 (본문 제외) — `readerCount`(읽기 시작했거나 다 읽은 사람)·`finishedCount`(다 읽은 사람) 포함, 작가 본인·담아만 둔 사람 제외 | 필요 (비로그인 401) |
 | GET | `/api/books/explore` | 공개 책 탐색 | 불필요 |
 | GET | `/api/books/trending` | 이번 주 인기 책 최대 10권 — 최근 7일의 조회수 + 좋아요×3 + 리뷰×3 순(`TrendingService`, 순위는 5분 기억 `trending.cache-seconds`). 숨긴 작가·비공개·가려진 책 제외 | 불필요 |
@@ -148,6 +146,8 @@ com.remon/
 | GET | `/api/books/liked` | 내가 좋아요한 책 (최근에 누른 것부터 — 남의 비공개·가려진 책 제외). `SecurityConfig` 에서 `/api/books/*` permitAll 보다 먼저 선언 | 필요 (비로그인 401) |
 | GET | `/api/books/cursor` | 커서 기반 책 목록 (`cursor`, `keyword`, `size`(최대 50), `sort=latest\|rating\|views\|likes` — rating/views/likes 는 상위 size개) | 불필요 |
 | GET | `/api/books/{id}` | 책 상세 (조회수 +1 — 같은 사용자/IP 는 24시간에 1회만 집계). 미완성·비공개 책은 만든 사람 외에는 404 | 불필요 |
+| GET | `/api/books/{id}/series/all` | 시리즈 전체 — 시리즈 안의 아무 책 id 로 첫 편부터 이어 쓴 모든 편(`episode` = 몇 번째 편, 1부터. 같은 편수에 여러 권이면 갈래). 편수마다 한 번 조회, 최대 100권·30편. 숨긴 작가의 책과 그 뒤는 뺀다 | 불필요 |
+| GET | `/api/books/by-author/{userId}` | 한 작가의 공개 책 최신순(작가 프로필) — 내가 숨긴 작가면 빈 목록 | 불필요 |
 | GET | `/api/books/{id}/series` | 시리즈 — 첫 편부터 이 책까지 순서대로 (공개·완성된 책만, 중간이 비공개면 거기부터) | 불필요 |
 | PATCH | `/api/books/{id}` | 내 책 수정 `{ title, content, isPublic }` — 보낸 값만 바꿈, 완성된 내 책만 (남의 책 403, 미완성 400) | 필요 |
 | POST · DELETE | `/api/books/{id}/like` | 좋아요 / 취소 → `{ liked, likeCount }` (여러 번 눌러도 한 번만 반영, 남의 비공개·미완성 책은 404). 처음 누르면 작가에게 `LIKE` 알림 | 필요 |
@@ -157,7 +157,6 @@ com.remon/
 | GET | `/api/books/{id}/recommendations` | 다음에 읽을 책 3권까지 — 같은 작가 한 권 먼저, 나머지는 같은 장르(좋아요·조회수 순). 내가 만든 책·읽기 시작한 책·숨긴 작가·이 책의 다음 편 제외. 읽을 수 없는 책은 404 | 불필요 |
 | GET | `/api/books/{id}/status` | AI 생성 상태 + step (TEXT/IMAGE/DONE/FAILED) — 생성 중인 책은 본인만(403) | 필요 |
 | GET | `/api/books/{id}/stream` | 생성 실시간 스트림 (SSE, `text/event-stream`) — 본인 책만. 이벤트: snapshot / title / delta / reset / step / done / failed (step: TEXT / REVISE / IMAGE) | 필요 |
-| POST | `/api/books` | 책 직접 등록 | 필요 (ADMIN) |
 | POST | `/api/books/generate` | AI 책 생성 (202 Accepted, 비동기) | 필요 |
 | DELETE | `/api/books/{id}` | 책 삭제 | 필요 |
 
@@ -165,7 +164,6 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/library` | 내 서재 목록 | 필요 |
-| GET | `/api/library/my-book-ids` | 서재 전체 bookId 목록 | 필요 |
 | GET | `/api/library/my-reading-book-ids` | 읽기 시작한 bookId 목록 (READING+DONE) — 홈 ✓ 배지용 | 필요 |
 | POST | `/api/library` | 서재에 책 추가 (SAVED 상태) | 필요 |
 | PATCH | `/api/library/{bookId}/status` | 독서 상태 변경 | 필요 |
@@ -180,6 +178,7 @@ com.remon/
 | GET | `/api/books/{bookId}/reviews` | 리뷰 목록 — 비공개·미완성 책은 만든 사람 외에는 404 | 불필요 |
 | POST | `/api/books/{bookId}/reviews` | 리뷰 작성 (rating 1–5, 내용 1000자 이하) — 내가 만든 책·완성되지 않은 책은 400. 감상이 10자 이상이면 보너스 레몬(하루 한 번) — 응답 `lemonRewarded` | 필요 |
 | DELETE | `/api/books/{bookId}/reviews/{reviewId}` | 리뷰 삭제 | 필요 |
+| PUT · DELETE | `/api/books/{bookId}/reviews/{reviewId}/reply` | 작가의 답글 쓰기·고치기 `{ content }`(500자) / 삭제(204) — 이 책을 만든 사람만(아니면 403). 처음 달 때만 리뷰 쓴 사람에게 `REVIEW_REPLY` 알림(bookId 포함). 리뷰 응답의 `reply`·`repliedAt` | 필요 |
 
 ### 신고 · 공유 미리보기
 | Method | Endpoint | 설명 | Auth |
@@ -212,7 +211,7 @@ com.remon/
 | Method | Endpoint | 설명 | Auth |
 |--------|----------|------|------|
 | GET | `/api/admin/users` | 가입자 목록 `?keyword=`(이메일·닉네임) — 최근 가입한 사람부터 200명 `[{ id, email, nickname, avatar, provider, role, joinedAt, bookCount }]` | 필요 (ADMIN) |
-| POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
+| POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지한 계정의 책은 목록에서 빠진다(`BookRepository.VISIBLE` — 상세 주소로는 열림, 해제하면 다시 보임). 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |

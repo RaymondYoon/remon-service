@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * 남의 것에 손대지 못하는지 — 주소의 id 만 바꿔 다른 사람의 비공개 책·리뷰·알림·계정에 접근하는 요청이
@@ -117,6 +118,7 @@ class OwnershipAccessTest {
         soft.assertThat(status(post("/api/books/" + id + "/reviews"), "{\"rating\":5,\"content\":\"몰래\"}")).as("리뷰 쓰기").isIn(400, 403, 404);
         soft.assertThat(status(post("/api/books/" + id + "/like"), null)).as("좋아요").isEqualTo(404);
         soft.assertThat(status(get("/api/books/" + id + "/recommendations"), null)).as("추천 책").isEqualTo(404);
+        soft.assertThat(status(get("/api/books/" + id + "/series/all"), null)).as("시리즈 전체").isEqualTo(404);
         soft.assertThat(status(post("/api/library"), "{\"bookId\":" + id + "}")).as("서재 담기").isIn(400, 403, 404);
         soft.assertThat(status(patch("/api/library/" + id + "/start-reading"), null)).as("읽기 시작").isIn(400, 403, 404);
         soft.assertThat(status(post("/api/reports"), "{\"targetType\":\"BOOK\",\"targetId\":" + id + ",\"reason\":\"SPAM\"}")).as("신고").isIn(400, 403, 404);
@@ -138,8 +140,10 @@ class OwnershipAccessTest {
         soft.assertThat(status(post("/api/books/" + publicBook.getId() + "/cover"), null)).as("남의 책 표지").isEqualTo(403);
         soft.assertThat(status(delete("/api/books/" + thirdBook.getId() + "/reviews/" + ownersReview.getId()), null)).as("남의 리뷰 삭제").isEqualTo(403);
         soft.assertThat(status(patch("/api/notifications/" + ownersNotification.getId() + "/read"), null)).as("남의 알림 읽음").isEqualTo(403);
-        soft.assertThat(status(get("/api/users/" + owner.getEmail()), null)).as("남의 계정 정보").isEqualTo(403);
-        soft.assertThat(status(get("/api/users"), null)).as("전체 사용자 목록").isEqualTo(403);
+        soft.assertThat(status(put("/api/books/" + thirdBook.getId() + "/reviews/" + ownersReview.getId() + "/reply"), "{\"content\":\"작가인 척\"}")).as("남의 책 리뷰에 작가 답글").isEqualTo(403);
+        soft.assertThat(status(delete("/api/books/" + thirdBook.getId() + "/reviews/" + ownersReview.getId() + "/reply"), null)).as("남의 답글 삭제").isEqualTo(403);
+        soft.assertThat(status(get("/api/users/" + owner.getEmail()), null)).as("남의 계정 정보(지운 API)").isIn(403, 404, 405);
+        soft.assertThat(status(get("/api/users"), null)).as("전체 사용자 목록(지운 API)").isIn(403, 404, 405);
         soft.assertThat(status(get("/api/admin/stats"), null)).as("관리자 통계").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/audit"), null)).as("관리자 기록").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/users"), null)).as("관리자 가입자 목록").isEqualTo(403);
@@ -148,7 +152,7 @@ class OwnershipAccessTest {
         soft.assertThat(status(get("/api/admin/reports"), null)).as("관리자 신고 목록").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/books/" + publicBook.getId()), null)).as("관리자 책 삭제").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/reviews/" + ownersReview.getId()), null)).as("관리자 리뷰 삭제").isEqualTo(403);
-        soft.assertThat(status(post("/api/books"), "{\"title\":\"직접 등록\",\"author\":\"x\"}")).as("책 직접 등록").isEqualTo(403);
+        soft.assertThat(status(post("/api/books"), "{\"title\":\"직접 등록\",\"author\":\"x\"}")).as("책 직접 등록(지운 API)").isIn(403, 404, 405);
         soft.assertThat(status(get("/actuator/metrics"), null)).as("서버 지표").isEqualTo(403);
         soft.assertAll();
 

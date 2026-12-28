@@ -108,9 +108,6 @@ public class UserService {
         return userRepository.findByProviderAndProviderId(provider, providerID);
     }
 
-    public java.util.List<User> findAll(){
-        return userRepository.findAll();
-    }
 
     public void updateNickname(String email, String nickname) {
         User user = userRepository.getByEmail(email);

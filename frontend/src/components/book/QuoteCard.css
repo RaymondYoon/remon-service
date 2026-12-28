@@ -1,0 +1,136 @@
+/* 문장 카드 — 읽기 화면에서 여는 창 */
+.qc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-overlay);
+}
+
+.qc-panel {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+}
+
+.qc-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.qc-title {
+  margin: var(--space-1) 0 var(--space-1);
+  padding-right: var(--space-6);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.qc-sub,
+.qc-empty {
+  margin: 0 0 var(--space-4);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.qc-sentences {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qc-sentence {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.qc-sentence:hover {
+  border-color: var(--color-primary-border);
+}
+
+.qc-sentence--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+  color: var(--color-text);
+}
+
+.qc-preview {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+
+.qc-canvas {
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 4 / 5;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+.qc-preview--empty .qc-canvas {
+  max-width: 100%;
+  aspect-ratio: auto;
+  height: 72px;
+  border-style: dashed;
+}
+
+.qc-preview-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.qc-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.qc-actions .btn {
+  flex: 1;
+}

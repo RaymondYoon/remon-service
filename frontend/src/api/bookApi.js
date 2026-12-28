@@ -1,10 +1,5 @@
 import axiosInstance from "./axiosInstance";
 
-// 책 목록 조회 (검색 파라미터 선택적)
-export const getBooks = async (params = {}) => {
-  return await axiosInstance.get("/api/books", { params });
-};
-
 // 이 책을 이어 쓴 다음 편 목록
 export const getSequels = async (id) => {
   return await axiosInstance.get(`/api/books/${id}/sequels`);
@@ -18,6 +13,16 @@ export const getRecommendations = async (id) => {
 // 시리즈 — 첫 편부터 이 책까지 이어진 순서
 export const getSeries = async (id) => {
   return await axiosInstance.get(`/api/books/${id}/series`);
+};
+
+// 시리즈 전체 — 첫 편부터 이어 쓴 모든 편 (각 책의 episode = 몇 번째 편)
+export const getFullSeries = async (id) => {
+  return await axiosInstance.get(`/api/books/${id}/series/all`);
+};
+
+// 한 작가의 공개 책 (최신순)
+export const getBooksByAuthor = async (userId) => {
+  return await axiosInstance.get(`/api/books/by-author/${userId}`);
 };
 
 // 내 책 수정 — { title, content, isPublic } 중 보낸 값만 바뀐다

@@ -32,7 +32,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -150,21 +149,6 @@ public class UserController {
         return MeResponse.from(userService.getByEmail(authentication.getName()));
     }
 
-    /** 예전 클라이언트 호환용 — 본인 이메일만 조회할 수 있다 (새 코드는 /me 사용) */
-    @GetMapping("/{email}")
-    public MeResponse getUserByEmail(@PathVariable String email, Authentication authentication) {
-        if (!email.equalsIgnoreCase(authentication.getName())) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED);
-        }
-        return MeResponse.from(userService.getByEmail(authentication.getName()));
-    }
-
-    /** 전체 유저 목록 — 관리자 전용 (SecurityConfig) */
-    @GetMapping
-    public List<MeResponse> getAllUsers() {
-        return userService.findAll().stream().map(MeResponse::from).toList();
-    }
-
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAccount(Authentication authentication) {
@@ -199,8 +183,9 @@ public class UserController {
         long followerCount = followRepository.countByFollowingId(userId);
         long followingCount = followRepository.countByFollowerId(userId);
         boolean isFollowing = false;
-        if (authentication != null) {
-            isFollowing = userService.findByEmail(authentication.getName())
+        String viewerEmail = com.remon.security.CurrentUser.emailOrNull(authentication);
+        if (viewerEmail != null) {
+            isFollowing = userService.findByEmail(viewerEmail)
                     .map(me -> followRepository.existsByFollowerIdAndFollowingId(me.getId(), userId))
                     .orElse(false);
         }

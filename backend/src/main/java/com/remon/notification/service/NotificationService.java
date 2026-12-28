@@ -52,12 +52,18 @@ public class NotificationService {
     }
 
     public void createNotification(Long receiverId, Long senderId, NotificationType type, String message) {
+        createNotification(receiverId, senderId, type, message, null);
+    }
+
+    /** bookId 를 주면 알림을 눌렀을 때 그 책으로 간다 (책이 지워지면 알림도 함께 지워진다) */
+    public void createNotification(Long receiverId, Long senderId, NotificationType type, String message, Long bookId) {
         if (receiverId.equals(senderId)) return;
         Notification notification = Notification.builder()
                 .receiverId(receiverId)
                 .senderId(senderId)
                 .type(type)
                 .message(message)
+                .bookId(bookId)
                 .build();
         notificationRepository.save(notification);
     }

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.List;
@@ -31,6 +30,11 @@ class BookRepositoryTest {
                 .title(title).author(author).isAiGenerated(ai).status(status).build()).getId();
     }
 
+    /** 목록에 보이는 책 (최신순) — 홈 목록과 같은 조건 */
+    private List<Book> visible(String keyword) {
+        return bookRepository.findBooksWithCursor(null, keyword, BookStatus.DONE, PageRequest.of(0, 200));
+    }
+
     @BeforeEach
     void setUp() {
         doneAi    = save("우주 고양이", "레몬", true, BookStatus.DONE);
@@ -39,31 +43,31 @@ class BookRepositoryTest {
     }
 
     @Test
-    @DisplayName("findVisibleBooks - 생성 중인 AI 책은 제외하고, keyword 가 null 이면 전체")
-    void findVisibleBooks_전체() {
-        List<Book> books = bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200));
+    @DisplayName("목록 - 생성 중인 AI 책은 제외하고, keyword 가 null 이면 전체")
+    void 목록_전체() {
+        List<Book> books = visible(null);
 
         assertThat(books).extracting(Book::getId).containsExactlyInAnyOrder(doneAi, manual);
     }
 
     @Test
-    @DisplayName("findVisibleBooks - 제목/작가 키워드 검색 (대소문자 무시)")
-    void findVisibleBooks_키워드() {
-        assertThat(bookRepository.findVisibleBooks("고양이", BookStatus.DONE, Limit.of(200)))
+    @DisplayName("목록 - 제목/작가 키워드 검색 (대소문자 무시)")
+    void 목록_키워드() {
+        assertThat(visible("고양이"))
                 .extracting(Book::getId).containsExactly(doneAi);
-        assertThat(bookRepository.findVisibleBooks("관리자", BookStatus.DONE, Limit.of(200)))
+        assertThat(visible("관리자"))
                 .extracting(Book::getId).containsExactly(manual);
     }
 
     @Test
-    @DisplayName("findVisibleBooks - 장르와 키워드(description)로도 찾는다")
-    void findVisibleBooks_장르_키워드() {
+    @DisplayName("목록 - 장르와 키워드(description)로도 찾는다")
+    void 목록_장르_키워드() {
         Long tagged = bookRepository.save(Book.builder().title("달빛 서점").author("레몬").isAiGenerated(true)
                 .status(BookStatus.DONE).genre("판타지").description("키워드: 마법사, 도서관").build()).getId();
 
-        assertThat(bookRepository.findVisibleBooks("판타지", BookStatus.DONE, Limit.of(200)))
+        assertThat(visible("판타지"))
                 .extracting(Book::getId).containsExactly(tagged);
-        assertThat(bookRepository.findVisibleBooks("도서관", BookStatus.DONE, Limit.of(200)))
+        assertThat(visible("도서관"))
                 .extracting(Book::getId).containsExactly(tagged);
     }
 
@@ -72,15 +76,47 @@ class BookRepositoryTest {
     void reportHidden() {
         assertThat(bookRepository.setReportHidden(doneAi, true)).isEqualTo(1);
         em.clear();
-        assertThat(bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200)))
+        assertThat(visible(null))
                 .extracting(Book::getId).containsExactly(manual);
-        assertThat(bookRepository.findPublicBooks(Limit.of(200))).extracting(Book::getId).doesNotContain(doneAi);
+        assertThat(bookRepository.findPublicBooks(BookStatus.DONE, Limit.of(200))).extracting(Book::getId).doesNotContain(doneAi);
         assertThat(bookRepository.countByReportHiddenTrue()).isEqualTo(1);
 
         bookRepository.setReportHidden(doneAi, false);
         em.clear();
-        assertThat(bookRepository.findVisibleBooks(null, BookStatus.DONE, Limit.of(200)))
+        assertThat(visible(null))
                 .extracting(Book::getId).containsExactlyInAnyOrder(doneAi, manual);
+    }
+
+    @Test
+    @DisplayName("정지된 계정의 책은 모든 목록에서 빠지고, 정지를 풀면 다시 보인다")
+    void suspendedAuthor() {
+        com.remon.user.entity.User author = com.remon.user.entity.User.builder().email("sus@test.com").password("x")
+                .provider("local").nickname("정지될사람").role(com.remon.user.entity.Role.USER).build();
+        em.persist(author);
+        Long first = bookRepository.save(Book.builder().title("정지될 사람의 책").author("정지될사람").isAiGenerated(true)
+                .status(BookStatus.DONE).publishedBy(author.getId()).build()).getId();
+        Long sequel = bookRepository.save(Book.builder().title("그 책의 다음 편").author("정지될사람").isAiGenerated(true)
+                .status(BookStatus.DONE).publishedBy(author.getId()).parentBookId(doneAi).build()).getId();
+        em.flush();
+        assertThat(visible(null)).extracting(Book::getId).contains(first, sequel);
+        assertThat(bookRepository.findVisibleByAuthor(author.getId(), BookStatus.DONE, Limit.of(10)))
+                .extracting(Book::getId).containsExactly(sequel, first);
+        assertThat(bookRepository.findSequelsOf(List.of(doneAi, manual), BookStatus.DONE, Limit.of(10)))
+                .extracting(Book::getId).containsExactly(sequel);
+
+        author.suspend();
+        em.flush();
+        em.clear();
+        assertThat(visible(null)).extracting(Book::getId).containsExactlyInAnyOrder(doneAi, manual);
+        assertThat(bookRepository.findPublicBooks(BookStatus.DONE, Limit.of(200))).extracting(Book::getId).doesNotContain(first, sequel);
+        assertThat(bookRepository.findVisibleByAuthor(author.getId(), BookStatus.DONE, Limit.of(10))).isEmpty();
+        assertThat(bookRepository.findSequels(doneAi, BookStatus.DONE, Limit.of(10))).isEmpty();
+        assertThat(bookRepository.findFeedBooks(List.of(author.getId()), BookStatus.DONE, Limit.of(10))).isEmpty();
+
+        em.find(com.remon.user.entity.User.class, author.getId()).unsuspend();
+        em.flush();
+        em.clear();
+        assertThat(visible(null)).extracting(Book::getId).contains(first, sequel);
     }
 
     @Test
@@ -98,15 +134,6 @@ class BookRepositoryTest {
 
         assertThat(bookRepository.findLikedBooks(7L, BookStatus.DONE, Limit.of(200)))
                 .extracting(Book::getId).containsExactly(manual, minePrivate, doneAi);
-    }
-
-    @Test
-    @DisplayName("findVisibleBooksPage - 페이지 내용과 전체 개수")
-    void findVisibleBooksPage() {
-        Page<Book> page = bookRepository.findVisibleBooksPage(null, BookStatus.DONE, PageRequest.of(0, 1));
-
-        assertThat(page.getContent()).hasSize(1);
-        assertThat(page.getTotalElements()).isEqualTo(2);
     }
 
     @Test

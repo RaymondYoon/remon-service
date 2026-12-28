@@ -13,8 +13,11 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     void deleteByFollowerIdAndFollowingId(Long followerId, Long followingId);
 
+    /** 팔로워 목록 — 사람 정보를 같은 쿼리로 읽는다 (줄마다 따로 읽지 않게) */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "follower")
     List<Follow> findByFollowingId(Long followingId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "following")
     List<Follow> findByFollowerId(Long followerId);
 
     long countByFollowingId(Long userId);

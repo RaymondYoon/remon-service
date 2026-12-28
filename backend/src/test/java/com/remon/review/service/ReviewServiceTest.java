@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -150,6 +151,34 @@ class ReviewServiceTest {
         reviewService.createReview(READER_EMAIL, BOOK_ID, request(3, "보통"));
 
         verify(notificationService, never()).createNotification(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("replyToReview - 책을 만든 사람만 답글을 달 수 있고, 처음 달 때만 리뷰 쓴 사람에게 알린다")
+    void replyToReview() {
+        User author = User.builder().id(2L).email("author@test.com").nickname("작가").provider("local").role(Role.USER).build();
+        Review readersReview = review(100L, reader, book);
+        when(userRepository.getByEmail("author@test.com")).thenReturn(author);
+        when(userRepository.getByEmail(READER_EMAIL)).thenReturn(reader);
+        when(reviewRepository.findById(100L)).thenReturn(Optional.of(readersReview));
+
+        // 작가가 아닌 사람(리뷰를 쓴 본인 포함)은 달 수 없다
+        assertThatThrownBy(() -> reviewService.replyToReview(READER_EMAIL, BOOK_ID, 100L, "내가 작가다"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+        assertThat(readersReview.getAuthorReply()).isNull();
+
+        ReviewResponse first = reviewService.replyToReview("author@test.com", BOOK_ID, 100L, "  읽어 줘서 고마워요  ");
+        assertThat(first.getReply()).isEqualTo("읽어 줘서 고마워요");
+        assertThat(first.getRepliedAt()).isNotNull();
+        reviewService.replyToReview("author@test.com", BOOK_ID, 100L, "고쳐 쓴 답글");
+        assertThat(readersReview.getAuthorReply()).isEqualTo("고쳐 쓴 답글");
+        verify(notificationService, times(1)).createNotification(
+                eq(1L), eq(2L), eq(com.remon.notification.entity.NotificationType.REVIEW_REPLY), any(), eq(BOOK_ID));
+
+        reviewService.deleteReply("author@test.com", BOOK_ID, 100L);
+        assertThat(readersReview.getAuthorReply()).isNull();
+        assertThat(readersReview.getAuthorRepliedAt()).isNull();
     }
 
     @Test

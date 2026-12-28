@@ -7,7 +7,8 @@ import BentoCard from "../components/ui/BentoCard";
 import Avatar from "../components/Avatar";
 import Reveal from "../components/ui/Reveal";
 import EmptyState from "../components/ui/EmptyState";
-import { getUserProfile, getUserPublicBooks, followUser, unfollowUser } from "../api/followApi";
+import { getUserProfile, followUser, unfollowUser } from "../api/followApi";
+import { getBooksByAuthor } from "../api/bookApi";
 import { getBlockedUsers, blockUser, unblockUser } from "../api/blockApi";
 import { getErrorMessage } from "../api/errors";
 import { isLoggedIn, getUser } from "../utils/auth";
@@ -29,7 +30,7 @@ const UserProfilePage = () => {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([getUserProfile(userId), getUserPublicBooks(userId)])
+    Promise.all([getUserProfile(userId), getBooksByAuthor(userId)])
       .then(([profileRes, booksRes]) => {
         setProfile(profileRes.data);
         setFollowing(profileRes.data.following);
@@ -56,7 +57,7 @@ const UserProfilePage = () => {
         await unblockUser(userId);
         setBlocked(false);
         // 숨긴 동안에는 책 목록이 비어서 왔으므로 다시 받는다
-        getUserPublicBooks(userId).then((res) => setBooks(res.data)).catch(() => {});
+        getBooksByAuthor(userId).then((res) => setBooks(res.data)).catch(() => {});
         showToast("다시 보이게 했어요.", "success");
       } else {
         await blockUser(userId);

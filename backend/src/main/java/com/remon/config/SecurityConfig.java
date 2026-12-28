@@ -91,15 +91,12 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         // 내 책 / 피드 / 좋아요한 책은 로그인 필요 — 아래 "/api/books/*" permitAll 보다 먼저 선언해야 함
                         .requestMatchers(HttpMethod.GET, "/api/books/my", "/api/books/feed", "/api/books/liked").authenticated()
-                        // 책 직접 등록은 관리자 전용 (일반 사용자는 /api/books/generate 사용)
-                        .requestMatchers(HttpMethod.POST, "/api/books").hasRole("ADMIN")
-                        // 책 목록/상세 조회 (비로그인 허용)
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/explore").permitAll()
-                        // 이어 쓴 다음 편 목록 (비로그인 허용)
+                        // 책 목록(cursor·explore·trending)/상세 조회 (비로그인 허용)
+                        .requestMatchers(HttpMethod.GET, "/api/books/*").permitAll()
+                        // 다음 편·시리즈·추천·작가의 책 (비로그인 허용)
                         .requestMatchers(HttpMethod.GET, "/api/books/*/sequels", "/api/books/*/series",
-                                "/api/books/*/recommendations").permitAll()
+                                "/api/books/*/series/all", "/api/books/*/recommendations",
+                                "/api/books/by-author/*").permitAll()
                         // 리뷰 목록 조회 (비로그인 허용)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/books/*/reviews").permitAll()
                         // 유저 프로필 조회 (비로그인 허용)
@@ -107,8 +104,6 @@ public class SecurityConfig {
                         // 팔로워·팔로잉 목록 조회 (비로그인 허용)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/follow/*/followers").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/follow/*/following").permitAll()
-                        // 전체 유저 목록은 관리자 전용
-                        .requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
                         // 어드민 전용 API
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 그 외 모든 요청은 JWT 인증 필요

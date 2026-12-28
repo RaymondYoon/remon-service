@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
+    /** 책의 리뷰 — 쓴 사람 정보를 같은 쿼리로 읽는다 (줄마다 따로 읽지 않게) */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "user")
     List<Review> findByBookIdOrderByCreatedAtDesc(Long bookId, Limit limit);
 
     boolean existsByBookIdAndUserId(Long bookId, Long userId);

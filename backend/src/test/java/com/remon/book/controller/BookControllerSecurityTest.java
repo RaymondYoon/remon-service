@@ -35,10 +35,6 @@ class BookControllerSecurityTest {
     @MockitoBean private JwtTokenProvider jwtTokenProvider;
     @MockitoBean private JpaMetamodelMappingContext jpaMetamodelMappingContext;
 
-    private static final String BOOK_JSON = """
-            {"title":"t","author":"a","isbn":"1","publishedDate":"2026-01-01","price":0,"description":"d"}
-            """;
-
     @Test
     @DisplayName("비로그인 GET /api/books/my → 401 (기존: permitAll 매칭으로 NPE 500)")
     void myBooks_비로그인_401() throws Exception {
@@ -72,37 +68,24 @@ class BookControllerSecurityTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(username = "user@test.com", roles = "USER")
     @DisplayName("JSON 문법 오류 → 400 INVALID_REQUEST (기존: /error 포워드 후 401 로 바뀌어 클라이언트가 로그아웃됨)")
     void malformedJson_400() throws Exception {
-        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content("{bad"))
+        mockMvc.perform(post("/api/books/generate").contentType(MediaType.APPLICATION_JSON).content("{bad"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     @Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("일반 사용자 POST /api/books → 403")
-    void createBook_일반사용자_403() throws Exception {
-        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content(BOOK_JSON))
-                .andExpect(status().isForbidden());
+    @DisplayName("비로그인 GET 시리즈 전체 · 작가의 책 → 허용")
+    void series_작가책_비로그인_허용() throws Exception {
+        mockMvc.perform(get("/api/books/1/series/all")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/books/by-author/7")).andExpect(status().isOk());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
-    @DisplayName("관리자 POST /api/books → 200")
-    void createBook_관리자_허용() throws Exception {
-        when(bookService.createBook(any())).thenReturn(BookResponse.builder().id(1L).build());
-        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content(BOOK_JSON))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    @WithMockUser(roles = "ADMIN")
-    @DisplayName("관리자 POST /api/books - 발행일 형식이 틀리면 400")
-    void createBook_발행일형식오류_400() throws Exception {
-        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\",\"author\":\"a\",\"publishedDate\":\"2026/12/27\"}"))
-                .andExpect(status().isBadRequest());
+    @DisplayName("지운 API: 책 직접 등록(POST /api/books)·전체 목록(GET /api/books)은 더 이상 없다")
+    void removedEndpoints() throws Exception {
+        mockMvc.perform(get("/api/books")).andExpect(status().is4xxClientError());
     }
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Layers } from "lucide-react";
+import { Layers, ArrowRight } from "lucide-react";
 import Reveal from "../ui/Reveal";
 
 /**
@@ -19,9 +19,12 @@ const BookSeries = ({ series, currentId }) => {
   if (!Array.isArray(series) || series.length < 2) return null;
   return (
     <Reveal as="nav" className="bd-series" aria-label="시리즈 순서">
-      <p className="bento-label">
-        <Layers size={14} /> 시리즈 · {series.length}편째 이야기
-      </p>
+      <div className="bd-series-head">
+        <p className="bento-label">
+          <Layers size={14} /> 시리즈 · {series.length}편째 이야기
+        </p>
+        <Link to={`/series/${currentId}`} className="bd-series-all">시리즈 모아 보기 <ArrowRight size={13} /></Link>
+      </div>
       <ol className="bd-series-list" ref={listRef}>
         {series.map((b, i) => {
           const current = String(b.id) === String(currentId);

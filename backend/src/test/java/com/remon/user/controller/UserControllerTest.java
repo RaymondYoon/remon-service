@@ -192,18 +192,4 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.providerId").doesNotExist());
     }
-
-    @Test
-    @DisplayName("GET /api/users/{email} - 다른 사람 이메일은 403")
-    void getUserByEmail_타인_403() throws Exception {
-        mockMvc.perform(get("/api/users/other@test.com").with(user("me@test.com")))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @DisplayName("GET /api/users - 일반 사용자는 403")
-    void getAllUsers_일반사용자_403() throws Exception {
-        mockMvc.perform(get("/api/users").with(user("me@test.com").roles("USER")))
-                .andExpect(status().isForbidden());
-    }
 }

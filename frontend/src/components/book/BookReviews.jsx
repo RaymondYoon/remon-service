@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { Star, Trash2, MessageSquareText, Flag } from "lucide-react";
+import { Star, Trash2, MessageSquareText, Flag, CornerDownRight, Pencil } from "lucide-react";
 import Avatar from "../Avatar";
 import Reveal from "../ui/Reveal";
 import EmptyState from "../ui/EmptyState";
 import Stars from "./Stars";
 import { adminDeleteReview } from "../../api/bookApi";
-import { createReview, deleteReview } from "../../api/reviewApi";
+import { createReview, deleteReview, replyToReview, deleteReviewReply } from "../../api/reviewApi";
 import { useToast } from "../../hooks/useToast";
 import { getErrorMessage } from "../../api/errors";
 
@@ -20,6 +20,41 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const showToast = useToast();
+
+  // 작가의 답글 — 지금 답글을 쓰고 있는 리뷰 id 와 내용
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [replyText, setReplyText] = useState("");
+  const [replySaving, setReplySaving] = useState(false);
+
+  const openReply = (review) => {
+    setReplyingTo(review.id);
+    setReplyText(review.reply || "");
+  };
+
+  const handleReplySave = async (reviewId) => {
+    if (!replyText.trim()) return;
+    setReplySaving(true);
+    try {
+      const res = await replyToReview(bookId, reviewId, replyText.trim());
+      onChange((prev) => prev.map((r) => (r.id === reviewId ? { ...r, reply: res.data.reply, repliedAt: res.data.repliedAt } : r)));
+      setReplyingTo(null);
+      showToast("답글을 남겼어요.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "답글을 남기지 못했어요."), "error");
+    } finally {
+      setReplySaving(false);
+    }
+  };
+
+  const handleReplyDelete = async (reviewId) => {
+    if (!window.confirm("답글을 지울까요?")) return;
+    try {
+      await deleteReviewReply(bookId, reviewId);
+      onChange((prev) => prev.map((r) => (r.id === reviewId ? { ...r, reply: null, repliedAt: null } : r)));
+    } catch {
+      showToast("답글을 지우지 못했어요.", "error");
+    }
+  };
 
   const alreadyReviewed = me && reviews.some((r) => r.userId === me.id);
 
@@ -78,7 +113,7 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
         )}
       </div>
 
-      {isMine && <p className="bd-review-note">내가 만든 책에는 리뷰를 남길 수 없어요.</p>}
+      {isMine && <p className="bd-review-note">내가 만든 책에는 리뷰를 남길 수 없어요. 대신 독자의 리뷰에 답글을 달 수 있어요.</p>}
 
       {loggedIn && !alreadyReviewed && !isMine && (
         <div className="card review-form">
@@ -129,6 +164,51 @@ const BookReviews = ({ bookId, reviews, onChange, averageRating, loggedIn, me, a
                 <Stars rating={review.rating} size={13} />
               </div>
               {review.content && <p className="review-item-content">{review.content}</p>}
+              {review.reply && replyingTo !== review.id && (
+                <div className="review-reply">
+                  <p className="review-reply-head">
+                    <CornerDownRight size={13} /> 작가의 답글
+                    {review.repliedAt && <span className="review-reply-date">{review.repliedAt}</span>}
+                  </p>
+                  <p className="review-reply-content">{review.reply}</p>
+                </div>
+              )}
+              {isMine && replyingTo === review.id && (
+                <div className="review-reply-form">
+                  <textarea
+                    className="textarea"
+                    rows={2}
+                    maxLength={500}
+                    placeholder="독자에게 답글을 남겨 보세요"
+                    aria-label="작가의 답글"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                  />
+                  <div className="review-reply-actions">
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReplyingTo(null)}>취소</button>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={() => handleReplySave(review.id)}
+                      disabled={replySaving || !replyText.trim()}
+                    >
+                      {replySaving ? "남기는 중..." : "답글 남기기"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {isMine && replyingTo !== review.id && (
+                <>
+                  <button type="button" className="review-delete-btn" onClick={() => openReply(review)}>
+                    <Pencil size={13} /> {review.reply ? "답글 고치기" : "답글 달기"}
+                  </button>
+                  {review.reply && (
+                    <button type="button" className="review-delete-btn" onClick={() => handleReplyDelete(review.id)}>
+                      <Trash2 size={13} /> 답글 삭제
+                    </button>
+                  )}
+                </>
+              )}
               {me && (review.userId === me.id || admin) && (
                 <button type="button" className="review-delete-btn" onClick={() => handleDelete(review.id)}>
                   <Trash2 size={13} /> 삭제

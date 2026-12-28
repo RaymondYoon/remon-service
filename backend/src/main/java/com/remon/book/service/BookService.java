@@ -5,7 +5,6 @@ import com.remon.exception.BusinessException;
 import com.remon.exception.ErrorCode;
 import com.remon.book.ai.StoryPrompt;
 import com.remon.config.BusinessTime;
-import com.remon.book.dto.BookRequest;
 import com.remon.book.dto.BookCursorResponse;
 import com.remon.book.dto.BookResponse;
 import com.remon.book.dto.BookStatusResponse;
@@ -33,10 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import org.springframework.data.domain.Limit;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -62,6 +58,7 @@ public class BookService {
     private final BookLikeRepository bookLikeRepository;
     private final UserBlockRepository userBlockRepository;
     private final com.remon.trending.TrendingService trendingService;
+    private final BookSummaryAssembler summaries;
 
     public BookService(BookRepository bookRepository,
                        UserRepository userRepository, UserBookRepository userBookRepository,
@@ -71,7 +68,8 @@ public class BookService {
                        BusinessTime businessTime, ViewCountGuard viewCountGuard,
                        GenerationProgressHub progressHub, BookLikeRepository bookLikeRepository,
                        UserBlockRepository userBlockRepository,
-                       com.remon.trending.TrendingService trendingService) {
+                       com.remon.trending.TrendingService trendingService,
+                       BookSummaryAssembler summaries) {
         this.bookRepository         = bookRepository;
         this.userRepository         = userRepository;
         this.userBookRepository     = userBookRepository;
@@ -87,21 +85,7 @@ public class BookService {
         this.bookLikeRepository     = bookLikeRepository;
         this.userBlockRepository    = userBlockRepository;
         this.trendingService        = trendingService;
-    }
-
-    public BookResponse createBook(BookRequest request){
-        Book book = Book.builder()
-                .title(request.getTitle())
-                .author(request.getAuthor())
-                .isbn(request.getIsbn())
-                .publishedDate(request.getPublishedDate() != null ? request.getPublishedDate() : businessTime.today())
-                .price(request.getPrice())
-                .description(request.getDescription())
-                // isAiGenerated 기본값 false (@Builder.Default)
-                // content, genre, tone 은 수동 등록 시 null
-                .build();
-        Book savedBook = bookRepository.save(book);
-        return buildResponse(savedBook, null);
+        this.summaries              = summaries;
     }
 
     public BookResponse generateBook(GenerateBookRequest request, String email) {
@@ -109,13 +93,14 @@ public class BookService {
             throw new IllegalArgumentException("키워드를 1개 이상 입력해주세요.");
         }
 
+        User user = userRepository.getByEmail(email);
+
         // 이어 쓰기: 앞 편은 완성된 공개 책(또는 내 책)이어야 한다 — 레몬을 쓰기 전에 확인
         Book parent = null;
         if (request.getParentBookId() != null) {
             parent = bookRepository.findById(request.getParentBookId())
                     .orElseThrow(() -> new BookNotFoundException(request.getParentBookId()));
-            Long requesterId = userRepository.getByEmail(email).getId();
-            boolean readable = parent.isPublic() || requesterId.equals(parent.getPublishedBy());
+            boolean readable = parent.isPublic() || user.getId().equals(parent.getPublishedBy());
             if (parent.getStatus() != BookStatus.DONE || !readable
                     || parent.getContent() == null || parent.getContent().isBlank()) {
                 throw new IllegalStateException("이어 쓸 수 없는 책입니다.");
@@ -128,7 +113,6 @@ public class BookService {
 
         lemonService.consumeLemon(email);
 
-        User user = userRepository.getByEmail(email);
         String author = (user.getNickname() != null && !user.getNickname().isBlank())
                 ? user.getNickname() : "Remon AI";
 
@@ -210,7 +194,7 @@ public class BookService {
     public List<BookSummaryResponse> getMyBooks(String email) {
         User user = userRepository.getByEmail(email);
         List<Book> books = bookRepository.findMyGeneratedBooks(user.getId(), LIST_LIMIT);
-        return toSummaries(books, false, readerCounts(books, user.getId()));
+        return summaries.toSummaries(books, false, readerCounts(books, user.getId()));
     }
 
     /** 책 id → [읽기 시작한 사람 수(다 읽은 사람 포함), 다 읽은 사람 수] — 작가 본인은 세지 않는다 */
@@ -339,8 +323,8 @@ public class BookService {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
         // 아직 완성되지 않았거나 비공개인 책은 만든 사람에게만 보인다 — 다른 사람에게는 없는 책처럼 응답한다
-        boolean unfinished = book.isAiGenerated() && book.getStatus() != null && book.getStatus() != BookStatus.DONE;
-        if ((unfinished || !book.isPublic()) && !isPublisher(book, viewerKey)) {
+        Long viewerId = viewerId(viewerKey);
+        if (!book.isReadableBy(viewerId)) {
             throw new BookNotFoundException(id);
         }
         if (viewCountGuard.shouldCount(id, viewerKey)) {
@@ -353,17 +337,16 @@ public class BookService {
                         .map(author -> Avatar.orDefault(author.getAvatar()))
                         .orElse(null);
         BookResponse response = buildResponse(book, avgRating, authorAvatar);
-        attachParent(response, book, viewerKey);
-        Long viewerId = viewerId(viewerKey);
+        attachParent(response, book, viewerId);
         response.setLikedByMe(viewerId != null && bookLikeRepository.existsByBookIdAndUserId(id, viewerId));
         return response;
     }
 
     /** 앞 편 제목을 붙인다. 앞 편이 지워졌거나 비공개(열람자의 책이 아님)면 연결을 숨긴다 */
-    private void attachParent(BookResponse response, Book book, String viewerKey) {
+    private void attachParent(BookResponse response, Book book, Long viewerId) {
         if (book.getParentBookId() == null) return;
         Book parent = bookRepository.findById(book.getParentBookId()).orElse(null);
-        if (parent == null || (!parent.isPublic() && !isPublisher(parent, viewerKey))) {
+        if (parent == null || (!parent.isPublic() && (viewerId == null || !viewerId.equals(parent.getPublishedBy())))) {
             response.setParentBookId(null);
             return;
         }
@@ -395,7 +378,7 @@ public class BookService {
         bookRepository.save(book);
         BookResponse response = buildResponse(book, reviewRepository.findAverageRatingByBookId(bookId),
                 Avatar.orDefault(user.getAvatar()));
-        attachParent(response, book, VIEWER_USER_PREFIX + email);
+        attachParent(response, book, user.getId());
         response.setLikedByMe(bookLikeRepository.existsByBookIdAndUserId(bookId, user.getId()));
         return response;
     }
@@ -415,19 +398,59 @@ public class BookService {
             chain.addFirst(parent);
             parentId = parent.getParentBookId();
         }
-        return toSummaries(chain, true);
+        return summaries.toSummaries(chain, true);
+    }
+
+    /** 시리즈 모아 보기에 담는 최대 권수 */
+    private static final int MAX_SERIES_BOOKS = 100;
+
+    /**
+     * 시리즈 전체 — 이 책이 속한 시리즈의 첫 편부터 이어 쓴 모든 편 (공개·완성된 책만, 숨긴 작가의 책과 그 뒤는 뺀다).
+     * 한 책을 여러 사람이 이어 쓸 수 있어 같은 편수에 책이 여러 권일 수 있다 — episode(1부터)로 묶어 보여 준다.
+     * 편수마다 한 번씩만 조회한다.
+     */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getFullSeries(Long id, String viewerEmail) {
+        Book root = bookRepository.findById(id).filter(BookService::isListed)
+                .orElseThrow(() -> new BookNotFoundException(id));
+        Set<Long> seen = new java.util.HashSet<>(List.of(id));
+        for (int depth = 1; root.getParentBookId() != null && depth < MAX_SERIES_DEPTH
+                && seen.add(root.getParentBookId()); depth++) {
+            Book parent = bookRepository.findById(root.getParentBookId()).filter(BookService::isListed).orElse(null);
+            if (parent == null) break;
+            root = parent;
+        }
+
+        List<Book> ordered = new java.util.ArrayList<>(List.of(root));
+        Map<Long, Integer> episodes = new HashMap<>(Map.of(root.getId(), 1));
+        Set<Long> blocked = blockedAuthorIds(viewerEmail);
+        List<Book> level = List.of(root);
+        for (int episode = 2; !level.isEmpty() && episode <= MAX_SERIES_DEPTH && ordered.size() < MAX_SERIES_BOOKS; episode++) {
+            List<Book> next = bookRepository.findSequelsOf(level.stream().map(Book::getId).toList(),
+                            BookStatus.DONE, Limit.of(MAX_SERIES_BOOKS - ordered.size())).stream()
+                    .filter(b -> episodes.putIfAbsent(b.getId(), -1) == null)
+                    .filter(b -> b.getPublishedBy() == null || !blocked.contains(b.getPublishedBy()))
+                    .toList();
+            for (Book b : next) episodes.put(b.getId(), episode);
+            ordered.addAll(next);
+            level = next;
+        }
+        List<BookSummaryResponse> result = summaries.toSummaries(ordered, true);
+        result.forEach(summary -> summary.setEpisode(episodes.get(summary.getId())));
+        return result;
+    }
+
+    /** 한 작가의 공개 책 (최신순) — 작가 프로필. 내가 숨긴 작가면 비어 있다 */
+    @Transactional(readOnly = true)
+    public List<BookSummaryResponse> getBooksByAuthor(Long authorId, String viewerEmail) {
+        return summaries.toSummaries(withoutBlocked(
+                bookRepository.findVisibleByAuthor(authorId, BookStatus.DONE, LIST_LIMIT), viewerEmail), true);
     }
 
     /** 다른 사람에게 보이는 책인지 (공개 + 완성) */
     private static boolean isListed(Book book) {
         return book.isPublic() && !book.isReportHidden()
                 && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
-    }
-
-    /** 열람자 식별 값(로그인 사용자는 "u:이메일")이 이 책을 만든 사람인지 */
-    private boolean isPublisher(Book book, String viewerKey) {
-        if (book.getPublishedBy() == null) return false;
-        return book.getPublishedBy().equals(viewerId(viewerKey));
     }
 
     /** 열람자 식별 값이 로그인 사용자의 것이면 그 사용자 id, 아니면 null */
@@ -441,7 +464,7 @@ public class BookService {
     /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getSequels(Long id, String viewerEmail) {
-        return toSummaries(withoutBlocked(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), viewerEmail), true);
+        return summaries.toSummaries(withoutBlocked(bookRepository.findSequels(id, BookStatus.DONE, SEQUEL_LIMIT), viewerEmail), true);
     }
 
     private static final int TRENDING_COUNT = 10;
@@ -455,7 +478,7 @@ public class BookService {
                 .collect(Collectors.toMap(Book::getId, b -> b));
         List<Book> ordered = ranked.stream().map(visible::get).filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList());
-        return toSummaries(withoutBlocked(ordered, viewerEmail).stream().limit(TRENDING_COUNT).toList(), true);
+        return summaries.toSummaries(withoutBlocked(ordered, viewerEmail).stream().limit(TRENDING_COUNT).toList(), true);
     }
 
     private static final int RECOMMENDATION_COUNT = 3;
@@ -493,7 +516,7 @@ public class BookService {
                 picked.putIfAbsent(candidate.getId(), candidate);
             }
         }
-        return toSummaries(List.copyOf(picked.values()), true);
+        return summaries.toSummaries(List.copyOf(picked.values()), true);
     }
 
     private List<Book> recommendable(List<Book> books, Long bookId, Long viewerId, String viewerEmail,
@@ -503,18 +526,6 @@ public class BookService {
                 .filter(b -> viewerId == null || !viewerId.equals(b.getPublishedBy()))
                 .filter(b -> !bookId.equals(b.getParentBookId()))
                 .collect(Collectors.toList());
-    }
-
-    @Transactional(readOnly = true)
-    public List<BookSummaryResponse> getAllBooks(String keyword, String viewerEmail) {
-        return toSummaries(withoutBlocked(
-                bookRepository.findVisibleBooks(normalizeKeyword(keyword), BookStatus.DONE, LIST_LIMIT), viewerEmail), false);
-    }
-
-    @Transactional(readOnly = true)
-    public Page<BookSummaryResponse> getAllBooksPageable(String keyword, Pageable pageable) {
-        Page<Book> page = bookRepository.findVisibleBooksPage(normalizeKeyword(keyword), BookStatus.DONE, pageable);
-        return new PageImpl<>(toSummaries(page.getContent(), false), pageable, page.getTotalElements());
     }
 
     /**
@@ -539,17 +550,17 @@ public class BookService {
                     : bookRepository.findBooksSortedByViews(kw, BookStatus.DONE, page);
             boolean hasMore = books.size() == size;
             Long nextCursor = hasMore ? (long) page.getPageNumber() * size + books.size() : null;
-            return new BookCursorResponse(toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, hasMore);
+            return new BookCursorResponse(summaries.toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, hasMore);
         }
 
         List<Book> books = bookRepository.findBooksWithCursor(cursor, kw, BookStatus.DONE, PageRequest.of(0, size));
         Long nextCursor = books.isEmpty() ? null : books.get(books.size() - 1).getId();
-        return new BookCursorResponse(toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, books.size() == size);
+        return new BookCursorResponse(summaries.toSummaries(withoutBlocked(books, viewerEmail), false), nextCursor, books.size() == size);
     }
 
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getPublicBooks(String viewerEmail) {
-        return toSummaries(withoutBlocked(bookRepository.findPublicBooks(LIST_LIMIT), viewerEmail), true);
+        return summaries.toSummaries(withoutBlocked(bookRepository.findPublicBooks(BookStatus.DONE, LIST_LIMIT), viewerEmail), true);
     }
 
     @Transactional(readOnly = true)
@@ -557,125 +568,37 @@ public class BookService {
         User user = userRepository.getByEmail(email);
         List<Long> followingIds = followRepository.findFollowingIds(user.getId());
         if (followingIds.isEmpty()) return List.of();
-        return toSummaries(withoutBlocked(bookRepository.findFeedBooks(followingIds, LIST_LIMIT), email), true);
+        return summaries.toSummaries(withoutBlocked(bookRepository.findFeedBooks(followingIds, BookStatus.DONE, LIST_LIMIT), email), true);
     }
 
     /** 내가 좋아요한 책 (최근에 누른 것부터) */
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getLikedBooks(String email) {
         User user = userRepository.getByEmail(email);
-        return toSummaries(withoutBlocked(
+        return summaries.toSummaries(withoutBlocked(
                 bookRepository.findLikedBooks(user.getId(), BookStatus.DONE, LIST_LIMIT), email), true);
     }
 
     /** 열람자가 숨긴 작가의 책을 뺀다 (로그인하지 않았거나 숨긴 작가가 없으면 그대로) */
     private List<Book> withoutBlocked(List<Book> books, String viewerEmail) {
         if (viewerEmail == null || books.isEmpty()) return books;
-        Set<Long> blocked = userRepository.findByEmail(viewerEmail)
-                .map(viewer -> Set.copyOf(userBlockRepository.findBlockedIds(viewer.getId())))
-                .orElse(Set.of());
+        Set<Long> blocked = blockedAuthorIds(viewerEmail);
         if (blocked.isEmpty()) return books;
         return books.stream()
                 .filter(b -> b.getPublishedBy() == null || !blocked.contains(b.getPublishedBy()))
                 .collect(Collectors.toList());
     }
 
+    /** 열람자가 숨긴 작가 id (로그인하지 않았으면 빈 집합) */
+    private Set<Long> blockedAuthorIds(String viewerEmail) {
+        if (viewerEmail == null) return Set.of();
+        return userRepository.findByEmail(viewerEmail)
+                .map(viewer -> Set.copyOf(userBlockRepository.findBlockedIds(viewer.getId())))
+                .orElse(Set.of());
+    }
+
     private static String normalizeKeyword(String keyword) {
         return (keyword != null && !keyword.isBlank()) ? keyword : null;
-    }
-
-    /** 평점(배치 조회)과 필요 시 작가 닉네임을 붙여 목록용 응답으로 변환 */
-    private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname) {
-        return toSummaries(books, withNickname, null);
-    }
-
-    /** readers: 책 id → [읽기 시작한 사람, 다 읽은 사람] (내 책 목록에서만, 아니면 null) */
-    private List<BookSummaryResponse> toSummaries(List<Book> books, boolean withNickname, Map<Long, long[]> readers) {
-        Map<Long, Long> reviewCounts = new HashMap<>();
-        Map<Long, Double> ratingCache = buildRatingCache(books, reviewCounts);
-        Map<Long, User> authorCache = withNickname ? buildAuthorCache(books) : Map.of();
-        Map<Long, String> parentTitles = buildParentTitles(books);
-        return books.stream()
-                // Map.of().get(null) 은 NPE — 작가 없는 책(관리자 직접 등록)이 하나라도 있으면 목록 전체가 500 이 됐다
-                .map(b -> buildSummary(b,
-                        b.getPublishedBy() == null ? null : authorCache.get(b.getPublishedBy()),
-                        ratingCache.get(b.getId()),
-                        b.getParentBookId() == null ? null : parentTitles.get(b.getParentBookId()),
-                        reviewCounts.getOrDefault(b.getId(), 0L),
-                        readers == null ? null : readers.getOrDefault(b.getId(), new long[2])))
-                .collect(Collectors.toList());
-    }
-
-    /** 이어 쓴 책들의 앞 편 제목 (공개·완성된 앞 편만) — 목록에서 "○○ 다음 이야기" 로 보여 준다 */
-    private Map<Long, String> buildParentTitles(List<Book> books) {
-        List<Long> parentIds = books.stream()
-                .map(Book::getParentBookId)
-                .filter(id -> id != null)
-                .distinct()
-                .collect(Collectors.toList());
-        Map<Long, String> map = new HashMap<>();
-        if (parentIds.isEmpty()) return map;
-        bookRepository.findListedTitles(parentIds, BookStatus.DONE)
-                .forEach(row -> map.put((Long) row[0], (String) row[1]));
-        return map;
-    }
-
-    private Map<Long, User> buildAuthorCache(List<Book> books) {
-        List<Long> userIds = books.stream()
-                .map(Book::getPublishedBy)
-                .filter(id -> id != null)
-                .distinct()
-                .collect(Collectors.toList());
-        return userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
-    }
-
-    /** @param reviewCounts 책별 리뷰 수를 함께 담아 준다 */
-    private Map<Long, Double> buildRatingCache(List<Book> books, Map<Long, Long> reviewCounts) {
-        List<Long> bookIds = books.stream().map(Book::getId).collect(Collectors.toList());
-        Map<Long, Double> map = new HashMap<>();
-        if (bookIds.isEmpty()) return map;
-        reviewRepository.findAverageRatingsByBookIds(bookIds)
-                .forEach(row -> {
-                    map.put((Long) row[0], (Double) row[1]);
-                    if (row.length > 2 && row[2] != null) reviewCounts.put((Long) row[0], ((Number) row[2]).longValue());
-                });
-        return map;
-    }
-
-    private String statusName(Book book) {
-        return book.getStatus() != null ? book.getStatus().name() : BookStatus.DONE.name();
-    }
-
-    private BookSummaryResponse buildSummary(Book book, User author, Double avgRating, String parentTitle,
-                                             Long reviewCount, long[] readers) {
-        return BookSummaryResponse.builder()
-                .reviewCount(reviewCount)
-                .readerCount(readers == null ? null : readers[0])
-                .finishedCount(readers == null ? null : readers[1])
-                .id(book.getId())
-                .title(book.getTitle())
-                .author(book.getAuthor())
-                .isbn(book.getIsbn())
-                .coverImageUrl(book.getCoverImageUrl())
-                .publishedDate(book.getPublishedDate() != null
-                        ? book.getPublishedDate().toString() : null)
-                .price(book.getPrice())
-                .description(book.getDescription())
-                .isAiGenerated(book.isAiGenerated())
-                .genre(book.getGenre())
-                .tone(book.getTone())
-                .status(statusName(book))
-                .isPublic(book.isPublic())
-                .publishedBy(book.getPublishedBy())
-                .authorNickname(author == null ? null : (author.getNickname() != null ? author.getNickname() : ""))
-                .authorAvatar(author == null ? null : Avatar.orDefault(author.getAvatar()))
-                .averageRating(avgRating)
-                .viewCount(book.getViewCount())
-                .likeCount(book.getLikeCount())
-                .parentBookId(book.getParentBookId())
-                .parentTitle(parentTitle)
-                .build();
     }
 
     private BookResponse buildResponse(Book book, Double avgRating) {
@@ -699,7 +622,7 @@ public class BookService {
                 .isAiGenerated(book.isAiGenerated())
                 .genre(book.getGenre())
                 .tone(book.getTone())
-                .status(statusName(book))
+                .status(BookSummaryAssembler.statusName(book))
                 .isPublic(book.isPublic())
                 .publishedBy(book.getPublishedBy())
                 .averageRating(avgRating)

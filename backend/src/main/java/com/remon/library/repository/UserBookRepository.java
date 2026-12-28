@@ -14,6 +14,8 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 
     boolean existsByUserIdAndBookId(Long userId, Long bookId);
 
+    /** 내 서재 — 책 정보를 같은 쿼리로 읽는다 (줄마다 따로 읽지 않게) */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "book")
     List<UserBook> findByUserId(Long userId);
 
     List<UserBook> findByUserIdAndStatusIn(Long userId, Collection<ReadingStatus> statuses);

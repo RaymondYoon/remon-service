@@ -1,5 +1,15 @@
 import axiosInstance from "./axiosInstance";
 
+// 작가의 답글 쓰기·고치기 (이 책을 만든 사람만)
+export const replyToReview = async (bookId, reviewId, content) => {
+  return await axiosInstance.put(`/api/books/${bookId}/reviews/${reviewId}/reply`, { content });
+};
+
+// 작가의 답글 삭제
+export const deleteReviewReply = async (bookId, reviewId) => {
+  return await axiosInstance.delete(`/api/books/${bookId}/reviews/${reviewId}/reply`);
+};
+
 // 리뷰 목록 조회 (비로그인 가능)
 export const getReviews = async (bookId) => {
   return await axiosInstance.get(`/api/books/${bookId}/reviews`);

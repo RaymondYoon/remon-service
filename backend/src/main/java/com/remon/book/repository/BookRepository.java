@@ -3,7 +3,6 @@ package com.remon.book.repository;
 import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
 import org.springframework.data.domain.Limit;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -22,8 +21,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     // ── 공통 JPQL 조건 ─────────────────────────────────────────────────────
     // 목록 노출 대상: 공개된 책 중 수동 등록 책 또는 생성 완료(DONE)된 AI 책 — 신고가 쌓여 가려진 책은 뺀다
+    // 관리자가 정지한 계정의 책도 뺀다 (정지를 풀면 다시 보인다)
     String VISIBLE = "(b.isPublic = true AND b.reportHidden = false"
-            + " AND (b.isAiGenerated = false OR b.status = :doneStatus))";
+            + " AND (b.isAiGenerated = false OR b.status = :doneStatus)"
+            + " AND NOT EXISTS (SELECT 1 FROM User su WHERE su.id = b.publishedBy AND su.suspendedAt IS NOT NULL))";
     // 키워드 검색: 제목/작가/장르/키워드(description 에 "키워드: a, b" 로 들어 있다) — keyword 가 null 이면 조건 무시
     String KEYWORD_MATCH = """
             (:keyword IS NULL
@@ -45,17 +46,6 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     /** [id, title] — 목록에 보이는(공개·완성) 책만 */
     @Query("SELECT b.id, b.title FROM Book b WHERE b.id IN :ids AND " + VISIBLE)
     List<Object[]> findListedTitles(@Param("ids") Collection<Long> ids, @Param("doneStatus") BookStatus doneStatus);
-
-    @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD + " ORDER BY b.id DESC")
-    List<Book> findVisibleBooks(@Param("keyword") String keyword,
-                                @Param("doneStatus") BookStatus doneStatus,
-                                Limit limit);
-
-    @Query(value = "SELECT b FROM Book b" + VISIBLE_AND_KEYWORD,
-           countQuery = "SELECT COUNT(b) FROM Book b" + VISIBLE_AND_KEYWORD)
-    Page<Book> findVisibleBooksPage(@Param("keyword") String keyword,
-                                    @Param("doneStatus") BookStatus doneStatus,
-                                    Pageable pageable);
 
     @Query("SELECT b FROM Book b" + VISIBLE_AND_KEYWORD
             + " AND (:cursor IS NULL OR b.id < :cursor) ORDER BY b.id DESC")
@@ -93,8 +83,13 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b FROM Book b WHERE b.publishedBy = :userId AND b.isAiGenerated = true ORDER BY b.publishedDate DESC")
     List<Book> findMyGeneratedBooks(@Param("userId") Long userId, Limit limit);
 
-    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND b.reportHidden = false AND (b.isAiGenerated = false OR b.status = 'DONE') ORDER BY b.publishedDate DESC")
-    List<Book> findPublicBooks(Limit limit);
+    @Query("SELECT b FROM Book b WHERE " + VISIBLE + " ORDER BY b.publishedDate DESC, b.id DESC")
+    List<Book> findPublicBooks(@Param("doneStatus") BookStatus doneStatus, Limit limit);
+
+    /** 한 작가의 책 — 목록에 보이는 책만, 최신순 (작가 프로필) */
+    @Query("SELECT b FROM Book b WHERE b.publishedBy = :authorId AND " + VISIBLE + " ORDER BY b.id DESC")
+    List<Book> findVisibleByAuthor(@Param("authorId") Long authorId,
+                                   @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
     /** 내가 좋아요한 책 (최근에 누른 것부터) — 다른 사람 책은 목록에 보이는 것만, 내 책은 그대로 */
     @Query("SELECT b FROM Book b, BookLike l WHERE l.bookId = b.id AND l.userId = :userId"
@@ -114,9 +109,13 @@ public interface BookRepository extends JpaRepository<Book, Long> {
                                      @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
     /** 이 책을 이어 쓴 다음 편들 (공개·완성된 것만, 쓴 순서대로) */
-    @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND b.isPublic = true AND b.reportHidden = false"
-            + " AND b.status = :doneStatus ORDER BY b.id ASC")
+    @Query("SELECT b FROM Book b WHERE b.parentBookId = :parentId AND " + VISIBLE + " ORDER BY b.id ASC")
     List<Book> findSequels(@Param("parentId") Long parentId, @Param("doneStatus") BookStatus doneStatus, Limit limit);
+
+    /** 여러 책의 다음 편을 한 번에 (시리즈 모아 보기 — 한 단계씩 내려간다) */
+    @Query("SELECT b FROM Book b WHERE b.parentBookId IN :parentIds AND " + VISIBLE + " ORDER BY b.id ASC")
+    List<Book> findSequelsOf(@Param("parentIds") Collection<Long> parentIds,
+                             @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
     /** [앞 편 id, 다음 편 id, 다음 편을 쓴 사람] — 주어진 책들을 이어 쓴 완성된 다음 편 */
     @Query("SELECT b.parentBookId, b.id, b.publishedBy FROM Book b"
@@ -130,8 +129,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("UPDATE Book b SET b.parentBookId = null WHERE b.parentBookId = :parentId")
     int detachSequels(@Param("parentId") Long parentId);
 
-    @Query("SELECT b FROM Book b WHERE b.isPublic = true AND b.reportHidden = false AND (b.isAiGenerated = false OR b.status = 'DONE') AND b.publishedBy IN :userIds ORDER BY b.publishedDate DESC")
-    List<Book> findFeedBooks(@Param("userIds") List<Long> userIds, Limit limit);
+    @Query("SELECT b FROM Book b WHERE b.publishedBy IN :userIds AND " + VISIBLE
+            + " ORDER BY b.publishedDate DESC, b.id DESC")
+    List<Book> findFeedBooks(@Param("userIds") List<Long> userIds,
+                             @Param("doneStatus") BookStatus doneStatus, Limit limit);
 
     @Query("SELECT b FROM Book b WHERE b.status = :status AND b.coverImageUrl IS NULL")
     List<Book> findByStatusAndNoCover(@Param("status") BookStatus status);

@@ -34,11 +34,6 @@ public class LibraryController {
         return libraryService.getMyLibrary(authentication.getName());
     }
 
-    @GetMapping("/my-book-ids")
-    public List<Long> getMyBookIds(Authentication authentication) {
-        return libraryService.getMyBookIds(authentication.getName());
-    }
-
     @GetMapping("/my-reading-book-ids")
     public List<Long> getMyReadingBookIds(Authentication authentication) {
         return libraryService.getMyReadingBookIds(authentication.getName());

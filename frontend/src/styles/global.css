@@ -102,6 +102,12 @@ button:not(:disabled):active,
   margin-bottom: var(--space-6);
 }
 
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .eyebrow {
   display: inline-flex;
   align-items: center;
