@@ -63,7 +63,7 @@ export const getAdminAudit = async () => {
   return await axiosInstance.get("/api/admin/audit");
 };
 
-/** 관리자: AI 사용량 { gemini, openai } — 각각 { today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt } */
+/** 관리자: AI 사용량 { gemini, openai } — 각각 { today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt, cost(OpenAI 만: { perCallUsd, monthUsd, creditUsd, creditAsOf, remainingUsd }) } */
 export const getAdminAiUsage = async () => {
   return await axiosInstance.get("/api/admin/ai-usage");
 };

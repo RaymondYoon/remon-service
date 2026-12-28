@@ -109,7 +109,7 @@ const AdminDashboard = () => {
           {aiUsage && (
             <section className="ad-audit">
               <h2 className="ad-audit-title">AI 사용량</h2>
-              <p className="ad-sub">서버가 부른 횟수와 쓴 토큰이에요. 남은 크레딧은 각 회사 화면에서만 볼 수 있어요.</p>
+              <p className="ad-sub">서버가 부른 횟수와 쓴 토큰이에요. 남은 양과 금액은 서버 설정에 넣은 한도·잔액으로 어림한 값이라, 정확한 숫자는 각 회사 화면에서 확인해 주세요.</p>
               <div className="ad-ai-grid">
                 {AI_PROVIDERS.map(({ key, icon: Icon, name, unit, todayLabel, href, site }) => {
                   const usage = aiUsage[key];
@@ -121,6 +121,13 @@ const AdminDashboard = () => {
                       <span className="ad-num">{formatCount(usage.today.calls)}<span className="ad-unit">{todayLabel}</span></span>
                       {left !== null && (
                         <span className="ad-sub">오늘 남은 호출 약 {formatCount(left)} / {formatCount(usage.dailyLimit)}</span>
+                      )}
+                      {usage.cost && (
+                        <span className="ad-sub">
+                          이번 달 약 ${usage.cost.monthUsd.toFixed(2)} (장당 ${usage.cost.perCallUsd})
+                          {usage.cost.remainingUsd != null &&
+                            ` · 남은 크레딧 약 $${usage.cost.remainingUsd.toFixed(2)} (${usage.cost.creditAsOf} 잔액 $${usage.cost.creditUsd} 기준)`}
+                        </span>
                       )}
                       <dl className="ad-ai-rows">
                         <div><dt>오늘</dt><dd>{usageLine(usage.today, unit)}</dd></div>

@@ -38,17 +38,26 @@ public class AiUsageService {
     private final Clock businessClock;
     private final TransactionTemplate newTransaction;
     private final long geminiDailyLimit;
+    private final double openAiCostPerImage;
+    private final double openAiCredit;
+    private final LocalDate openAiCreditAsOf;
 
     public AiUsageService(AiUsageDailyRepository repository, BusinessTime businessTime, Clock clock,
                           PlatformTransactionManager transactionManager,
                           @Value("${app.business-zone:Asia/Seoul}") String businessZone,
-                          @Value("${ai.usage.gemini-daily-limit:0}") long geminiDailyLimit) {
+                          @Value("${ai.usage.gemini-daily-limit:0}") long geminiDailyLimit,
+                          @Value("${ai.usage.openai-cost-per-image-usd:0.011}") double openAiCostPerImage,
+                          @Value("${ai.usage.openai-credit-usd:0}") double openAiCredit,
+                          @Value("${ai.usage.openai-credit-as-of:}") String openAiCreditAsOf) {
         this.repository = repository;
         this.businessTime = businessTime;
         this.businessClock = clock.withZone(ZoneId.of(businessZone));
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.geminiDailyLimit = Math.max(0, geminiDailyLimit);
+        this.openAiCostPerImage = Math.max(0, openAiCostPerImage);
+        this.openAiCredit = Math.max(0, openAiCredit);
+        this.openAiCreditAsOf = parseDate(openAiCreditAsOf);
     }
 
     /** 호출 한 번 성공 — 토큰 수를 모르면 0 */
@@ -114,6 +123,32 @@ public class AiUsageService {
         return body;
     }
 
+    /** "2026-12-28" 형식이 아니면 없는 것으로 본다 (설정 실수로 서버가 뜨지 못하면 안 된다) */
+    private static LocalDate parseDate(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return LocalDate.parse(value.strip());
+        } catch (Exception e) {
+            log.warn("ai.usage.openai-credit-as-of 값을 날짜로 읽지 못했습니다 (예: 2026-12-28)");
+            return null;
+        }
+    }
+
+    /** 표지 한 장 값으로 어림한 OpenAI 지출 — 잔액과 그 잔액을 확인한 날이 설정돼 있으면 남은 크레딧도 */
+    private AiUsageResponse.Cost openAiCost(AiUsageResponse.Period month) {
+        double monthUsd = cents((month.calls() - month.failures()) * openAiCostPerImage);
+        if (openAiCredit <= 0 || openAiCreditAsOf == null) {
+            return new AiUsageResponse.Cost(openAiCostPerImage, monthUsd, null, null, null);
+        }
+        double spent = repository.countSucceededSince(OPENAI, openAiCreditAsOf) * openAiCostPerImage;
+        return new AiUsageResponse.Cost(openAiCostPerImage, monthUsd, openAiCredit, openAiCreditAsOf.toString(),
+                cents(Math.max(0, openAiCredit - spent)));
+    }
+
+    private static double cents(double usd) {
+        return Math.round(usd * 100) / 100.0;
+    }
+
     /** 오늘 / 최근 7일 / 이번 달 합계와 가장 최근 오류 */
     public AiUsageResponse summary() {
         LocalDate today = businessTime.today();
@@ -141,6 +176,7 @@ public class AiUsageService {
                 .findFirstByProviderAndLastErrorAtIsNotNullOrderByLastErrorAtDesc(name).orElse(null);
         return new AiUsageResponse.Provider(day, week, month, dailyLimit,
                 lastFailed == null ? null : lastFailed.getLastError(),
-                lastFailed == null ? null : lastFailed.getLastErrorAt().format(TIME_FORMAT));
+                lastFailed == null ? null : lastFailed.getLastErrorAt().format(TIME_FORMAT),
+                OPENAI.equals(name) ? openAiCost(month) : null);
     }
 }

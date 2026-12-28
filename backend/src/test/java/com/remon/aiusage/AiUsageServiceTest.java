@@ -48,6 +48,10 @@ class AiUsageServiceTest {
         assertThat(summary.gemini().lastErrorAt()).isNotBlank();
         assertThat(summary.openai().today()).isEqualTo(new AiUsageResponse.Period(1, 0, 0, 0));
         assertThat(summary.openai().lastError()).isNull();
+        // 표지 한 장 0.011달러 — 이번 달 0.01달러, 잔액 5달러에서 뺀 4.99달러
+        assertThat(summary.gemini().cost()).isNull();
+        assertThat(summary.openai().cost())
+                .isEqualTo(new AiUsageResponse.Cost(0.011, 0.01, 5.0, "2020-01-01", 4.99));
     }
 
     @Test

@@ -17,6 +17,7 @@
   - `GET /api/admin/ai-usage` — 오늘 / 최근 7일 / 이번 달 합계와 가장 최근 오류 한 줄(예: `429 RESOURCE_EXHAUSTED`, `429 insufficient_quota`)
   - 남은 크레딧은 두 회사 모두 서버의 키로는 알 수 없다. Gemini 는 `GEMINI_DAILY_LIMIT` 에 요금제의 하루 호출 한도를 넣으면 "오늘 남은 호출"을 대략 보여 준다
   - 기록은 따로 떼어 낸 트랜잭션에서 하고 실패해도 책 생성에 영향을 주지 않는다. dev 의 가짜 생성기는 기록하지 않는다
+  - OpenAI 는 표지 한 장 값(`OPENAI_COST_PER_IMAGE_USD`, 기본 0.011달러)으로 이번 달 쓴 돈을 어림하고, `OPENAI_CREDIT_USD`·`OPENAI_CREDIT_AS_OF`(잔액과 확인한 날)를 넣으면 남은 크레딧도 보여 준다
 - 테스트: 백엔드 225개
 
 ## 2026-12-28 — 체험 계정 · 소리로 듣기 · README 화면 추가

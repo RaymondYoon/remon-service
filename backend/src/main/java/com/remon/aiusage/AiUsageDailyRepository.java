@@ -30,6 +30,12 @@ public interface AiUsageDailyRepository extends JpaRepository<AiUsageDaily, Long
 
     List<AiUsageDaily> findByUsageDateGreaterThanEqual(LocalDate since);
 
+    /** since 부터 성공한 호출 수 */
+    @Query("""
+            SELECT COALESCE(SUM(u.calls - u.failures), 0) FROM AiUsageDaily u
+            WHERE u.provider = :provider AND u.usageDate >= :since""")
+    long countSucceededSince(@Param("provider") String provider, @Param("since") LocalDate since);
+
     /** 가장 최근에 오류가 난 날 */
     Optional<AiUsageDaily> findFirstByProviderAndLastErrorAtIsNotNullOrderByLastErrorAtDesc(String provider);
 }

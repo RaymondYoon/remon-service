@@ -216,7 +216,7 @@ com.remon/
 | GET | `/api/admin/users` | 가입자 목록 `?keyword=`(이메일·닉네임) — 최근 가입한 사람부터 200명 `[{ id, email, nickname, avatar, provider, role, joinedAt, bookCount }]` | 필요 (ADMIN) |
 | POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지한 계정의 책은 목록에서 빠진다(`BookRepository.VISIBLE` — 상세 주소로는 열림, 해제하면 다시 보임). 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
-| GET | `/api/admin/ai-usage` | AI 사용량 `{ gemini, openai }` — 각각 `{ today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt }`. "오늘"은 서비스 시간대 날짜, month 는 이번 달 1일부터 | 필요 (ADMIN) |
+| GET | `/api/admin/ai-usage` | AI 사용량 `{ gemini, openai }` — 각각 `{ today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt, cost }`(`cost` 는 OpenAI 만 — `{ perCallUsd, monthUsd, creditUsd, creditAsOf, remainingUsd }`, 성공한 호출 수 × 장당 값으로 어림). "오늘"은 서비스 시간대 날짜, month 는 이번 달 1일부터 | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
@@ -339,6 +339,7 @@ Authorization: Bearer <token>
 | `GEMINI_MODEL` | 본문 모델 ID (기본 `gemini-3.5-flash-lite`) | 선택 |
 | `GEMINI_PARTS` / `GEMINI_LENGTH_BEFORE_ENDING` | 나누어 쓰는 횟수(기본 3, 1 = 한 번에) / 결말 전 최소 분량(기본 4000) | 선택 |
 | `GEMINI_DAILY_LIMIT` | Gemini 요금제의 하루 호출 한도 — 넣으면 관리자 화면에 "오늘 남은 호출"을 보여 준다 (기본 0 = 쓴 양만). `ai.usage.gemini-daily-limit` | 선택 |
+| `OPENAI_COST_PER_IMAGE_USD` / `OPENAI_CREDIT_USD` / `OPENAI_CREDIT_AS_OF` | 표지 한 장 값(기본 0.011) / Billing 화면의 크레딧 잔액 / 그 잔액을 확인한 날(`2026-12-28`) — 잔액과 날짜를 둘 다 넣으면 관리자 화면에 남은 크레딧을 보여 준다. 잔액을 충전하면 두 값을 새로 넣는다 | 선택 |
 | `OPENAI_API_KEY` | OpenAI API 키 (표지 이미지) | Railway 환경변수 |
 | `OPENAI_IMAGE_MODEL` | 표지 이미지 모델 ID (기본 `gpt-image-2.5-sunburst`) — OpenAI 가 모델을 종료하면 이 값만 바꾸면 된다 | 선택 |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | Railway 환경변수 |
