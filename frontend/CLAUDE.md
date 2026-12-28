@@ -193,7 +193,7 @@ src/
 
 ## 책 뷰어 (ReadPage)
 - 구조: `ReadPage.jsx`(화면·저장) + `hooks/usePagination.js`(크기·분할·현재 페이지) + `utils/paginateContent.js`(분할 알고리즘)
-- `usePortrait={dim.isMobile}` — 모바일(≤640px) 단일 페이지, 데스크톱 두 페이지 (≥1400px 화면은 책 너비 최대 950px)
+- `usePortrait={dim.isMobile}` — 모바일(≤640px) 단일 페이지, 데스크톱 두 페이지. 쪽 크기는 `getPageDimensions` 가 종이책 비율(가로:세로 0.68~0.72)로 맞춘다 — 세로에 맞춰 가로를 정하고(쪽 가로 최대 640px), 가로가 막히면 세로를 줄인다. 화면이 낮으면(쪽 높이 500px) 가로 400px 까지는 쓴다
 - 페이지 분할: 화면 밖 측정용 프레임(`PageMeasureFrame`)의 실제 본문 칸 높이 기준 — 문단 → 문장 → 글자(이진 탐색) 순으로 쪼개 빈 공간 최소화
 - 창 크기 변경 시 300ms 디바운스 후 재분할, 읽던 위치는 진행률 기준으로 유지
 - 시작 페이지: 라우터 state `lastReadPage` → localStorage(`remon_page_{email}_{bookId}`) → 0

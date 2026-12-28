@@ -3,6 +3,12 @@ import { buildPagesByContentBox } from "../utils/paginateContent";
 
 const VERTICAL_CHROME = 230; // 헤더+진행바+네비+패딩 합산 + 15px 여유 버퍼
 const MIN_PAGE_HEIGHT = 500;
+// 쪽의 가로:세로 — 종이책(신국판 0.68 안팎)처럼 보이게 이 사이로 맞춘다. 화면이 세로로 길다고 쪽만 길어지면 수첩처럼 보인다
+const PAGE_RATIO = 0.72;      // 세로에 맞춰 가로를 정할 때
+const MIN_PAGE_RATIO = 0.68;  // 가로가 막혔을 때 세로를 줄이는 기준
+const MAX_PAGE_WIDTH = 640;   // 한 줄이 너무 길어지지 않게 (16px 글자로 34자쯤)
+const MIN_PAGE_WIDTH = 260;
+const COMFORT_PAGE_WIDTH = 400; // 화면이 낮아도 가로는 여기까지 쓴다 (낮은 노트북에서 한 쪽에 글이 너무 적어지지 않게)
 const READ_FONT = '16px "Noto Serif KR"'; // ReadPage.css 의 본문 글꼴 — 로드 전에 재면 분할이 어긋난다
 const FONT_WAIT_MS = 2000;
 
@@ -23,11 +29,12 @@ function getPageDimensions() {
     return { width: w, height: h, isMobile: true };
   }
   const maxH = Math.max(vh - VERTICAL_CHROME, MIN_PAGE_HEIGHT);
-  // 1400px 이상 대형 화면: 책 전체 너비를 화면의 58% (최대 950px)로 확장
-  const pageWidth = vw >= 1400
-    ? Math.floor(Math.min(vw * 0.58, 950) / 2)
-    : Math.max(260, Math.min(400, Math.floor((vw - 48) / 2)));
-  return { width: pageWidth, height: maxH, isMobile: false };
+  // 세로에 맞는 책 비율로 가로를 정하고, 화면 폭·줄 길이 때문에 가로가 막히면 세로를 줄여 비율을 지킨다
+  const availableWidth = Math.floor((vw - 48) / 2);
+  const wanted = Math.max(COMFORT_PAGE_WIDTH, Math.round(maxH * PAGE_RATIO));
+  const pageWidth = Math.max(MIN_PAGE_WIDTH, Math.min(availableWidth, MAX_PAGE_WIDTH, wanted));
+  const pageHeight = Math.max(MIN_PAGE_HEIGHT, Math.min(maxH, Math.round(pageWidth / MIN_PAGE_RATIO)));
+  return { width: pageWidth, height: pageHeight, isMobile: false };
 }
 
 function setRealVh() {
