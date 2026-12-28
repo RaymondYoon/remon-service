@@ -3,8 +3,9 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import HTMLFlipBook from "react-pageflip";
 import { getBookById, getSequels, getRecommendations, startReading, savePage, markAsDone } from "../api/bookApi";
 import { isLoggedIn, getUser } from "../utils/auth";
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff, X, BookOpen, Quote } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, Moon, Sun, CloudOff, X, BookOpen, Quote, Volume2, Square } from "lucide-react";
 import usePagination from "../hooks/usePagination";
+import useReadAloud from "../hooks/useReadAloud";
 import { useTheme } from "../hooks/useTheme";
 import EmptyState from "../components/ui/EmptyState";
 import BookRecommendations from "../components/book/BookRecommendations";
@@ -181,6 +182,18 @@ const ReadPage = () => {
     return () => window.removeEventListener("keydown", handleKey);
   }, [goNext, goPrev]);
 
+  // 소리로 듣기 — 지금 펼친 쪽을 읽고, 다 읽으면 다음 쪽으로 넘긴다 (훅은 아래의 이른 return 보다 앞에 둔다)
+  const spreadStart = dim.isMobile ? currentPage : currentPage - (currentPage % 2);
+  const visibleParagraphs = dim.isMobile
+    ? pages[currentPage] || []
+    : [...(pages[spreadStart] || []), ...(pages[spreadStart + 1] || [])];
+  const readAloud = useReadAloud({
+    paragraphs: visibleParagraphs,
+    pageKey: pagesReady ? spreadStart : -1,
+    isLastPage: currentPage >= pages.length - (dim.isMobile ? 1 : 2),
+    onPageEnd: goNext,
+  });
+
   if (loading) {
     return <EmptyState loading title="책을 펼치는 중..." />;
   }
@@ -236,10 +249,6 @@ const ReadPage = () => {
     sequels.length === 1
       ? navigate(`/book/${sequels[0].id}/read`, { state: { from } })
       : navigate(`/book/${id}`, { state: { from } });
-  // 문장 카드에 쓸 문단 — 지금 펼친 쪽 (두 쪽 보기는 왼쪽·오른쪽 모두)
-  const visibleParagraphs = dim.isMobile
-    ? pages[currentPage] || []
-    : [...(pages[currentPage - (currentPage % 2)] || []), ...(pages[currentPage - (currentPage % 2) + 1] || [])];
   // 헤더·진행바를 책 너비에 맞춘다 (데스크톱은 두 쪽 너비)
   const bookWidthStyle = !dim.isMobile ? { maxWidth: dim.width * 2 } : undefined;
 
@@ -284,6 +293,18 @@ const ReadPage = () => {
             <Plus size={14} />
           </button>
           <span className="read-tool-divider" aria-hidden="true" />
+          {readAloud.supported && (
+            <button
+              type="button"
+              className={`read-tool${readAloud.reading ? " read-tool--on" : ""}`}
+              onClick={readAloud.toggle}
+              aria-pressed={readAloud.reading}
+              aria-label={readAloud.reading ? "소리로 듣기 멈춤" : "소리로 듣기"}
+              title={readAloud.reading ? "소리로 듣기 멈춤" : "소리로 듣기"}
+            >
+              {readAloud.reading ? <Square size={12} fill="currentColor" /> : <Volume2 size={15} />}
+            </button>
+          )}
           <button
             type="button"
             className="read-tool"

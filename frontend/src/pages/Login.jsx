@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Eye } from "lucide-react";
+import useDemoLogin from "../hooks/useDemoLogin";
 import AuthLayout from "../components/auth/AuthLayout";
 import { loginUser, getEmailVerificationRequired } from "../api/userApi";
 import { saveAuth } from "../utils/auth";
@@ -21,6 +22,7 @@ function Login() {
   const [loading, setLoading] = useState(false);
   // 비밀번호 찾기는 메일을 보낼 수 있는 서버에서만 된다
   const [canReset, setCanReset] = useState(false);
+  const { enter: enterDemo, loading: demoLoading } = useDemoLogin();
 
   useEffect(() => {
     getEmailVerificationRequired()
@@ -98,6 +100,9 @@ function Login() {
 
       <button type="button" className="btn btn--lg btn--block kakao-btn" onClick={handleKakaoLogin}>
         <MessageCircle size={18} fill="currentColor" /> 카카오로 시작하기
+      </button>
+      <button type="button" className="btn btn--ghost btn--lg btn--block auth-demo" onClick={enterDemo} disabled={demoLoading}>
+        <Eye size={18} /> {demoLoading ? "들어가는 중..." : "가입 없이 둘러보기"}
       </button>
     </AuthLayout>
   );

@@ -27,6 +27,12 @@
 |---|---|---|
 | ![모바일 웹](docs/screenshots/web-mobile.png) | ![앱 집필 화면](docs/screenshots/app-writing.png) | ![앱 마이페이지](docs/screenshots/app-mypage.png) |
 
+| 시리즈 모아 보기 | 문장 카드 | 가입 없이 둘러보기 |
+|---|---|---|
+| ![시리즈 모아 보기](docs/screenshots/web-series.png) | ![문장 카드](docs/screenshots/web-quote.png) | ![로그인 — 체험 계정](docs/screenshots/web-login.png) |
+
+> 가입하지 않아도 로그인 화면의 **가입 없이 둘러보기**로 서재·피드·마이페이지까지 볼 수 있다 (체험 계정 — 둘러보기와 내 서재만 되고 책 만들기·리뷰 등은 막혀 있다).
+
 ---
 
 ## 무엇을 하는 서비스인가
@@ -51,7 +57,7 @@
 | Web | React 19, react-router-dom v7, axios, react-pageflip, fetch 스트림(SSE), CSS 변수(다크/라이트), 홈 화면 설치(PWA manifest) |
 | App | React Native 0.81 (Expo SDK 54), React Navigation v7, gesture-handler, AsyncStorage |
 | Infra | Railway(백엔드·MySQL·Redis), Vercel(웹), Docker Compose / H2 dev 프로파일(로컬), GitHub Actions(CI) |
-| Test | JUnit 5 + Mockito + H2 (218개), JaCoCo, Jest (49개) |
+| Test | JUnit 5 + Mockito + H2 (221개), JaCoCo, Jest (52개) |
 
 ---
 
@@ -306,8 +312,8 @@ API 주소는 `app/.env` 의 `EXPO_PUBLIC_API_URL` 로 바꾼다 (없으면 운�
 ## 테스트
 
 ```bash
-cd backend  && ./gradlew test                    # JUnit 218개 (H2, 외부 API 불필요) + JaCoCo 리포트
-cd frontend && npm test -- --watchAll=false      # Jest 49개 (인증 유틸, 페이지 분할, SSE 파서, 이야기 씨앗, 문장 카드, 리뷰·시리즈 컴포넌트)
+cd backend  && ./gradlew test                    # JUnit 221개 (H2, 외부 API 불필요) + JaCoCo 리포트
+cd frontend && npm test -- --watchAll=false      # Jest 52개 (인증 유틸, 페이지 분할, SSE 파서, 이야기 씨앗, 문장 카드, 소리로 듣기, 리뷰·시리즈 컴포넌트)
 ```
 
 - 백엔드는 생성 파이프라인의 상태 전이, 환불 멱등성, 레몬 동시 차감·시간대, 스트리밍 파싱(로컬 HTTP 서버로 Gemini 흉내), 분량 보강, 도메인 서비스 규칙, 보안 설정을 검증한다.

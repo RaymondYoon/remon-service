@@ -60,7 +60,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지), 마지막 쪽에서 "다음 편 읽기" 또는 "다음에 읽을 책"(추천 3권 창), 도구 모음의 따옴표 버튼으로 문장 카드
 /series/:id      → SeriesPage.jsx      시리즈 모아 보기 — 모든 편을 편수별로(갈래 표시), 내 서재 상태·"이어서 읽기" (CSS `sr-`)
-/login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼
+/login           → Login.jsx           이메일 로그인 + 카카오 로그인 버튼 + "가입 없이 둘러보기"(체험 계정)
 /signup          → Signup.jsx          회원가입
 /forgot-password → ForgotPassword.jsx  비밀번호 찾기 — 이메일 → 인증번호 + 새 비밀번호 (로그인 화면의 링크는 메일 설정이 있을 때만 보임)
 /library         → MyLibrary.jsx       내 서재 + "좋아요" 탭(좋아요한 책) (ProtectedRoute)
@@ -112,6 +112,8 @@ src/
 ├── hooks/
 │   ├── useInfiniteBooks.js — 무한 스크롤 페이지네이션 (params에 sort 포함 — 변경 시 자동 초기화·재조회)
 │   ├── usePagination.js    — 책 뷰어 화면 크기·페이지 분할·현재 페이지 상태 (글자 크기 바뀌면 재분할)
+│   ├── useDemoLogin.js     — 체험 계정으로 들어가기 (로그인 화면·홈). 체험 계정인지는 `utils/auth` 의 `isDemo()`, 막힌 기능(403 `DEMO_RESTRICTED`)은 `axiosInstance` 가 토스트로 알린다
+│   ├── useReadAloud.js     — 소리로 듣기 (읽기 화면 — Web Speech 로 펼친 쪽을 문장 단위로 읽고, 다 읽으면 다음 쪽으로)
 │   ├── useInstallApp.js    — "앱으로 설치" 버튼 표시 여부·동작 (상단 메뉴·홈·마이페이지 공용)
 │   ├── useCurrentUser.js   — 로그인 사용자 정보(localStorage) 상태 — `updateStoredUser` 로 바꾸면 헤더 등에 바로 반영
 │   ├── useTheme.js         — `ThemeProvider` + `useTheme()` (data-theme + localStorage, 헤더·뷰어가 같은 상태 공유)

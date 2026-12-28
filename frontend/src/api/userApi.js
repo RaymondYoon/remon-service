@@ -20,6 +20,9 @@ export const updateAvatar = async (avatar) => {
   return await axiosInstance.patch("/api/users/me/avatar", { avatar });
 };
 
+// 체험 계정으로 들어가기 (가입 없이 둘러보기) — 리프레시 토큰 없이 액세스 토큰만 온다
+export const demoLogin = async () => axiosInstance.post("/api/auth/demo");
+
 export const getMe = async () => {
   return await axiosInstance.get("/api/users/me");
 };

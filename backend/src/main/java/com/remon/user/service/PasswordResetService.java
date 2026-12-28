@@ -32,6 +32,8 @@ public class PasswordResetService {
             log.info("비밀번호 찾기 요청 - 가입되지 않은 이메일: {}", MaskingUtil.maskEmail(email));
             return;
         }
+        // 체험 계정은 주인이 없는 주소라 메일을 보내지 않는다
+        if (user.getRole() == com.remon.user.entity.Role.DEMO) return;
         // 다시 받기 대기 시간 안이면 조용히 넘어간다 (화면은 똑같이 "보냈어요")
         emailVerificationService.sendPasswordResetCode(email, isPasswordless(user));
     }

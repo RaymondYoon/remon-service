@@ -294,6 +294,26 @@
 }
 
 /* 이어 쓰기에서 바꿀 수 없는 값 (앞 편 그대로) */
+/* 체험 계정 안내 */
+.gen-demo-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+}
+
+.gen-demo-note p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
 .gen-locked {
   padding: var(--space-4);
   margin-bottom: var(--space-5);

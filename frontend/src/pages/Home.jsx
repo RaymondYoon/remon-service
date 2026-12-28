@@ -16,6 +16,7 @@ import { getMyReadingBookIds, getBooksCursor, getMyLibrary, getTrendingBooks } f
 import { getLemonInfo } from "../api/userApi";
 import { GENRES } from "../components/generate/generateOptions";
 import { isLoggedIn } from "../utils/auth";
+import useDemoLogin from "../hooks/useDemoLogin";
 import { formatCount } from "../utils/format";
 import "./Home.css";
 
@@ -93,6 +94,7 @@ const Home = () => {
   const location = useLocation();
   const { showInstall, install } = useInstallApp();
   const loggedIn = isLoggedIn();
+  const { enter: enterDemo, loading: demoLoading } = useDemoLogin();
   // 책 상세의 키워드를 누르면 /?q=키워드 로 온다
   const initialQuery = useMemo(() => new URLSearchParams(location.search).get("q")?.trim() || "", [location.search]);
   const [query, setQuery] = useState(initialQuery);
@@ -226,6 +228,11 @@ const Home = () => {
             <Link to="/explore" className="btn btn--ghost btn--lg">
               둘러보기 <ArrowRight size={18} />
             </Link>
+            {!loggedIn && (
+              <button type="button" className="btn btn--ghost btn--lg" onClick={enterDemo} disabled={demoLoading}>
+                <Eye size={18} /> 가입 없이 체험하기
+              </button>
+            )}
             {showInstall && (
               <button type="button" className="btn btn--ghost btn--lg" onClick={install}>
                 <Download size={18} /> 앱으로 설치

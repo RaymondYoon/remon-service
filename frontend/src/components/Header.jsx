@@ -4,7 +4,7 @@ import {
   Bell, Moon, Sun, Sparkles, User, LogIn, House, Compass, Rss, Library, BookOpen,
   MessageSquareText, UserPlus, BookCheck, Heart, Download,
 } from "lucide-react";
-import { isLoggedIn } from "../utils/auth";
+import { isLoggedIn, isDemo } from "../utils/auth";
 import useCurrentUser from "../hooks/useCurrentUser";
 import Avatar from "./Avatar";
 import { getLemonInfo } from "../api/userApi";
@@ -114,6 +114,7 @@ const Header = () => {
   const notiRef = useRef(null);
   const currentUser = useCurrentUser();
   const user = loggedIn ? currentUser : null;
+  const demo = loggedIn && isDemo();
 
   // navigation마다 로그인 상태 재계산 (navigate 후 stale 방지)
   useEffect(() => {
@@ -300,9 +301,15 @@ const Header = () => {
 
             {loggedIn ? (
               <>
-                <Link to="/generate" className="btn btn--primary btn--sm header-create" onClick={handleGenerateClick}>
-                  <Sparkles size={16} /> 책 만들기
-                </Link>
+                {demo ? (
+                  <Link to="/signup" className="btn btn--primary btn--sm header-create" title="체험 계정으로 둘러보는 중이에요">
+                    체험 중 · 가입하기
+                  </Link>
+                ) : (
+                  <Link to="/generate" className="btn btn--primary btn--sm header-create" onClick={handleGenerateClick}>
+                    <Sparkles size={16} /> 책 만들기
+                  </Link>
+                )}
                 <Link to="/mypage" className="header-avatar" aria-label="마이페이지">
                   <Avatar name={user?.avatar} />
                 </Link>

@@ -91,7 +91,7 @@ com.remon/
 
 | 테이블 | 주요 컬럼 | 비고 |
 |--------|-----------|------|
-| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다), suspended_at (V14 — 관리자가 정지한 시각, NULL = 정상) | email UNIQUE |
+| `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다), suspended_at (V14 — 관리자가 정지한 시각, NULL = 정상) | email UNIQUE. role: USER/ADMIN/DEMO(체험 계정 — V18 에서 컬럼을 VARCHAR 로 맞춤) |
 | `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
 | `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt, last_read_at (V14 — 마지막으로 읽은 시각) | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
@@ -124,6 +124,7 @@ com.remon/
 | POST | `/api/auth/password-reset` | `{ email, code, newPassword(8~72자) }` (204) — 인증번호가 맞으면 비밀번호를 바꾸고 그 계정의 리프레시 토큰을 모두 지운다 | 불필요 |
 | GET | `/api/auth/kakao` | 카카오 OAuth 시작 | 불필요 |
 | GET | `/api/auth/kakao/callback` | 카카오 OAuth 콜백 → 단기 코드 발급 후 redirect | 불필요 |
+| POST | `/api/auth/demo` | 체험 계정으로 들어가기 → accessToken 만(리프레시 토큰 없음, `demo.session-minutes` 기본 120분). `demo.enabled=false` 면 404 | 불필요 |
 | POST | `/api/auth/code-exchange` | 단기 코드(UUID) → accessToken + refreshToken 교환 | 불필요 |
 
 ### 유저 (`/api/users`)
@@ -236,6 +237,7 @@ com.remon/
 - **남용 방지** (`AuthAbuseGuard`, 서버 메모리): 로그인 실패 잠금, 같은 IP 가입 하루 `signup.max-per-ip-per-day`(기본 10, dev 1000)
 - **읽을 수 있는 책**: 책을 대상으로 하는 새 기능은 `Book.isReadableBy(userId)`(내 책이거나 완성된 공개 책)를 먼저 확인하고 아니면 `BookNotFoundException` — `OwnershipAccessTest` 에 한 줄 추가
 - **보안 헤더** (`SecurityConfig`): HSTS, `Referrer-Policy: no-referrer`, API 응답 CSP `default-src 'none'`(`/share/**`·Swagger 제외 — 스크립트가 필요)
+- **체험 계정** (`DemoAccountService`, `DemoRestrictionFilter`): 역할 `DEMO` 인 공용 계정 하나(`demo.email`, 비밀번호 없음)를 여럿이 함께 쓴다. 필터가 GET 과 `/api/library/**`·`/api/notifications/**`·로그아웃만 통과시키고 나머지는 403 `DEMO_RESTRICTED` — **체험 계정에 열어 줄 쓰기 API 는 이 필터의 목록에 추가**한다. 로그아웃은 `revokeAll` 을 하지 않는다(다른 체험 사용자가 끊기지 않게). 비밀번호 찾기 메일·완독률 집계에서 제외
 - 세션 정책: STATELESS
 - JWT secret: Base64 인코딩 적용
 - RefreshToken: DB 저장, 발급 시 deleteByEmail + flush 후 새로 save
@@ -345,6 +347,7 @@ Authorization: Bearer <token>
 | `FRONTEND_BASE_URL` | 공유 미리보기가 가리키는 웹 주소 (기본 `https://remon-service.vercel.app`) | 선택 |
 | `SWAGGER_ENABLED` | `true` 면 운영에서도 Swagger UI·API 문서를 연다 (기본 닫힘) | 선택 |
 | `ADMIN_EMAIL` | 관리자 이메일 (기본 `admin@remon.com`) | 선택 |
+| `DEMO_ENABLED` / `DEMO_SESSION_MINUTES` | 체험 계정 켜기(기본 true) / 체험 토큰 유효 시간(기본 120분) — `demo.enabled`, `demo.session-minutes` | 선택 |
 
 로컬 개발: `docker-compose.yml` + `.env` 파일 사용 (`application-local.properties`로 로컬 DB 설정 분리)
 

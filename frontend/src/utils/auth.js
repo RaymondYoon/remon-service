@@ -7,6 +7,9 @@ export const saveAuth = (data) => {
   const refreshToken = data.refreshToken;
   if (refreshToken) {
     localStorage.setItem("refreshToken", refreshToken);
+  } else {
+    // 체험 계정은 리프레시 토큰이 없다 — 앞서 로그인했던 계정의 것이 남아 있지 않게 지운다
+    localStorage.removeItem("refreshToken");
   }
   const user = {
     id: data.id || data.userId || null,
@@ -76,6 +79,17 @@ export const isAdmin = () => {
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
     return payload.role === "ADMIN";
+  } catch {
+    return false;
+  }
+};
+
+// ── 체험 계정 여부 (둘러보기만 되는 공용 계정) ────────────────────────────
+export const isDemo = () => {
+  const token = getToken();
+  if (!token) return false;
+  try {
+    return JSON.parse(atob(token.split(".")[1])).role === "DEMO";
   } catch {
     return false;
   }

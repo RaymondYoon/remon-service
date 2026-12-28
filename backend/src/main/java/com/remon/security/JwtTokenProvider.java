@@ -29,13 +29,18 @@ public class JwtTokenProvider {
 
     /** @param tokenVersion 발급 시점의 User.tokenVersion — 이후 값이 올라가면 이 토큰은 거절된다 (SessionGuard) */
     public String generateToken(String email, String role, int tokenVersion) {
+        return generateToken(email, role, tokenVersion, expiration);
+    }
+
+    /** 유효 시간을 직접 정해 발급한다 (체험 계정 — 리프레시 토큰 없이 조금 길게) */
+    public String generateToken(String email, String role, int tokenVersion, long expirationMillis) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
                 .claim("ver", tokenVersion)
                 .issuedAt(now)
-                .expiration(new Date(now.getTime() + expiration))
+                .expiration(new Date(now.getTime() + expirationMillis))
                 .signWith(key)
                 .compact();
     }

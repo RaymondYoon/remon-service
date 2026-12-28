@@ -1,6 +1,7 @@
 package com.remon.config;
 
 import com.remon.ratelimit.RateLimitFilter;
+import com.remon.security.DemoRestrictionFilter;
 import com.remon.security.JwtAuthenticationFilter;
 import com.remon.security.JwtTokenProvider;
 import com.remon.security.SessionGuard;
@@ -81,6 +82,8 @@ public class SecurityConfig {
                         // 가입용 이메일 인증번호 (인증 불필요)
                         .requestMatchers("/api/auth/email-code", "/api/auth/email-verification").permitAll()
                         .requestMatchers("/api/auth/password-reset", "/api/auth/password-reset/code").permitAll()
+                        // 체험 계정으로 들어가기 (가입 없이 둘러보기)
+                        .requestMatchers(HttpMethod.POST, "/api/auth/demo").permitAll()
                         // 공유 미리보기 (메신저 링크 미리보기 봇용 HTML)
                         .requestMatchers(HttpMethod.GET, "/share/**").permitAll()
                         // Actuator health check
@@ -119,7 +122,9 @@ public class SecurityConfig {
                 }))
                 .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, sessionGuard),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                // 체험 계정은 둘러보기만 (JWT 로 누구인지 정해진 뒤에 확인)
+                .addFilterAfter(new DemoRestrictionFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
     }

@@ -56,6 +56,12 @@ axiosInstance.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // 체험 계정에서 막힌 기능 — 어느 화면에서든 같은 안내를 띄운다
+    if (error.response?.status === 403 && error.response?.data?.code === "DEMO_RESTRICTED") {
+      window.dispatchEvent(new CustomEvent("api-network-error", { detail: error.response.data.error }));
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {

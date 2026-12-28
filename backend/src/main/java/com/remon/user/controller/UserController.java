@@ -132,6 +132,8 @@ public class UserController {
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(Authentication authentication) {
+        // 체험 계정은 여러 사람이 함께 쓴다 — 한 사람이 나간다고 다른 사람의 로그인을 끊지 않는다
+        if (com.remon.security.DemoRestrictionFilter.isDemo(authentication)) return;
         refreshTokenService.deleteByEmail(authentication.getName());
         // 이미 발급한 액세스 토큰도 바로 끊는다
         sessionGuard.revokeAll(authentication.getName());

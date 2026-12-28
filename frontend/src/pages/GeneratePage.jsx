@@ -5,7 +5,7 @@ import { getLemonInfo } from "../api/userApi";
 import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
 import { Sparkles, CornerDownRight, X, Eraser, Dices, Lock } from "lucide-react";
-import { getUser } from "../utils/auth";
+import { getUser, isDemo } from "../utils/auth";
 import LemonFall from "../components/LemonFall";
 import PageHeader from "../components/ui/PageHeader";
 import LemonPanel from "../components/generate/LemonPanel";
@@ -43,6 +43,7 @@ const GeneratePage = () => {
   const showToast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const sequelOf = searchParams.get("sequelOf");
+  const demo = isDemo(); // 체험 계정은 화면만 본다 (서버도 막는다)
   const isSequel = !!sequelOf; // 이어 쓰기: 장르·주인공·시점은 앞 편 그대로, 이번 편에 더할 것만 받는다
   const [parentBook, setParentBook] = useState(null);
 
@@ -281,6 +282,13 @@ const GeneratePage = () => {
       )}
 
       <div className="gen-layout">
+      {demo && (
+        <div className="gen-demo-note" role="note">
+          <p>체험 계정에서는 화면만 둘러볼 수 있어요. 가입하면 하루 2권씩 직접 만들 수 있어요.</p>
+          <Link to="/signup" className="btn btn--primary btn--sm">가입하고 만들기</Link>
+        </div>
+      )}
+
       <form id="generate-form" className="generate-form" onSubmit={handleSubmit}>
         {isSequel ? (
           <>
@@ -435,7 +443,7 @@ const GeneratePage = () => {
             type="submit"
             form="generate-form"
             className="btn btn--primary btn--lg btn--block gen-submit"
-            disabled={loading || lemonInfo.lemonCount <= 0 || (isSequel && !parentBook)}
+            disabled={demo || loading || lemonInfo.lemonCount <= 0 || (isSequel && !parentBook)}
           >
             <Sparkles size={18} />
             {loading ? "요청 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : isSequel ? "다음 이야기 만들기" : "이야기 만들기"}

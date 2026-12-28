@@ -4,6 +4,10 @@ import com.remon.exception.BusinessException;
 import com.remon.exception.ErrorCode;
 import com.remon.security.JwtTokenProvider;
 import com.remon.user.dto.AccessTokenResponse;
+import com.remon.user.dto.LoginResponse;
+import com.remon.user.entity.Avatar;
+import com.remon.user.service.DemoAccountService;
+import org.springframework.beans.factory.annotation.Value;
 import com.remon.user.dto.RefreshRequest;
 import com.remon.user.entity.RefreshToken;
 import com.remon.user.entity.User;
@@ -31,17 +35,41 @@ public class AuthController {
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
+    private final DemoAccountService demoAccountService;
+    private final long demoSessionMillis;
 
     public AuthController(RefreshTokenService refreshTokenService,
                           JwtTokenProvider jwtTokenProvider,
                           UserService userService,
                           EmailVerificationService emailVerificationService,
-                          PasswordResetService passwordResetService) {
+                          PasswordResetService passwordResetService,
+                          DemoAccountService demoAccountService,
+                          @Value("${demo.session-minutes:120}") long demoSessionMinutes) {
+        this.demoAccountService = demoAccountService;
+        this.demoSessionMillis = demoSessionMinutes * 60_000;
         this.passwordResetService = passwordResetService;
         this.refreshTokenService = refreshTokenService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.userService = userService;
         this.emailVerificationService = emailVerificationService;
+    }
+
+    /**
+     * 체험 계정으로 들어가기 — 가입 없이 로그인한 화면을 둘러본다.
+     * 여러 사람이 함께 쓰는 계정이라 리프레시 토큰을 주지 않고(서로의 로그인을 끊지 않게) 액세스 토큰만 조금 길게 준다.
+     */
+    @PostMapping("/demo")
+    public LoginResponse demo() {
+        User demo = demoAccountService.enter();
+        return LoginResponse.builder()
+                .id(demo.getId())
+                .email(demo.getEmail())
+                .nickname(demo.getNickname())
+                .avatar(Avatar.orDefault(demo.getAvatar()))
+                .role(demo.getRole().name())
+                .accessToken(jwtTokenProvider.generateToken(
+                        demo.getEmail(), demo.getRole().name(), demo.getTokenVersion(), demoSessionMillis))
+                .build();
     }
 
     /**
