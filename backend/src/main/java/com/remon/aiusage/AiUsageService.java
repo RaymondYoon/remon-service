@@ -2,6 +2,7 @@ package com.remon.aiusage;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.remon.alert.OpsAlertService;
 import com.remon.config.BusinessTime;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,6 +42,11 @@ public class AiUsageService {
     private final double openAiCostPerImage;
     private final double openAiCredit;
     private final LocalDate openAiCreditAsOf;
+    private final double openAiCreditAlert;
+    private final OpsAlertService alerts;
+
+    /** 하루 한도의 이만큼을 쓰면 알린다 */
+    private static final double GEMINI_LIMIT_ALERT_RATIO = 0.9;
 
     public AiUsageService(AiUsageDailyRepository repository, BusinessTime businessTime, Clock clock,
                           PlatformTransactionManager transactionManager,
@@ -48,7 +54,9 @@ public class AiUsageService {
                           @Value("${ai.usage.gemini-daily-limit:0}") long geminiDailyLimit,
                           @Value("${ai.usage.openai-cost-per-image-usd:0.011}") double openAiCostPerImage,
                           @Value("${ai.usage.openai-credit-usd:0}") double openAiCredit,
-                          @Value("${ai.usage.openai-credit-as-of:}") String openAiCreditAsOf) {
+                          @Value("${ai.usage.openai-credit-as-of:}") String openAiCreditAsOf,
+                          @Value("${ai.usage.openai-credit-alert-usd:0.5}") double openAiCreditAlert,
+                          OpsAlertService alerts) {
         this.repository = repository;
         this.businessTime = businessTime;
         this.businessClock = clock.withZone(ZoneId.of(businessZone));
@@ -58,18 +66,68 @@ public class AiUsageService {
         this.openAiCostPerImage = Math.max(0, openAiCostPerImage);
         this.openAiCredit = Math.max(0, openAiCredit);
         this.openAiCreditAsOf = parseDate(openAiCreditAsOf);
+        this.openAiCreditAlert = Math.max(0, openAiCreditAlert);
+        this.alerts = alerts;
     }
 
     /** 호출 한 번 성공 — 토큰 수를 모르면 0 */
     public void recordSuccess(String provider, long inputTokens, long outputTokens) {
+        AiCallTally.add(provider, false, inputTokens, outputTokens);
         write(provider, day -> repository.addSuccess(day, provider, Math.max(0, inputTokens), Math.max(0, outputTokens)));
+        warnIfRunningLow(provider);
     }
 
     /** 호출 한 번 실패 — 오류는 한 줄로 줄여 마지막 것만 남긴다 */
     public void recordFailure(String provider, Throwable error) {
+        AiCallTally.add(provider, true, 0, 0);
         String message = describe(error);
+        if (isQuotaError(error, message)) {
+            alerts.record(OpsAlertService.Kind.AI_QUOTA, label(provider) + ": " + message);
+        }
         LocalDateTime now = LocalDateTime.now(businessClock);
         write(provider, day -> repository.addFailure(day, provider, message, now));
+    }
+
+    /** 429(요청 한도·크레딧 소진)이거나 응답에 한도·결제 문제라고 적혀 있는 오류 */
+    static boolean isQuotaError(Throwable error, String message) {
+        if (error instanceof HttpStatusCodeException http && http.getStatusCode().value() == 429) return true;
+        String text = message == null ? "" : message.toLowerCase();
+        return text.contains("insufficient_quota") || text.contains("resource_exhausted") || text.contains("billing");
+    }
+
+    private static String label(String provider) {
+        return GEMINI.equals(provider) ? "Gemini" : "OpenAI";
+    }
+
+    /**
+     * 호출이 성공한 뒤 남은 양을 보고, 얼마 남지 않았으면 관리자에게 알린다 (같은 알림을 얼마나 자주 보낼지는 OpsAlertService 가 정한다).
+     * OpenAI: 남은 크레딧 추정이 ai.usage.openai-credit-alert-usd 아래 / Gemini: 오늘 호출이 하루 한도의 90% 이상.
+     */
+    private void warnIfRunningLow(String provider) {
+        try {
+            if (OPENAI.equals(provider) && openAiCreditAlert > 0 && openAiCredit > 0 && openAiCreditAsOf != null) {
+                double remaining = remainingCredit();
+                if (remaining < openAiCreditAlert) {
+                    long covers = openAiCostPerImage > 0 ? (long) Math.floor(remaining / openAiCostPerImage) : 0;
+                    alerts.record(OpsAlertService.Kind.LOW_CREDIT, "남은 크레딧 약 $" + String.format("%.2f", remaining)
+                            + " (표지 약 " + covers + "장) — 충전한 뒤 OPENAI_CREDIT_USD · OPENAI_CREDIT_AS_OF 를 새로 넣어 주세요.");
+                }
+            } else if (GEMINI.equals(provider) && geminiDailyLimit > 0) {
+                long calls = repository.findByUsageDateAndProvider(businessTime.today(), GEMINI)
+                        .map(AiUsageDaily::getCalls).orElse(0L);
+                if (calls >= geminiDailyLimit * GEMINI_LIMIT_ALERT_RATIO) {
+                    alerts.record(OpsAlertService.Kind.GEMINI_LIMIT_NEAR,
+                            "오늘 " + calls + "번 호출 / 하루 한도 " + geminiDailyLimit + "번");
+                }
+            }
+        } catch (Exception e) {
+            log.debug("AI 남은 양 확인 실패 - provider: {}, {}", provider, e.getMessage());
+        }
+    }
+
+    private double remainingCredit() {
+        double spent = repository.countSucceededSince(OPENAI, openAiCreditAsOf) * openAiCostPerImage;
+        return cents(Math.max(0, openAiCredit - spent));
     }
 
     private interface Update {
@@ -140,9 +198,8 @@ public class AiUsageService {
         if (openAiCredit <= 0 || openAiCreditAsOf == null) {
             return new AiUsageResponse.Cost(openAiCostPerImage, monthUsd, null, null, null);
         }
-        double spent = repository.countSucceededSince(OPENAI, openAiCreditAsOf) * openAiCostPerImage;
         return new AiUsageResponse.Cost(openAiCostPerImage, monthUsd, openAiCredit, openAiCreditAsOf.toString(),
-                cents(Math.max(0, openAiCredit - spent)));
+                remainingCredit());
     }
 
     private static double cents(double usd) {

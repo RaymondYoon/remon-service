@@ -42,6 +42,7 @@ class BookGenerationTaskTest {
     @Mock private Cache cache;
     @Mock private BookGenerationFailureService failureService;
     @Mock private com.remon.alert.OpsAlertService opsAlertService;
+    @Mock private com.remon.aiusage.BookGenerationLogService generationLogService;
 
     private BookGenerationTask bookGenerationTask;
 
@@ -62,7 +63,7 @@ class BookGenerationTaskTest {
                 bookRepository, textGenerator, coverImageGenerator, cloudinaryService,
                 notificationService, cacheManager, failureService, executor,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(), new GenerationProgressHub(),
-                opsAlertService);
+                opsAlertService, generationLogService);
     }
 
     private void givenTransitionsSucceed() {
@@ -88,6 +89,36 @@ class BookGenerationTaskTest {
 
         verify(notificationService).createBookNotification(
                 eq(parentAuthorId), eq(NotificationType.SEQUEL), eq("이어쓴이님이 '1편'의 다음 이야기를 썼어요."), eq(BOOK_ID));
+    }
+
+    @Test
+    @DisplayName("생성 기록: 본문 자동 점검에서 나온 문제(주인공 이름·조연 누락)를 함께 남긴다")
+    void run_생성_기록과_자동_점검() {
+        StoryPrompt named = new StoryPrompt(List.of("마왕성"), "판타지", List.of("HUMOROUS"), "HAPPY",
+                List.of("모루"), null, "1인칭", null, List.of("말하는 앵무새", "집사 고블린"));
+        givenTransitionsSucceed();
+        String content = "나는 빗자루를 들었다. 고블린이 한숨을 쉬었다.";
+        when(textGenerator.generate(eq(named), any())).thenReturn(new GeneratedStory("비망록", content));
+        when(bookRepository.saveGeneratedText(BOOK_ID, "비망록", content)).thenReturn(1);
+        when(bookRepository.findPublisherId(BOOK_ID)).thenReturn(Optional.empty());
+
+        bookGenerationTask.run(BOOK_ID, named);
+
+        verify(generationLogService).save(eq(BOOK_ID), eq("비망록"), eq("DONE"), any(), anyLong(), anyLong(),
+                eq(content.length()), eq(false),
+                eq(List.of("주인공 이름이 본문에 없음: 모루", "빠진 조연: 말하는 앵무새", "분량 부족: " + content.length() + "자")));
+    }
+
+    @Test
+    @DisplayName("생성 기록: 본문 생성이 실패해도 FAILED 로 남긴다")
+    void run_실패_기록() {
+        givenTransitionsSucceed();
+        when(textGenerator.generate(eq(PROMPT), any())).thenThrow(new RuntimeException("503"));
+
+        bookGenerationTask.run(BOOK_ID, PROMPT);
+
+        verify(generationLogService).save(eq(BOOK_ID), eq(null), eq("FAILED"), any(), anyLong(), eq(0L),
+                eq(0), eq(false), eq(List.of()));
     }
 
     @Test

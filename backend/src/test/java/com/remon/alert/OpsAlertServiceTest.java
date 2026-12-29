@@ -104,6 +104,29 @@ class OpsAlertServiceTest {
     }
 
     @Test
+    @DisplayName("한도·크레딧 알림은 한 건만 있어도 바로 보내고, 정해 둔 시간 동안 다시 보내지 않는다")
+    void immediateKinds() {
+        OpsAlertService alerts = service(ADMIN);
+
+        alerts.record(Kind.LOW_CREDIT, "남은 크레딧 약 $0.47");
+        alerts.record(Kind.LOW_CREDIT, "남은 크레딧 약 $0.46");
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(mailSender, times(1)).sendOpsAlert(eq(ADMIN), eq("[Remon] OpenAI 크레딧이 얼마 남지 않음"), html.capture());
+        assertThat(html.getValue()).contains("$0.47").doesNotContain("$0.46");
+
+        pass(Duration.ofHours(23));
+        alerts.record(Kind.LOW_CREDIT, "남은 크레딧 약 $0.40");
+        verify(mailSender, times(1)).sendOpsAlert(anyString(), contains("크레딧"), anyString());
+
+        pass(Duration.ofHours(2));
+        alerts.record(Kind.LOW_CREDIT, "남은 크레딧 약 $0.30");
+        verify(mailSender, times(2)).sendOpsAlert(anyString(), contains("크레딧"), anyString());
+
+        alerts.record(Kind.AI_QUOTA, "Gemini: 429 RESOURCE_EXHAUSTED");
+        verify(mailSender, times(1)).sendOpsAlert(anyString(), eq("[Remon] AI 한도 초과"), anyString());
+    }
+
+    @Test
     @DisplayName("보내지 못했으면 다음 실패 때 다시 시도한다")
     void retriesAfterSendFailure() {
         when(mailSender.sendOpsAlert(anyString(), anyString(), anyString())).thenReturn(false, true);

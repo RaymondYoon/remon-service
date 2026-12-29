@@ -1,9 +1,12 @@
 package com.remon.book.service;
 
+import com.remon.aiusage.AiCallTally;
+import com.remon.aiusage.BookGenerationLogService;
 import com.remon.alert.OpsAlertService;
 import com.remon.book.ai.CoverImageGenerator;
 import com.remon.book.ai.GeneratedStory;
 import com.remon.book.ai.StoryPrompt;
+import com.remon.book.ai.StoryQualityChecker;
 import com.remon.book.ai.StoryTextGenerator;
 import com.remon.book.entity.Book;
 import com.remon.book.entity.BookStatus;
@@ -43,6 +46,7 @@ public class BookGenerationTask {
     private final MeterRegistry meterRegistry;
     private final GenerationProgressHub progressHub;
     private final OpsAlertService opsAlertService;
+    private final BookGenerationLogService generationLogService;
 
     public BookGenerationTask(BookRepository bookRepository, StoryTextGenerator textGenerator,
                               CoverImageGenerator coverImageGenerator, CloudinaryService cloudinaryService,
@@ -50,7 +54,7 @@ public class BookGenerationTask {
                               BookGenerationFailureService failureService,
                               @Qualifier(AsyncConfig.BOOK_GENERATION_EXECUTOR) TaskExecutor executor,
                               MeterRegistry meterRegistry, GenerationProgressHub progressHub,
-                              OpsAlertService opsAlertService) {
+                              OpsAlertService opsAlertService, BookGenerationLogService generationLogService) {
         this.bookRepository      = bookRepository;
         this.textGenerator       = textGenerator;
         this.coverImageGenerator = coverImageGenerator;
@@ -62,6 +66,7 @@ public class BookGenerationTask {
         this.meterRegistry       = meterRegistry;
         this.progressHub         = progressHub;
         this.opsAlertService     = opsAlertService;
+        this.generationLogService = generationLogService;
     }
 
     /**
@@ -93,13 +98,24 @@ public class BookGenerationTask {
         }
         log.info("책 생성 시작 - bookId: {}, keywords: {}, genre: {}, tone: {}, ending: {}",
                 bookId, prompt.keywords(), prompt.genre(), prompt.tones(), prompt.ending());
+        // 이 책을 만드는 동안의 AI 호출 수·걸린 시간·본문 점검 결과를 남긴다 (관리자 화면 "최근 만든 책")
+        AiCallTally tally = AiCallTally.begin();
+        long startedAt = System.nanoTime();
+        long textMs = 0;
+        String title = null;
+        int contentLength = 0;
+        List<String> issues = List.of();
         try {
             Timer.Sample textTimer = Timer.start(meterRegistry);
             // 본문이 생성되는 대로 SSE 구독자에게 흘려보낸다 (GET /api/books/{id}/stream)
             GeneratedStory story = textGenerator.generate(prompt, progressHub.listenerFor(bookId));
             textTimer.stop(meterRegistry.timer("remon.book.generation.text"));
-            String title = story.title();
+            textMs = elapsedMs(startedAt);
+            title = story.title();
             String content = story.content();
+            contentLength = content != null ? content.length() : 0;
+            issues = StoryQualityChecker.check(prompt, content);
+            if (!issues.isEmpty()) log.warn("본문 자동 점검 - bookId: {}, 문제: {}", bookId, issues);
             if (bookRepository.saveGeneratedText(bookId, title, content) == 0) {
                 log.warn("텍스트 생성 후 상태가 바뀌어 결과를 버림 - bookId: {}", bookId);
                 progressHub.complete(bookId, GenerationProgressHub.EVENT_FAILED);
@@ -109,7 +125,10 @@ public class BookGenerationTask {
                     bookId, title != null ? title.length() : 0, content != null ? content.length() : 0);
 
             progressHub.step(bookId, GenerationProgressHub.STEP_IMAGE);
-            saveCoverImage(bookId, title, prompt.genre(), content);
+            long coverStartedAt = System.nanoTime();
+            boolean coverSaved = saveCoverImage(bookId, title, prompt.genre(), content);
+            generationLogService.save(bookId, title, BookGenerationLogService.DONE, tally, textMs,
+                    elapsedMs(coverStartedAt), contentLength, coverSaved, issues);
 
             // 이미지 처리 완료 후 DONE으로 변경 (그 사이 FAILED 처리됐다면 되살리지 않음)
             if (bookRepository.transitionStatus(bookId, List.of(BookStatus.GENERATING), BookStatus.DONE) == 0) {
@@ -134,7 +153,15 @@ public class BookGenerationTask {
                 log.error("실패 처리/환불 중 오류 - bookId: {}", bookId, refundError);
             }
             opsAlertService.record(OpsAlertService.Kind.GENERATION_FAILED, "책 " + bookId + ": " + e.getMessage());
+            generationLogService.save(bookId, title, BookGenerationLogService.FAILED, tally,
+                    textMs > 0 ? textMs : elapsedMs(startedAt), 0, contentLength, false, issues);
+        } finally {
+            AiCallTally.end();
         }
+    }
+
+    private static long elapsedMs(long startedAtNanos) {
+        return (System.nanoTime() - startedAtNanos) / 1_000_000;
     }
 
     /** 생성 결과 집계 — /actuator/metrics/remon.book.generation?tag=result:success 등으로 조회 */

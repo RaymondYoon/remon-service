@@ -54,6 +54,13 @@ class StoryPromptsTest {
         assertThat(StoryPrompts.lastPartPrompt("6~7", named)).contains("해피엔딩", "등장인물 확인");
         assertThat(StoryPrompts.withCast(StoryPrompts.EXTRA_PART_PROMPT, unnamed)).isEqualTo(StoryPrompts.EXTRA_PART_PROMPT);
         assertThat(StoryPrompts.lastPartPrompt("6~7", unnamed)).doesNotContain("등장인물 확인");
+
+        // 지금까지 쓴 본문에 없는 인물만 짚어 준다 (다 나왔으면 덧붙이지 않는다)
+        String name = named.protagonistNames().get(0);
+        assertThat(StoryPrompts.lastPartPrompt("6~7", named, "아무도 나오지 않는 글"))
+                .contains("지금까지 쓴 본문을 확인한 결과", "주인공 이름 " + name);
+        String everyone = name + " " + String.join(" ", named.characters());
+        assertThat(StoryPrompts.lastPartPrompt("6~7", named, everyone)).doesNotContain("지금까지 쓴 본문을 확인한 결과");
     }
 
     @Test

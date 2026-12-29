@@ -68,6 +68,11 @@ export const getAdminAiUsage = async () => {
   return await axiosInstance.get("/api/admin/ai-usage");
 };
 
+/** 관리자: 최근 만든 책 30권 [{ bookId, title, result(DONE/FAILED), geminiCalls, geminiFailures, openAiCalls, inputTokens, outputTokens, textSeconds, coverSeconds, contentLength, coverSaved, issues[], createdAt }] */
+export const getAdminGenerations = async () => {
+  return await axiosInstance.get("/api/admin/generations");
+};
+
 // 내 서재 조회 (인증 필요)
 export const getMyLibrary = async () => {
   return await axiosInstance.get("/api/library");

@@ -181,6 +181,35 @@ final class StoryPrompts {
      * 조연이 빠지는 일을 막는다. 사용자가 이름을 넣지 않았으면 아무것도 붙이지 않는다.
      */
     static String withCast(String prompt, StoryPrompt storyPrompt) {
+        return withCast(prompt, storyPrompt, null);
+    }
+
+    /**
+     * written = 지금까지 쓴 본문. 거기에 아직 한 번도 나오지 않은 인물이 있으면 이름을 짚어 알려 준다
+     * (모델에게 "확인해라"만 하면 빠뜨리는 일이 있어, 코드로 확인한 결과를 건넨다).
+     */
+    static String withCast(String prompt, StoryPrompt storyPrompt, String written) {
+        return withCastLine(prompt, storyPrompt) + notYetSeen(storyPrompt, written);
+    }
+
+    private static String notYetSeen(StoryPrompt storyPrompt, String written) {
+        if (written == null || written.isBlank()) return "";
+        List<String> names = StoryQualityChecker.missing(storyPrompt.protagonistNames(), written);
+        List<String> cast = StoryQualityChecker.missing(storyPrompt.characters(), written);
+        if (names.isEmpty() && cast.isEmpty()) return "";
+        StringBuilder line = new StringBuilder("\n- 지금까지 쓴 본문을 확인한 결과:");
+        if (!names.isEmpty()) {
+            line.append(" 주인공 이름 ").append(String.join(", ", names))
+                .append(" 이(가) 아직 한 번도 나오지 않았다 — 이번 부분에서 다른 인물이 이 이름으로 부르는 대사를 두 번 이상 넣을 것.");
+        }
+        if (!cast.isEmpty()) {
+            line.append(" 조연 ").append(String.join(", ", cast))
+                .append(" 이(가) 아직 한 번도 나오지 않았다 — 이번 부분에서 반드시 대사와 행동으로 등장시켜 사건에 끼어들게 할 것.");
+        }
+        return line.toString();
+    }
+
+    private static String withCastLine(String prompt, StoryPrompt storyPrompt) {
         List<String> names = present(storyPrompt.protagonistNames());
         List<String> cast = present(storyPrompt.characters());
         if (names.isEmpty() && cast.isEmpty()) return prompt;
@@ -211,6 +240,10 @@ final class StoryPrompts {
 
     /** 나누어 쓸 때 마지막 요청 — 앞선 대화에 이어 클라이맥스와 결말을 쓰게 한다 (scenes: "5~7" 또는 "6~7") */
     static String lastPartPrompt(String scenes, StoryPrompt storyPrompt) {
+        return lastPartPrompt(scenes, storyPrompt, null);
+    }
+
+    static String lastPartPrompt(String scenes, StoryPrompt storyPrompt, String written) {
         boolean withTwist = scenes.startsWith("5");
         return withCast("""
                 좋다. 이제 같은 소설의 마지막 부분인 장면 %s을 이어서 써라. 이번 응답 전체는 %s자 이상이 되게 할 것.
@@ -219,7 +252,7 @@ final class StoryPrompts {
                 - 마지막 장면: 결말 — %s. 앞에 나온 사물이나 대사나 버릇을 다시 꺼내 여운이 남게 마무리할 것
                 %s""".formatted(scenes, withTwist ? "3000" : "2000",
                 withTwist ? "- 장면 5: 앞에서 한 선택의 결과로 독자의 예상을 뒤집는 반전이 드러난다\n" : "",
-                endingDesc(storyPrompt.ending()), CONTINUE_RULES), storyPrompt);
+                endingDesc(storyPrompt.ending()), CONTINUE_RULES), storyPrompt, written);
     }
 
     static String buildPrompt(StoryPrompt storyPrompt, String lengthBlock) {

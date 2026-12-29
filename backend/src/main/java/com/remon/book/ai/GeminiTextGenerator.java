@@ -257,7 +257,6 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     private GeneratedStory generateInParts(StoryPrompt storyPrompt, StoryStreamListener listener) {
         boolean three = parts >= 3;
         String firstPrompt = buildPrompt(storyPrompt, three ? LENGTH_FIRST_OF_THREE : LENGTH_FIRST_OF_TWO);
-        String lastPrompt = lastPartPrompt(three ? "6~7" : "5~7", storyPrompt);
 
         log.info("Gemini 스트리밍 요청 시작 (1번째 부분) - url: {}", streamUrl());
         StreamResult first = streamStory(List.of(userTurn(firstPrompt)), listener);
@@ -271,13 +270,15 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         int partNo = 1;
 
         if (three) {
-            continueStory(contents, content, withCast(MIDDLE_PART_PROMPT, storyPrompt), ++partNo, listener);
+            continueStory(contents, content, withCast(MIDDLE_PART_PROMPT, storyPrompt, content.toString()), ++partNo, listener);
         }
         // 부분마다 분량이 기대보다 짧게 나오면, 결말을 쓰기 전에 장면을 더 이어 쓰게 해 분량을 채운다
         for (int extra = 0; extra < MAX_EXTRA_PARTS && content.length() < lengthBeforeEnding; extra++) {
             log.info("결말 전 분량 부족 ({}자 / {}자) — 장면 추가 요청", content.length(), lengthBeforeEnding);
-            continueStory(contents, content, withCast(EXTRA_PART_PROMPT, storyPrompt), ++partNo, listener);
+            continueStory(contents, content, withCast(EXTRA_PART_PROMPT, storyPrompt, content.toString()), ++partNo, listener);
         }
+        // 마지막 부분을 쓰기 직전에, 지금까지 쓴 글에 아직 안 나온 인물을 코드로 확인해 알려 준다 (추가 호출 없음)
+        String lastPrompt = lastPartPrompt(three ? "6~7" : "5~7", storyPrompt, content.toString());
         continueStory(contents, content, lastPrompt, ++partNo, listener);
         log.info("나누어 쓰기 완료 - {}번 호출, 전체 {}자", partNo, content.length());
         return new GeneratedStory(firstPart.title(), content.toString());

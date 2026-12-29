@@ -20,6 +20,7 @@ import java.util.Map;
  * 운영 알림 — 책 생성·표지 실패가 짧은 시간에 몰리면 관리자에게 메일을 보낸다.
  * (AI 모델 종료·크레딧 소진처럼 "전부 실패하는데 아무도 모르는" 상황을 빨리 알기 위한 것)
  *
+ * AI 한도·크레딧 알림(AI_QUOTA·LOW_CREDIT·GEMINI_LIMIT_NEAR)은 한 건만 있어도 바로 보내고, 종류마다 정해 둔 시간 동안 다시 보내지 않는다.
  * alert.window-minutes 동안 alert.threshold 건이 쌓이면 한 번 보내고, 같은 종류는 alert.cooldown-minutes 동안 다시 보내지 않는다.
  * 횟수는 서버 메모리에만 둔다(재시작하면 0부터). 받는 주소(alert.mail-to)나 메일 설정이 없으면 아무것도 하지 않는다.
  * 어떤 경우에도 예외를 던지지 않는다 — 알림 때문에 생성·환불 처리가 실패하면 안 된다.
@@ -30,12 +31,29 @@ public class OpsAlertService {
 
     public enum Kind {
         GENERATION_FAILED("책 생성 실패"),
-        COVER_FAILED("표지 생성 실패");
+        COVER_FAILED("표지 생성 실패"),
+        /** AI 회사가 한도 초과·크레딧 소진으로 요청을 거절함 — 6시간에 한 번 */
+        AI_QUOTA("AI 한도 초과", 360),
+        /** OpenAI 남은 크레딧(추정)이 기준 아래로 내려감 — 하루에 한 번 */
+        LOW_CREDIT("OpenAI 크레딧이 얼마 남지 않음", 1440),
+        /** 오늘 Gemini 호출이 하루 한도에 가까워짐 — 12시간에 한 번 */
+        GEMINI_LIMIT_NEAR("Gemini 하루 한도에 가까워짐", 720);
 
         private final String label;
+        /** 0 보다 크면 한 건만 있어도 바로 알리고, 이 시간(분) 동안 같은 종류를 다시 보내지 않는다 */
+        private final long immediateCooldownMinutes;
 
         Kind(String label) {
+            this(label, 0);
+        }
+
+        Kind(String label, long immediateCooldownMinutes) {
             this.label = label;
+            this.immediateCooldownMinutes = immediateCooldownMinutes;
+        }
+
+        boolean immediate() {
+            return immediateCooldownMinutes > 0;
         }
     }
 
@@ -100,21 +118,31 @@ public class OpsAlertService {
         while (!failures.isEmpty() && (failures.peekFirst().at().isBefore(from) || failures.size() > MAX_KEPT)) {
             failures.removeFirst();
         }
-        if (failures.size() < threshold) return null;
+        if (!kind.immediate() && failures.size() < threshold) return null;
         Instant last = lastSent.get(kind);
-        if (last != null && last.plus(cooldown).isAfter(now)) return null;
+        if (last != null && last.plus(cooldownOf(kind)).isAfter(now)) return null;
         lastSent.put(kind, now);
-        return new ArrayList<>(failures);
+        // 바로 알리는 종류는 방금 일어난 한 건만 싣는다
+        return kind.immediate() ? List.of(failures.peekLast()) : new ArrayList<>(failures);
+    }
+
+    private Duration cooldownOf(Kind kind) {
+        return kind.immediate() ? Duration.ofMinutes(kind.immediateCooldownMinutes) : cooldown;
     }
 
     private String subject(Kind kind, int count) {
+        if (kind.immediate()) return "[Remon] " + kind.label;
         return "[Remon] " + kind.label + " " + count + "건 (최근 " + window.toMinutes() + "분)";
     }
 
     private String body(Kind kind, List<Failure> failures) {
         StringBuilder html = new StringBuilder();
-        html.append("<p>최근 ").append(window.toMinutes()).append("분 동안 <b>").append(kind.label).append("</b>가 ")
-            .append(failures.size()).append("건 있었습니다.</p><ul>");
+        if (kind.immediate()) {
+            html.append("<p><b>").append(kind.label).append("</b></p><ul>");
+        } else {
+            html.append("<p>최근 ").append(window.toMinutes()).append("분 동안 <b>").append(kind.label).append("</b>가 ")
+                .append(failures.size()).append("건 있었습니다.</p><ul>");
+        }
         failures.stream()
                 .skip(Math.max(0, failures.size() - MAX_DETAILS_IN_MAIL))
                 .forEach(f -> html.append("<li>").append(HtmlUtils.htmlEscape(shorten(f.detail()))).append("</li>"));
@@ -122,7 +150,7 @@ public class OpsAlertService {
         if (!frontendBaseUrl.isEmpty()) {
             html.append("<p><a href=\"").append(HtmlUtils.htmlEscape(frontendBaseUrl)).append("/admin\">관리자 화면 열기</a></p>");
         }
-        html.append("<p style=\"font-size:13px;color:#71717a\">같은 종류의 알림은 ").append(cooldown.toMinutes())
+        html.append("<p style=\"font-size:13px;color:#71717a\">같은 종류의 알림은 ").append(cooldownOf(kind).toMinutes())
             .append("분에 한 번만 보냅니다.</p>");
         return html.toString();
     }

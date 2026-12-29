@@ -26,6 +26,13 @@ public class AdminController {
     private final AdminAuditService adminAuditService;
     private final AdminUserService adminUserService;
     private final AiUsageService aiUsageService;
+    private final com.remon.aiusage.BookGenerationLogService generationLogService;
+
+    /** 최근 만든 책 30권 — 책마다 AI 를 몇 번 불렀는지, 걸린 시간, 본문 자동 점검 결과 */
+    @GetMapping("/generations")
+    public List<com.remon.aiusage.BookGenerationLogResponse> getGenerations() {
+        return generationLogService.recent();
+    }
 
     /** AI 사용량 — Gemini·OpenAI 를 오늘 / 최근 7일 / 이번 달에 부른 횟수·토큰과 가장 최근 오류 */
     @GetMapping("/ai-usage")

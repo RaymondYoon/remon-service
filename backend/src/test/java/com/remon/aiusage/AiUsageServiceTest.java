@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.remon.alert.OpsAlertService;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +22,7 @@ class AiUsageServiceTest {
 
     @Autowired private AiUsageService service;
     @Autowired private AiUsageDailyRepository repository;
+    @MockitoBean private OpsAlertService alerts;
 
     @BeforeEach
     @AfterEach
@@ -39,6 +42,11 @@ class AiUsageServiceTest {
         service.recordSuccess(AiUsageService.OPENAI, 0, 0);
 
         assertThat(repository.count()).isEqualTo(2);
+        // 429 는 관리자에게 바로 알린다. 잔액 5달러에서 한 장 썼으니 크레딧 알림은 없다
+        org.mockito.Mockito.verify(alerts).record(OpsAlertService.Kind.AI_QUOTA,
+                "Gemini: 429 RESOURCE_EXHAUSTED: You exceeded your current quota");
+        org.mockito.Mockito.verify(alerts, org.mockito.Mockito.never())
+                .record(org.mockito.ArgumentMatchers.eq(OpsAlertService.Kind.LOW_CREDIT), org.mockito.ArgumentMatchers.anyString());
         AiUsageResponse summary = service.summary();
 
         assertThat(summary.gemini().today()).isEqualTo(new AiUsageResponse.Period(3, 1, 4000, 4500));
@@ -52,6 +60,26 @@ class AiUsageServiceTest {
         assertThat(summary.gemini().cost()).isNull();
         assertThat(summary.openai().cost())
                 .isEqualTo(new AiUsageResponse.Cost(0.011, 0.01, 5.0, "2020-01-01", 4.99));
+    }
+
+    @Test
+    @DisplayName("책 한 권을 만드는 스레드에서 부른 호출만 따로 센다")
+    void 책별_호출_수() {
+        AiCallTally tally = AiCallTally.begin();
+        try {
+            service.recordSuccess(AiUsageService.GEMINI, 100, 200);
+            service.recordFailure(AiUsageService.GEMINI, new IllegalStateException("끊김"));
+            service.recordSuccess(AiUsageService.OPENAI, 50, 60);
+        } finally {
+            AiCallTally.end();
+        }
+        service.recordSuccess(AiUsageService.GEMINI, 999, 999); // 끝난 뒤의 호출은 세지 않는다
+
+        assertThat(tally.geminiCalls()).isEqualTo(2);
+        assertThat(tally.geminiFailures()).isEqualTo(1);
+        assertThat(tally.openAiCalls()).isEqualTo(1);
+        assertThat(tally.inputTokens()).isEqualTo(100);
+        assertThat(tally.outputTokens()).isEqualTo(200);
     }
 
     @Test

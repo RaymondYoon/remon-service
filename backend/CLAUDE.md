@@ -41,13 +41,15 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 ```
 com.remon/
 ├── admin/              — 관리자 전용 컨트롤러 (책/리뷰 삭제, 표지 일괄 생성, 현황 숫자 `AdminStatsService`) — 서비스 계층만 호출
-├── aiusage/            — AI 사용량 (AiUsageDaily 하루 한 줄, AiUsageService — 호출 기록·합계). Gemini·OpenAI 생성기가 호출마다 부른다
+├── aiusage/            — AI 사용량 (AiUsageDaily 하루 한 줄, AiUsageService — 호출 기록·합계·한도 알림). Gemini·OpenAI 생성기가 호출마다 부른다
+│                       책별 생성 기록 (BookGenerationLog, BookGenerationLogService, AiCallTally — 생성 스레드에서 부른 호출만 세는 ThreadLocal)
 ├── alert/              — 운영 알림 (OpsAlertService — 생성·표지 실패가 몰리면 관리자에게 메일, 횟수는 서버 메모리)
 ├── book/               — 책 CRUD, AI 생성 (비동기), 공개 탐색, 피드
 │   ├── ai/             StoryTextGenerator ← GeminiTextGenerator (본문, Gemini — 호출·나누어 쓰기·응답 해석)
 │   │                   StoryPrompts (프롬프트 문구 모음 — 문구는 여기서만 고친다)
 │   │                   CoverImageGenerator ← OpenAiCoverImageGenerator (표지, OpenAI 이미지 모델)
 │   │                   StoryPrompt (생성 입력 값 객체), GeneratedStory (제목+본문)
+│   │                   StoryQualityChecker (본문 자동 점검 — 주인공 이름·조연 누락, 분량. AI 호출 없음)
 │   ├── controller/     BookController.java
 │   ├── dto/            BookResponse(상세, 본문 포함), BookSummaryResponse(목록, 본문 제외),
 │   │                   BookStatusResponse, BookCursorResponse, GenerateBookRequest
@@ -107,6 +109,7 @@ com.remon/
 | `user_blocks` | id, blocker_id, blocked_id, created_at | UNIQUE(blocker_id, blocked_id) — V11. blocker 에게 blocked 의 책·리뷰를 보여 주지 않는다 |
 | `book_daily_views` | id, book_id, view_date, views | UNIQUE(book_id, view_date) — V16. 책별 하루 조회수(이번 주 인기 책). 책 삭제 시 함께 삭제, 30일 지나면 삭제 |
 | `ai_usage_daily` | id, usage_date, provider(GEMINI/OPENAI), calls, failures, input_tokens, output_tokens, last_error, last_error_at | UNIQUE(usage_date, provider) — V19. 기록 시작 전 2026-12 사용분은 V20 이 2026-12-27 한 줄로 채웠다. 사용자·책을 가리키지 않아 탈퇴·책 삭제 정리 대상이 아니다 |
+| `book_generation_logs` | id, book_id, title, result(DONE/FAILED), gemini_calls, gemini_failures, openai_calls, openai_failures, input_tokens, output_tokens, text_ms, cover_ms, content_length, cover_saved, issues(줄바꿈으로 구분), created_at | V21. 책 한 권의 생성 기록. 책 삭제 시 `BookDeletedEvent` 를 받아 함께 삭제(`BookGenerationLogService.onBookDeleted`). 사용자를 가리키지 않는다 |
 | `oauth_codes` | id, code (UUID), email, access_token (TEXT), refresh_token (TEXT), expires_at, created_at | code UNIQUE, 30초 유효 — V5 마이그레이션 |
 
 ---
@@ -217,6 +220,7 @@ com.remon/
 | POST · DELETE | `/api/admin/users/{id}/suspend` | 계정 정지 / 해제 (204) — 정지한 계정의 책은 목록에서 빠진다(`BookRepository.VISIBLE` — 상세 주소로는 열림, 해제하면 다시 보임). 정지하면 리프레시 토큰 삭제 + `SessionGuard` 가 토큰을 바로 거절, 로그인·카카오·재발급은 403 `ACCOUNT_SUSPENDED`. 관리자 계정은 400 (`AdminUserService`) | 필요 (ADMIN) |
 | GET | `/api/admin/audit` | 관리자가 한 일 기록 최근 50개 `[{ id, adminEmail, action, target, createdAt }]` | 필요 (ADMIN) |
 | GET | `/api/admin/ai-usage` | AI 사용량 `{ gemini, openai }` — 각각 `{ today, week, month: { calls, failures, inputTokens, outputTokens }, dailyLimit, lastError, lastErrorAt, cost }`(`cost` 는 OpenAI 만 — `{ perCallUsd, monthUsd, creditUsd, creditAsOf, remainingUsd }`, 성공한 호출 수 × 장당 값으로 어림). "오늘"은 서비스 시간대 날짜, month 는 이번 달 1일부터 | 필요 (ADMIN) |
+| GET | `/api/admin/generations` | 최근 만든 책 30권 `[{ bookId, title, result, geminiCalls, geminiFailures, openAiCalls, openAiFailures, inputTokens, outputTokens, textSeconds, coverSeconds, contentLength, coverSaved, issues[], createdAt }]` — 토큰은 Gemini 것만, `issues` 는 본문 자동 점검 결과 | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
@@ -300,6 +304,8 @@ Authorization: Bearer <token>
   - 다시 쓴 결과가 `finishReason != STOP`(출력 한도로 잘림)이거나 원문보다 길지 않으면 원래 본문 사용 — 보강 실패로 책 생성이 실패하지는 않는다
   - 제목은 항상 처음 것을 유지, `maxOutputTokens` 16384 (3.5-flash-lite 는 사고 토큰도 한도에 포함)
 - **등장인물·일관성**: 주인공 이름·조연을 넣었으면 첫 프롬프트에서 "이름이 본문에 반드시 나올 것 / 조연은 한 명도 빠뜨리지 말 것"을 시키고, 이어 쓰는 요청마다 `StoryPrompts.withCast` 로 "등장인물 확인" 한 줄을 붙인다. `CONTINUE_RULES` 는 이어 쓰기 전에 인물의 위치·가진 물건·아는 사실을 정리하게 한다 (나누어 쓰는 이음매에서 설정이 어긋나던 문제 대응)
+- **자동 점검** (`StoryQualityChecker`): 이어 쓰는 요청을 보내기 직전에 지금까지 쓴 글에 아직 없는 주인공 이름·조연을 찾아 `withCast(prompt, sp, written)` 가 "지금까지 쓴 본문을 확인한 결과: … 아직 한 번도 나오지 않았다"를 덧붙인다(추가 호출 없음). 완성된 뒤에는 `BookGenerationTask` 가 다시 확인해 남은 문제(이름·조연 누락, 4000자 미만)를 `book_generation_logs.issues` 에 남긴다 — 책을 고치거나 다시 쓰지는 않는다
+- **책별 기록**: `BookGenerationTask.run` 이 `AiCallTally.begin()` ~ `end()` 사이의 호출 수·토큰과 본문·표지 시간을 `BookGenerationLogService.save` 로 남긴다(성공·실패 모두, 저장 실패는 무시). dev 의 가짜 생성기는 호출 수가 0 으로 남는다
 - **호출 수**: 책 한 권에 Gemini 4번(본문 3 + 표지 설명 1)이 기본, 분량이 모자라면 장면 추가 최대 2번 + 보강 1번까지 7번. 호출마다 `AiUsageService` 에 기록(스트리밍은 마지막 이벤트의 `usageMetadata`, 출력 토큰에 사고 토큰 포함)
 - 표지 장면 설명: 그리기 전에 `StoryTextGenerator.describeCover`(Gemini, 문구는 `StoryPrompts.coverBrief`)로 주인공 성별·나이대·겉모습·배경을 영어 2~3문장으로 뽑아 그림 요청에 쓴다 — 본문 앞부분만 보고 그리면 주인공 성별이 바뀌던 문제 대응. 실패하면 본문 앞 700자
 - 목록 응답(`BookSummaryResponse`)의 `reviewCount` — 리뷰 수(평균 별점과 같은 쿼리에서 함께 읽는다)
@@ -340,6 +346,7 @@ Authorization: Bearer <token>
 | `GEMINI_PARTS` / `GEMINI_LENGTH_BEFORE_ENDING` | 나누어 쓰는 횟수(기본 3, 1 = 한 번에) / 결말 전 최소 분량(기본 4000) | 선택 |
 | `GEMINI_DAILY_LIMIT` | Gemini 요금제의 하루 호출 한도 — 넣으면 관리자 화면에 "오늘 남은 호출"을 보여 준다 (기본 0 = 쓴 양만). `ai.usage.gemini-daily-limit` | 선택 |
 | `OPENAI_COST_PER_IMAGE_USD` / `OPENAI_CREDIT_USD` / `OPENAI_CREDIT_AS_OF` | 표지 한 장 값(기본 0.011) / Billing 화면의 크레딧 잔액 / 그 잔액을 확인한 날(`2026-12-28`) — 잔액과 날짜를 둘 다 넣으면 관리자 화면에 남은 크레딧을 보여 준다. 잔액을 충전하면 두 값을 새로 넣는다 | 선택 |
+| `OPENAI_CREDIT_ALERT_USD` | 남은 크레딧 추정이 이 값 아래면 관리자에게 메일 (기본 0.5, 0 = 끔). `ai.usage.openai-credit-alert-usd` | 선택 |
 | `OPENAI_API_KEY` | OpenAI API 키 (표지 이미지) | Railway 환경변수 |
 | `OPENAI_IMAGE_MODEL` | 표지 이미지 모델 ID (기본 `gpt-image-2.5-sunburst`) — OpenAI 가 모델을 종료하면 이 값만 바꾸면 된다 | 선택 |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | Railway 환경변수 |
@@ -411,7 +418,7 @@ CLOUDINARY_API_SECRET=...
   - `remon.book.generation` (counter, tag `result` = success / failed / rejected)
   - `remon.book.generation.text` (timer — Gemini 본문 생성 시간)
   - `remon.book.generation.cover` (timer, tag `result` = success / failed — 표지 생성+업로드 시간)
-- 운영 알림 (`alert/OpsAlertService`): `BookGenerationTask`(생성 실패·큐 거절·표지 실패)와 `StaleGenerationRecoveryJob`(멈춘 작업)이 `record(kind, 내용)` 을 부른다. `alert.window-minutes`(30) 동안 `alert.threshold`(3)건이면 메일 한 통, 같은 종류는 `alert.cooldown-minutes`(60) 동안 다시 보내지 않는다. 예외를 던지지 않는다. dev 는 표지를 만들지 않아 표지 실패로 세지만 받는 주소가 없어 아무 일도 없다
+- 운영 알림 (`alert/OpsAlertService`): `BookGenerationTask`(생성 실패·큐 거절·표지 실패)와 `StaleGenerationRecoveryJob`(멈춘 작업)이 `record(kind, 내용)` 을 부른다. `alert.window-minutes`(30) 동안 `alert.threshold`(3)건이면 메일 한 통, 같은 종류는 `alert.cooldown-minutes`(60) 동안 다시 보내지 않는다. 예외를 던지지 않는다. `AiUsageService` 가 부르는 `AI_QUOTA`(429 — 6시간)·`LOW_CREDIT`(하루)·`GEMINI_LIMIT_NEAR`(하루 한도의 90% — 12시간)는 한 건만 있어도 바로 보내고 괄호 안의 시간 동안 다시 보내지 않는다. dev 는 표지를 만들지 않아 표지 실패로 세지만 받는 주소가 없어 아무 일도 없다
 - 예: `GET /actuator/metrics/remon.book.generation?tag=result:failed`
 
 ---

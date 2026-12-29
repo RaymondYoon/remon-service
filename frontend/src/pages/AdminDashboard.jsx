@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, CloudOff, EyeOff, Flag, Heart, Image, PenLine, Re
 import BentoCard from "../components/ui/BentoCard";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminStats, getAdminAudit, getAdminAiUsage } from "../api/bookApi";
+import { getAdminStats, getAdminAudit, getAdminAiUsage, getAdminGenerations } from "../api/bookApi";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
 import { formatCount } from "../utils/format";
@@ -29,11 +29,33 @@ const AI_PROVIDERS = [
 const usageLine = (period, unit) =>
   `${formatCount(period.calls)}${unit}${period.failures > 0 ? ` (실패 ${formatCount(period.failures)})` : ""} · 토큰 ${formatCount(period.inputTokens + period.outputTokens)}`;
 
+const average = (rows, pick) => rows.reduce((sum, row) => sum + pick(row), 0) / rows.length;
+
+/** 최근 만든 책 위에 보여 주는 한 줄 — 완성된 책만으로 낸 평균 */
+const generationSummary = (rows) => {
+  const done = rows.filter((row) => row.result === "DONE");
+  if (done.length === 0) return "";
+  const flagged = done.filter((row) => row.issues.length > 0).length;
+  return `완성된 ${done.length}권 평균 — Gemini ${average(done, (row) => row.geminiCalls).toFixed(1)}번 · 본문 ${Math.round(average(done, (row) => row.textSeconds))}초 · ${formatCount(Math.round(average(done, (row) => row.contentLength)))}자 / 점검에서 걸린 책 ${flagged}권`;
+};
+
+const generationLine = (row) => {
+  const parts = [`Gemini ${row.geminiCalls}번${row.geminiFailures > 0 ? ` (실패 ${row.geminiFailures})` : ""}`];
+  parts.push(`토큰 ${formatCount(row.inputTokens + row.outputTokens)}`);
+  parts.push(`본문 ${row.textSeconds}초`);
+  if (row.result === "DONE") {
+    parts.push(row.coverSaved ? `표지 ${row.coverSeconds}초` : "표지 없음");
+    parts.push(`${formatCount(row.contentLength)}자`);
+  }
+  return parts.join(" · ");
+};
+
 /** 관리자: 서비스 현황 한눈에 보기 */
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
   const [audit, setAudit] = useState([]);
   const [aiUsage, setAiUsage] = useState(null);
+  const [generations, setGenerations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const admin = isAdmin();
@@ -51,6 +73,9 @@ const AdminDashboard = () => {
     getAdminAiUsage()
       .then((res) => setAiUsage(res.data))
       .catch(() => setAiUsage(null));
+    getAdminGenerations()
+      .then((res) => setGenerations(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setGenerations([]));
   }, []);
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
@@ -146,6 +171,36 @@ const AdminDashboard = () => {
               </div>
             </section>
           )}
+
+          <section className="ad-audit">
+            <h2 className="ad-audit-title">최근 만든 책</h2>
+            <p className="ad-sub">책 한 권에 AI 를 몇 번 불렀는지, 얼마나 걸렸는지, 그리고 완성된 본문을 자동으로 점검한 결과예요. 점검은 적어 준 주인공 이름·조연이 본문에 나오는지와 분량만 봐요.</p>
+            {generations.length === 0 ? (
+              <p className="ad-note">아직 기록이 없어요. 이 기능을 넣은 뒤에 만든 책부터 쌓여요.</p>
+            ) : (
+              <>
+                {generationSummary(generations) && <p className="ad-gen-summary">{generationSummary(generations)}</p>}
+                <ul className="ad-audit-list">
+                  {generations.map((row) => (
+                    <li key={`${row.bookId}-${row.createdAt}`} className="ad-audit-item ad-gen-item">
+                      <div className="ad-gen-head">
+                        {row.result === "DONE"
+                          ? <Link to={`/book/${row.bookId}`} className="ad-gen-title">{row.title || `책 #${row.bookId}`}</Link>
+                          : <span className="ad-gen-title">{row.title || `책 #${row.bookId}`}</span>}
+                        {row.result !== "DONE" && <span className="badge ad-gen-bad">생성 실패</span>}
+                        {row.result === "DONE" && row.issues.length === 0 && <span className="badge">점검 통과</span>}
+                        <span className="ad-audit-time">{row.createdAt}</span>
+                      </div>
+                      <span className="ad-gen-meta">{generationLine(row)}</span>
+                      {row.issues.map((issue) => (
+                        <span key={issue} className="ad-ai-error ad-gen-issue">{issue}</span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
 
           <section className="ad-audit">
             <h2 className="ad-audit-title">관리자 기록</h2>

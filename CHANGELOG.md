@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-29 — 본문 자동 점검 · 책별 생성 기록 · AI 한도 알림
+
+- **본문 자동 점검** (`StoryQualityChecker`, AI 호출 없음) — 적어 준 주인공 이름·조연이 본문에 나오는지와 분량(4000자)을 코드로 확인한다
+  - 이어 쓰는 요청(장면 4~5, 추가 장면, 6~7)을 보내기 직전에 지금까지 쓴 글을 확인해, 아직 안 나온 인물이 있으면 이름을 짚어 "이번 부분에서 반드시 등장시킬 것"을 덧붙인다(`StoryPrompts.withCast(prompt, sp, written)`) — 추가 호출 없이 쓰는 도중에 바로잡는다
+  - 다 쓴 뒤에도 남은 문제는 생성 기록에 남긴다. 설명이 붙은 조연("말하는 앵무새")은 인물을 가리키는 낱말 하나만 나와도 등장한 것으로 보는 느슨한 확인이다(없는 문제를 있다고 하지 않기 위해)
+- **책별 생성 기록** (`book_generation_logs`, V21, `BookGenerationLogService`) — 책 한 권에 Gemini·OpenAI 를 몇 번 불렀는지(실패 포함), 토큰, 본문·표지에 걸린 시간, 글자 수, 점검 결과. 실패한 생성도 남긴다
+  - 호출 수는 생성 스레드에 붙여 둔 `AiCallTally` 로 센다(`AiUsageService` 가 기록할 때 함께 더함). 책을 지우면 `BookDeletedEvent` 로 함께 지운다
+  - `GET /api/admin/generations` — 최근 30권. 관리자 화면 "최근 만든 책"(평균 호출 수·본문 시간·점검에서 걸린 책 수) — `GEMINI_PARTS` 를 바꿔 볼 때 비교할 숫자
+- **AI 한도·크레딧 알림** (`OpsAlertService` — 한 건만 있어도 바로 메일, 종류마다 다시 보내지 않는 시간이 있다)
+  - `AI_QUOTA`: Gemini·OpenAI 가 429(한도 초과·크레딧 소진)로 거절 — 6시간에 한 번
+  - `LOW_CREDIT`: OpenAI 남은 크레딧 추정이 `OPENAI_CREDIT_ALERT_USD`(기본 0.5달러) 아래 — 하루에 한 번
+  - `GEMINI_LIMIT_NEAR`: 오늘 Gemini 호출이 `GEMINI_DAILY_LIMIT` 의 90% 이상 — 12시간에 한 번
+  - 보낸 시각은 서버 메모리에 있어 재배포하면 다시 보낼 수 있다. 받는 주소는 기존 운영 알림과 같다(`ALERT_EMAIL`, 없으면 `MAIL_FROM`)
+- 테스트: 백엔드 234개
+
 ## 2026-12-28 — 본문 품질 보강 · AI 사용량
 
 - **본문 프롬프트 보강** (`StoryPrompts`) — 「청소부의 비망록」(103번)에서 나온 문제 대응
