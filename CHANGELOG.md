@@ -12,6 +12,7 @@
   - 관리자는 비공개로 돌린 책의 상세·읽기 화면을 계속 볼 수 있다(`BookService.getBookById`) — 작가가 직접 "나만 보기"로 둔 책은 관리자도 못 본다
   - 작가에게는 책 상세·고치기 화면에 "관리자가 비공개로 돌린 책" 안내가 보인다(`BookResponse.adminHidden`). 알림은 보내지 않는다
   - `POST · DELETE /api/admin/books/{id}/hide`, `GET /api/admin/books/hidden` — 관리자 화면 "비공개로 돌린 책"에서 다시 공개
+- (같은 날 보완) 관리자는 완성된 책이면 작가가 "나만 보기"로 둔 책도 읽을 수 있다. 관리자가 비공개로 돌린 책은 작가가 공개 설정을 바꿀 수 없다(요청의 `isPublic` 을 무시, 고치기 화면에서 공개 설정을 숨기고 안내만 표시)
 - **관리자 닉네임 바꾸기** (`PATCH /api/admin/users/{id}/nickname`) — 가입자 목록의 "닉네임" 버튼. 책에 적힌 작가 이름도 함께 바뀌고, 본인의 주 2회 변경 횟수에는 넣지 않는다. 이미 있는 닉네임은 400
 - **작가 이름이 예전 닉네임으로 남던 문제** — 목록 카드와 책 상세가 책에 적어 둔 이름(`book.author`)을 그대로 보여 줘서, 그 값이 닉네임 변경을 놓치면 예전 이름이 계속 보였다
   - 목록(`BookSummaryAssembler`)과 상세 모두 지금 닉네임(`authorNickname`)을 항상 붙인다 — 화면은 원래 `authorNickname || author` 순서로 보여 준다

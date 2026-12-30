@@ -116,6 +116,7 @@ const BookEdit = () => {
 
         <div className="edit-field">
           <span className="field-label">공개 설정</span>
+          {!book.adminHidden && (<>
           <SegmentedTabs
             ariaLabel="공개 설정"
             value={visibility}
@@ -130,9 +131,10 @@ const BookEdit = () => {
               ? "홈·둘러보기에 보이고, 누구나 읽고 이어 쓸 수 있어요."
               : "목록에서 사라지고 나만 볼 수 있어요. 이미 이어 쓴 다음 편은 그대로 남아요."}
           </p>
+          </>)}
           {book.adminHidden && (
             <p className="field-hint edit-admin-hidden">
-              관리자가 비공개로 돌린 책이에요. 공개로 저장해도 다른 사람에게는 보이지 않아요.
+              관리자가 비공개로 돌린 책이에요. 나만 볼 수 있고, 공개 설정은 바꿀 수 없어요. 제목과 본문은 고칠 수 있어요.
             </p>
           )}
         </div>

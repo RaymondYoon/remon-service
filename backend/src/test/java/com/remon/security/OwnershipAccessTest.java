@@ -246,13 +246,15 @@ class OwnershipAccessTest {
         soft.assertThat(mockMvc.perform(get("/api/books/" + id).header("Authorization", adminToken))
                 .andReturn().getResponse().getStatus()).as("관리자가 보는 상세").isEqualTo(200);
         soft.assertThat(mockMvc.perform(get("/api/books/" + privateBook.getId()).header("Authorization", adminToken))
-                .andReturn().getResponse().getStatus()).as("작가가 나만 보기로 둔 책은 관리자도 못 본다").isEqualTo(404);
+                .andReturn().getResponse().getStatus()).as("작가가 나만 보기로 둔 책도 관리자는 본다").isEqualTo(200);
         soft.assertThat(mockMvc.perform(get("/api/admin/books/hidden").header("Authorization", adminToken))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as("가린 책 목록").contains("공개 책");
 
-        // 작가가 공개로 다시 저장해도 남에게는 보이지 않는다
-        mockMvc.perform(patch("/api/books/" + id).header("Authorization", ownerToken)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":true}"));
+        // 작가는 공개 설정을 바꿀 수 없다 — 나만 보기로 저장해도 그대로이고, 남에게는 계속 보이지 않는다
+        String patched = mockMvc.perform(patch("/api/books/" + id).header("Authorization", ownerToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":false}"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        soft.assertThat(patched).as("작가의 공개 설정 변경은 무시").contains("\"public\":true");
         soft.assertThat(status(get("/api/books/" + id), null)).as("작가가 공개로 바꾼 뒤").isEqualTo(404);
         soft.assertAll();
 

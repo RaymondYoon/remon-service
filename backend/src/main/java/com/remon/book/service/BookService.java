@@ -344,9 +344,8 @@ public class BookService {
         // 아직 완성되지 않았거나 비공개인 책은 만든 사람에게만 보인다 — 다른 사람에게는 없는 책처럼 응답한다
         User viewer = viewer(viewerKey);
         Long viewerId = viewer == null ? null : viewer.getId();
-        // 관리자가 비공개로 돌린 책은 관리자도 읽을 수 있다 (확인하고 다시 공개할 수 있게) — 작가가 직접 "나만 보기"로 둔 책은 관리자도 못 본다
-        boolean adminReview = viewer != null && viewer.getRole() == com.remon.user.entity.Role.ADMIN
-                && book.isAdminHidden() && book.isPublic() && isFinished(book);
+        // 관리자는 완성된 책이면 비공개 책도 읽을 수 있다 (작가가 "나만 보기"로 둔 책, 관리자가 비공개로 돌린 책 모두 — 확인하고 조치할 수 있게)
+        boolean adminReview = viewer != null && viewer.getRole() == com.remon.user.entity.Role.ADMIN && isFinished(book);
         if (!book.isReadableBy(viewerId) && !adminReview) {
             throw new BookNotFoundException(id);
         }
@@ -395,7 +394,8 @@ public class BookService {
             throw new IllegalArgumentException("제목과 본문은 비워 둘 수 없습니다.");
         }
         book.edit(title, content);
-        if (request.isPublic() != null) {
+        // 관리자가 비공개로 돌린 책은 작가가 공개 설정을 바꿀 수 없다 (제목·본문은 고칠 수 있다)
+        if (request.isPublic() != null && !book.isAdminHidden()) {
             book.changeVisibility(request.isPublic());
         }
         bookRepository.save(book);
