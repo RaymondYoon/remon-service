@@ -98,7 +98,7 @@ src/
 │   ├── Avatar.jsx          — 프로필 캐릭터(SVG 11종, 기본 레몬) + `AVATARS` 목록 — 키는 백엔드 `Avatar` 와 같아야 함. 캐릭터 색은 그림 고유 고정값
 │   ├── DefaultCover.jsx    — 표지 없는 책의 기본 표지 (장르별 색감 + 제목, 부모는 position: relative)
 │   ├── LemonTree.jsx       — CSS/SVG 레몬 나무 시각화 (레몬 개수별 3단계)
-│   ├── LemonFall.jsx       — 레몬 소모 시 낙하 애니메이션
+│   ├── LemonSqueeze.jsx    — 책을 만들 때 레몬을 짜는 동작 (꾹 눌림 → 즙 방울, 1초. 움직임 줄이기를 켜면 생략)
 │   ├── Toast.jsx           — 토스트 알림 UI
 │   ├── ProtectedRoute.jsx  — 로그인 필요 라우트 가드
 │   ├── GenerationToast.jsx — 전역 책 생성 진행/완료 토스트 (`/writing/*` 에서는 숨김)

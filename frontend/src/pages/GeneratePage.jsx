@@ -6,7 +6,7 @@ import { useBookGeneration } from "../context/BookGenerationContext";
 import { useToast } from "../hooks/useToast";
 import { Sparkles, CornerDownRight, X, Eraser, Dices, Lock } from "lucide-react";
 import { getUser, isDemo } from "../utils/auth";
-import LemonFall from "../components/LemonFall";
+import LemonSqueeze, { SQUEEZE_MS, prefersReducedMotion } from "../components/LemonSqueeze";
 import PageHeader from "../components/ui/PageHeader";
 import LemonPanel from "../components/generate/LemonPanel";
 import GenerateField from "../components/generate/GenerateField";
@@ -205,6 +205,8 @@ const GeneratePage = () => {
 
     setLemonTrigger((prev) => prev + 1);
     setLoading(true);
+    // 레몬 짜는 동작이 끝난 뒤에 집필 화면으로 넘어간다 (움직임 줄이기를 켰으면 기다리지 않는다)
+    const squeezed = new Promise((resolve) => setTimeout(resolve, prefersReducedMotion() ? 0 : SQUEEZE_MS));
 
     const validProtagonistNames = protagonistNames.map((n) => n.trim()).filter(Boolean);
     const validCharacters = characters.map((c) => c.trim()).filter(Boolean);
@@ -229,6 +231,7 @@ const GeneratePage = () => {
       const bookId = response.data.id;
       try { localStorage.removeItem(draftKey()); } catch { /* 무시 */ }
       setDraftReady(false); // 이동하기 전에 다시 저장되지 않게
+      await squeezed; // 짜는 동안에는 "쓰고 있어요" 토스트가 겹쳐 뜨지 않게 그 뒤에 시작한다
       startGeneration(bookId);
       navigate(`/writing/${bookId}`);
     } catch (err) {
@@ -240,7 +243,7 @@ const GeneratePage = () => {
 
   return (
     <div className="page generate">
-      <LemonFall trigger={lemonTrigger} />
+      <LemonSqueeze trigger={lemonTrigger} />
 
       <PageHeader
         eyebrow="New Story"
@@ -446,7 +449,7 @@ const GeneratePage = () => {
             disabled={demo || loading || lemonInfo.lemonCount <= 0 || (isSequel && !parentBook)}
           >
             <Sparkles size={18} />
-            {loading ? "요청 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : isSequel ? "다음 이야기 만들기" : "이야기 만들기"}
+            {loading ? "레몬 짜는 중..." : lemonInfo.lemonCount <= 0 ? "오늘 레몬을 다 썼어요" : isSequel ? "레몬 짜서 다음 이야기 만들기" : "레몬 짜서 이야기 만들기"}
           </button>
           <p className="gen-submit-hint">레몬 1개를 쓰고, 실패하면 돌려받아요</p>
         </div>
