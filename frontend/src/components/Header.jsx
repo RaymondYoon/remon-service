@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   Bell, Moon, Sun, Sparkles, User, LogIn, House, Compass, Rss, Library, BookOpen,
-  MessageSquareText, UserPlus, BookCheck, Heart, Download,
+  MessageSquareText, UserPlus, BookCheck, Heart, Download, Lock,
 } from "lucide-react";
 import { isLoggedIn, isDemo } from "../utils/auth";
 import useCurrentUser from "../hooks/useCurrentUser";
@@ -27,7 +27,7 @@ const NAV_ITEMS = [
 // 책 뷰어·집필 화면은 화면을 넓게 써야 해서 하단 탭을 숨긴다
 const HIDE_BOTTOM_NAV = [/^\/book\/[^/]+\/read/, /^\/writing\//];
 
-const NOTI_ICON = { REVIEW: MessageSquareText, FOLLOW: UserPlus, BOOK_GENERATED: BookCheck, SEQUEL: BookCheck, LIKE: Heart, NEW_BOOK: BookOpen, REVIEW_REPLY: MessageSquareText };
+const NOTI_ICON = { REVIEW: MessageSquareText, FOLLOW: UserPlus, BOOK_GENERATED: BookCheck, SEQUEL: BookCheck, LIKE: Heart, NEW_BOOK: BookOpen, REVIEW_REPLY: MessageSquareText, ADMIN_NOTICE: Lock };
 
 const isActivePath = (pathname, item) =>
   item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -195,7 +195,7 @@ const Header = () => {
     setNotiOpen(false);
     if (noti.type === "FOLLOW") navigate(`/profile/${noti.senderId}`);
     else if (noti.type === "REVIEW") navigate("/my-books");
-    else if ((noti.type === "BOOK_GENERATED" || noti.type === "SEQUEL" || noti.type === "LIKE" || noti.type === "NEW_BOOK" || noti.type === "REVIEW_REPLY") && noti.bookId) navigate(`/book/${noti.bookId}`);
+    else if ((noti.type === "BOOK_GENERATED" || noti.type === "SEQUEL" || noti.type === "LIKE" || noti.type === "NEW_BOOK" || noti.type === "REVIEW_REPLY" || noti.type === "ADMIN_NOTICE") && noti.bookId) navigate(`/book/${noti.bookId}`);
   };
 
   // 이미 만드는 중이면 생성 페이지 대신 진행 상황을 띄운다

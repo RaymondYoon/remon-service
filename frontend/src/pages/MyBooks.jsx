@@ -129,8 +129,11 @@ const MyBooks = () => {
                     >
                       <Trash2 size={14} /> 삭제
                     </button>
-                    {book.public === false && (
+                    {book.public === false && !book.adminHidden && (
                       <span className="badge mybooks-private"><Lock size={12} /> 비공개</span>
+                    )}
+                    {book.adminHidden && (
+                      <span className="badge mybooks-private"><Lock size={12} /> 관리자 비공개</span>
                     )}
                   </div>
                   </div>

@@ -28,6 +28,8 @@ public class BookSummaryResponse {
     private String status;
 
     private boolean isPublic;
+    /** 관리자가 비공개로 돌린 책인지 (내 책 목록, 관리자가 보는 작가 프로필에서 쓴다) */
+    private boolean adminHidden;
     private Long publishedBy;
     private String authorNickname;
     private String authorAvatar;

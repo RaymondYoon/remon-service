@@ -232,15 +232,20 @@ public class BookService {
         deleteWithRelations(book);
     }
 
-    /** 관리자가 책을 비공개로 돌리거나(true) 다시 연다(false) — 바뀐 책의 제목을 돌려준다 */
+    /** 관리자가 비공개로 돌리거나 다시 연 결과 — changed 가 false 면 이미 그 상태였다 */
+    public record AdminHiddenResult(String title, Long authorId, boolean changed) {
+    }
+
+    /** 관리자가 책을 비공개로 돌리거나(true) 다시 연다(false) */
     @Transactional
     @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
-    public String setAdminHidden(Long bookId, boolean hidden) {
+    public AdminHiddenResult setAdminHidden(Long bookId, boolean hidden) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BookNotFoundException(bookId));
+        boolean changed = book.isAdminHidden() != hidden;
         book.changeAdminHidden(hidden);
         bookRepository.save(book);
-        return book.getTitle();
+        return new AdminHiddenResult(book.getTitle(), book.getPublishedBy(), changed);
     }
 
     /** 관리자가 비공개로 돌린 책 목록 */
@@ -466,6 +471,16 @@ public class BookService {
     /** 한 작가의 공개 책 (최신순) — 작가 프로필. 내가 숨긴 작가면 비어 있다 */
     @Transactional(readOnly = true)
     public List<BookSummaryResponse> getBooksByAuthor(Long authorId, String viewerEmail) {
+        // 관리자에게는 나만 보기·관리자 비공개·신고로 가려진 책까지 완성된 책을 모두 보여 준다
+        User viewer = viewerEmail == null ? null : userRepository.findByEmail(viewerEmail).orElse(null);
+        if (viewer != null && viewer.getRole() == com.remon.user.entity.Role.ADMIN) {
+            List<Book> all = bookRepository.findByPublishedBy(authorId).stream()
+                    .filter(BookService::isFinished)
+                    .sorted(java.util.Comparator.comparing(Book::getId).reversed())
+                    .limit(200)
+                    .toList();
+            return summaries.toSummaries(all, true);
+        }
         return summaries.toSummaries(withoutBlocked(
                 bookRepository.findVisibleByAuthor(authorId, BookStatus.DONE, LIST_LIMIT), viewerEmail), true);
     }

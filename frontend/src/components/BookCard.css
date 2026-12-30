@@ -181,6 +181,14 @@
   text-overflow: ellipsis;
 }
 
+.book-hidden-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
 .book-author {
   font-size: 13px;
   color: var(--color-text-muted);

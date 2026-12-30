@@ -166,7 +166,7 @@ const UserProfilePage = () => {
           <BookGrid>
             {books.map((book, i) => (
               <Reveal key={book.id} delay={revealDelay(i)}>
-                <BookCard book={book} showAuthor={false} />
+                <BookCard book={book} showAuthor={false} showVisibility />
               </Reveal>
             ))}
           </BookGrid>

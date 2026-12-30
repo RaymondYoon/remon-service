@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Check, CornerDownRight, Eye, Heart, Star, Loader, CircleAlert } from "lucide-react";
+import { Check, CornerDownRight, Eye, Heart, Lock, Star, Loader, CircleAlert } from "lucide-react";
 import DefaultCover from "./DefaultCover";
 import { formatCount } from "../utils/format";
 import { coverUrl, COVER_WIDTH } from "../utils/cover";
@@ -19,8 +19,9 @@ const STATUS_LABEL = {
  * @param footer      카드 아래 버튼 영역 (팔로우, 삭제 등) — 링크 밖에 렌더된다
  * @param to          링크 주소 (기본: 책 상세)
  * @param linkState   링크 state (기본: { from: 현재 경로 })
+ * @param showVisibility 비공개 책이면 "나만 보기" / "관리자 비공개" 표시 (관리자가 보는 작가 프로필)
  */
-const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAuthor = true }) => {
+const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAuthor = true, showVisibility = false }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const status = STATUS_LABEL[book.status];
@@ -75,6 +76,12 @@ const BookCard = React.memo(({ book, isInLibrary, footer, to, linkState, showAut
               <span className="book-sequel-text">
                 {book.parentTitle ? `「${book.parentTitle}」 다음 이야기` : "이어 쓴 이야기"}
               </span>
+            </span>
+          )}
+          {showVisibility && (book.adminHidden || book.public === false) && (
+            <span className="book-hidden-note">
+              <Lock size={12} aria-hidden="true" />
+              {book.adminHidden ? "관리자 비공개" : "나만 보기"}
             </span>
           )}
           {showAuthor && authorName && (

@@ -27,6 +27,7 @@ public class AdminController {
     private final AdminUserService adminUserService;
     private final AiUsageService aiUsageService;
     private final com.remon.aiusage.BookGenerationLogService generationLogService;
+    private final com.remon.notification.service.NotificationService notificationService;
 
     /** 최근 만든 책 30권 — 책마다 AI 를 몇 번 불렀는지, 걸린 시간, 본문 자동 점검 결과 */
     @GetMapping("/generations")
@@ -66,15 +67,28 @@ public class AdminController {
     @PostMapping("/books/{id}/hide")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void hideBook(@PathVariable Long id, Authentication authentication) {
-        String title = bookService.setAdminHidden(id, true);
-        adminAuditService.record(authentication.getName(), "HIDE_BOOK", "책 #" + id + " " + title);
+        BookService.AdminHiddenResult result = bookService.setAdminHidden(id, true);
+        adminAuditService.record(authentication.getName(), "HIDE_BOOK", "책 #" + id + " " + result.title());
+        notifyAuthor(result, id, "관리자가 '" + result.title() + "'을(를) 비공개로 돌렸어요. 지금은 나만 볼 수 있어요.");
     }
 
     @DeleteMapping("/books/{id}/hide")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unhideBook(@PathVariable Long id, Authentication authentication) {
-        String title = bookService.setAdminHidden(id, false);
-        adminAuditService.record(authentication.getName(), "UNHIDE_BOOK", "책 #" + id + " " + title);
+        BookService.AdminHiddenResult result = bookService.setAdminHidden(id, false);
+        adminAuditService.record(authentication.getName(), "UNHIDE_BOOK", "책 #" + id + " " + result.title());
+        notifyAuthor(result, id, "관리자가 '" + result.title() + "'의 비공개를 풀었어요.");
+    }
+
+    /** 책 작가에게 알림 — 상태가 실제로 바뀌었을 때만, 알림이 실패해도 처리는 그대로 둔다 */
+    private void notifyAuthor(BookService.AdminHiddenResult result, Long bookId, String message) {
+        if (!result.changed() || result.authorId() == null) return;
+        try {
+            notificationService.createBookNotification(result.authorId(),
+                    com.remon.notification.entity.NotificationType.ADMIN_NOTICE, message, bookId);
+        } catch (Exception e) {
+            log.warn("관리자 비공개 알림 실패 - bookId: {}, message: {}", bookId, e.getMessage());
+        }
     }
 
     /** 관리자가 비공개로 돌린 책 목록 */

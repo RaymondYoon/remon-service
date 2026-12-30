@@ -109,6 +109,7 @@ public class BookSummaryAssembler {
                 .tone(book.getTone())
                 .status(statusName(book))
                 .isPublic(book.isPublic())
+                .adminHidden(book.isAdminHidden())
                 .publishedBy(book.getPublishedBy())
                 .authorNickname(author == null ? null : (author.getNickname() != null ? author.getNickname() : ""))
                 .authorAvatar(author == null ? null : Avatar.orDefault(author.getAvatar()))

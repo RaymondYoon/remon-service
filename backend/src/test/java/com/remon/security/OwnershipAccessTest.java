@@ -247,6 +247,14 @@ class OwnershipAccessTest {
                 .andReturn().getResponse().getStatus()).as("관리자가 보는 상세").isEqualTo(200);
         soft.assertThat(mockMvc.perform(get("/api/books/" + privateBook.getId()).header("Authorization", adminToken))
                 .andReturn().getResponse().getStatus()).as("작가가 나만 보기로 둔 책도 관리자는 본다").isEqualTo(200);
+        soft.assertThat(notificationRepository.findAll()).as("작가에게 알림")
+                .anyMatch(n -> n.getType() == NotificationType.ADMIN_NOTICE && n.getReceiverId().equals(owner.getId()) && id.equals(n.getBookId()));
+        soft.assertThat(mockMvc.perform(get("/api/books/by-author/" + owner.getId()).header("Authorization", adminToken))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .as("관리자가 보는 작가 프로필").contains("\"비공개 책\"", "\"공개 책\"");
+        soft.assertThat(mockMvc.perform(get("/api/books/by-author/" + owner.getId()).header("Authorization", "Bearer " + intruder))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .as("남이 보는 작가 프로필").doesNotContain("\"비공개 책\"", "\"공개 책\"");
         soft.assertThat(mockMvc.perform(get("/api/admin/books/hidden").header("Authorization", adminToken))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as("가린 책 목록").contains("공개 책");
 
