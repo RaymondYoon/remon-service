@@ -83,6 +83,11 @@ public class User {
         this.nicknameChangeCount = this.nicknameChangeCount + 1;
     }
 
+    /** 관리자가 바꾸는 닉네임 — 본인의 주 2회 변경 횟수에는 넣지 않는다 */
+    public void changeNicknameByAdmin(String nickname) {
+        this.nickname = nickname;
+    }
+
     public void updateAvatar(String avatar) {
         this.avatar = avatar;
     }

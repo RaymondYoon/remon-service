@@ -150,6 +150,10 @@ class OwnershipAccessTest {
         soft.assertThat(status(post("/api/admin/users/" + owner.getId() + "/suspend"), null)).as("계정 정지").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/users/" + owner.getId() + "/suspend"), null)).as("정지 해제").isEqualTo(403);
         soft.assertThat(status(get("/api/admin/reports"), null)).as("관리자 신고 목록").isEqualTo(403);
+        soft.assertThat(status(post("/api/admin/books/" + publicBook.getId() + "/hide"), null)).as("관리자 책 비공개").isEqualTo(403);
+        soft.assertThat(status(delete("/api/admin/books/" + publicBook.getId() + "/hide"), null)).as("관리자 책 다시 공개").isEqualTo(403);
+        soft.assertThat(status(get("/api/admin/books/hidden"), null)).as("관리자가 가린 책 목록").isEqualTo(403);
+        soft.assertThat(status(patch("/api/admin/users/" + owner.getId() + "/nickname"), "{\"nickname\":\"뺏은이름\"}")).as("관리자 닉네임 변경").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/books/" + publicBook.getId()), null)).as("관리자 책 삭제").isEqualTo(403);
         soft.assertThat(status(delete("/api/admin/reviews/" + ownersReview.getId()), null)).as("관리자 리뷰 삭제").isEqualTo(403);
         soft.assertThat(status(post("/api/books"), "{\"title\":\"직접 등록\",\"author\":\"x\"}")).as("책 직접 등록(지운 API)").isIn(403, 404, 405);
@@ -214,6 +218,78 @@ class OwnershipAccessTest {
 
         org.assertj.core.api.Assertions.assertThat(mockMvc.perform(post("/api/admin/users/" + admin.getId() + "/suspend")
                 .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("관리자가 비공개로 돌린 책은 작가만 볼 수 있고, 작가가 공개로 바꿔도 풀리지 않는다")
+    void adminHiddenBook() throws Exception {
+        User admin = userRepository.save(User.builder().email("admin3-idor@test.com").password("x").provider("local")
+                .nickname("관리자3").role(Role.ADMIN).build());
+        String adminToken = "Bearer " + jwtTokenProvider.generateToken(admin.getEmail(), "ADMIN", 0);
+        String ownerToken = "Bearer " + jwtTokenProvider.generateToken(owner.getEmail(), "USER", 0);
+        Long id = publicBook.getId();
+
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(post("/api/admin/books/" + id + "/hide")
+                .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(204);
+
+        SoftAssertions soft = new SoftAssertions();
+        soft.assertThat(status(get("/api/books/" + id), null)).as("남이 보는 상세").isEqualTo(404);
+        soft.assertThat(status(post("/api/books/" + id + "/like"), null)).as("좋아요").isEqualTo(404);
+        soft.assertThat(status(post("/api/library"), "{\"bookId\":" + id + "}")).as("서재 담기").isIn(400, 403, 404);
+        soft.assertThat(status(post("/api/books/generate"),
+                "{\"keywords\":[\"a\"],\"genre\":\"SF\",\"tone\":[\"WARM\"],\"parentBookId\":" + id + "}")).as("이어 쓰기").isEqualTo(400);
+        soft.assertThat(mockMvc.perform(get("/api/books/cursor").param("size", "50")).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as("목록").doesNotContain("\"공개 책\"");
+        String mine = mockMvc.perform(get("/api/books/" + id).header("Authorization", ownerToken))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        soft.assertThat(mine).as("작가가 보는 상세").contains("\"adminHidden\":true");
+        soft.assertThat(mockMvc.perform(get("/api/books/" + id).header("Authorization", adminToken))
+                .andReturn().getResponse().getStatus()).as("관리자가 보는 상세").isEqualTo(200);
+        soft.assertThat(mockMvc.perform(get("/api/books/" + privateBook.getId()).header("Authorization", adminToken))
+                .andReturn().getResponse().getStatus()).as("작가가 나만 보기로 둔 책은 관리자도 못 본다").isEqualTo(404);
+        soft.assertThat(mockMvc.perform(get("/api/admin/books/hidden").header("Authorization", adminToken))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as("가린 책 목록").contains("공개 책");
+
+        // 작가가 공개로 다시 저장해도 남에게는 보이지 않는다
+        mockMvc.perform(patch("/api/books/" + id).header("Authorization", ownerToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"isPublic\":true}"));
+        soft.assertThat(status(get("/api/books/" + id), null)).as("작가가 공개로 바꾼 뒤").isEqualTo(404);
+        soft.assertAll();
+
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(delete("/api/admin/books/" + id + "/hide")
+                .header("Authorization", adminToken)).andReturn().getResponse().getStatus()).isEqualTo(204);
+        org.assertj.core.api.Assertions.assertThat(status(get("/api/books/" + id), null)).isEqualTo(200);
+        org.assertj.core.api.Assertions.assertThat(mockMvc.perform(get("/api/books/cursor").param("size", "50")).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as("다시 공개한 뒤 목록").contains("\"공개 책\"");
+    }
+
+    @Test
+    @DisplayName("관리자가 닉네임을 바꾸면 책의 작가 이름도 바뀌고, 이미 있는 닉네임으로는 바꿀 수 없다")
+    void adminChangesNickname() throws Exception {
+        User admin = userRepository.save(User.builder().email("admin4-idor@test.com").password("x").provider("local")
+                .nickname("관리자4").role(Role.ADMIN).build());
+        String adminToken = "Bearer " + jwtTokenProvider.generateToken(admin.getEmail(), "ADMIN", 0);
+        java.util.function.Function<String, Integer> change = name -> {
+            try {
+                return mockMvc.perform(patch("/api/admin/users/" + owner.getId() + "/nickname").header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"" + name + "\"}"))
+                        .andReturn().getResponse().getStatus();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+
+        org.assertj.core.api.Assertions.assertThat(change.apply("침입자")).as("이미 있는 닉네임").isIn(400, 409);
+        org.assertj.core.api.Assertions.assertThat(change.apply("")).as("빈 닉네임").isEqualTo(400);
+        org.assertj.core.api.Assertions.assertThat(change.apply("새이름")).isEqualTo(204);
+
+        entityManager.flush();
+        entityManager.clear();
+        org.assertj.core.api.Assertions.assertThat(userRepository.findById(owner.getId())).get()
+                .extracting(User::getNickname).isEqualTo("새이름");
+        org.assertj.core.api.Assertions.assertThat(bookRepository.findById(publicBook.getId())).get()
+                .extracting(Book::getAuthor).isEqualTo("새이름");
+        org.assertj.core.api.Assertions.assertThat(userRepository.findById(owner.getId()).get().getNicknameChangeCount()).isZero();
     }
 
     @Test

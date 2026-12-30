@@ -57,7 +57,7 @@ public class LibraryService {
 
         return userBookRepository.findByUserId(user.getId()).stream()
                 // 담아 둔 뒤 작가가 비공개로 돌린 책은 목록에서 뺀다 (내 책은 그대로)
-                .filter(ub -> ub.getBook().isPublic() || user.getId().equals(ub.getBook().getPublishedBy()))
+                .filter(ub -> ub.getBook().isOpen() || user.getId().equals(ub.getBook().getPublishedBy()))
                 .map(LibraryResponse::from)
                 .toList();
     }

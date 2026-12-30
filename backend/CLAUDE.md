@@ -96,7 +96,7 @@ com.remon/
 |--------|-----------|------|
 | `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다), suspended_at (V14 — 관리자가 정지한 시각, NULL = 정상) | email UNIQUE. role: USER/ADMIN/DEMO(체험 계정 — V18 에서 컬럼을 VARCHAR 로 맞춤) |
 | `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
-| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
+| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, admin_hidden (V22 — 관리자가 비공개로 돌린 책. 남에게 열려 있는지는 `Book.isOpen()` = isPublic && !adminHidden 으로 본다), parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt, last_read_at (V14 — 마지막으로 읽은 시각) | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt, author_reply (TEXT)·author_replied_at (V17 — 작가의 답글, 없으면 NULL) | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
@@ -223,6 +223,9 @@ com.remon/
 | GET | `/api/admin/generations` | 최근 만든 책 30권 `[{ bookId, title, result, geminiCalls, geminiFailures, openAiCalls, openAiFailures, inputTokens, outputTokens, textSeconds, coverSeconds, contentLength, coverSaved, issues[], createdAt }]` — 토큰은 Gemini 것만, `issues` 는 본문 자동 점검 결과 | 필요 (ADMIN) |
 | GET | `/api/admin/stats` | 현황 숫자 `{ users, newUsersToday, newUsersWeek, books, booksToday, failedToday, generating, openReports, hiddenBooks, reviews, likes }` — "오늘"은 `BusinessTime.startOfToday()` | 필요 (ADMIN) |
 | DELETE | `/api/admin/books/{id}` | 책 삭제 (관리자) | 필요 (ADMIN) |
+| POST · DELETE | `/api/admin/books/{id}/hide` | 책을 비공개로 돌리기 / 다시 공개 (204) — `book.admin_hidden`. 작가와 관리자만 볼 수 있고(관리자는 상세 조회만) 작가가 공개로 바꿔도 풀리지 않는다 | 필요 (ADMIN) |
+| GET | `/api/admin/books/hidden` | 관리자가 비공개로 돌린 책 `[{ id, title, author }]` | 필요 (ADMIN) |
+| PATCH | `/api/admin/users/{id}/nickname` | 닉네임 바꾸기 `{ nickname }` (204, 이미 있으면 400) — 책의 작가 이름도 함께 바뀌고 주 2회 제한에 넣지 않는다 | 필요 (ADMIN) |
 | DELETE | `/api/admin/reviews/{id}` | 리뷰 삭제 (관리자) | 필요 (ADMIN) |
 | POST | `/api/admin/books/{id}/cover` | 책 한 권 표지 (재)생성 — DONE 책만, 기존 표지 덮어씀 (202, 백그라운드) | 필요 (ADMIN) |
 | POST | `/api/admin/books/generate-covers` | 표지 없는 DONE 책 표지 일괄 생성 (202, 백그라운드) | 필요 (ADMIN) |

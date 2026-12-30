@@ -1,5 +1,6 @@
 package com.remon.admin;
 
+import com.remon.book.repository.BookRepository;
 import com.remon.exception.UserNotFoundException;
 import com.remon.security.SessionGuard;
 import com.remon.user.entity.Role;
@@ -20,6 +21,23 @@ public class AdminUserService {
     private final RefreshTokenService refreshTokenService;
     private final SessionGuard sessionGuard;
     private final AdminAuditService adminAuditService;
+    private final BookRepository bookRepository;
+
+    /** 닉네임을 바꾼다 (부적절한 닉네임 정리용) — 책에 적힌 작가 이름도 함께 바뀐다. 주 2회 제한은 적용하지 않는다 */
+    @Transactional
+    @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
+    public void changeNickname(String adminEmail, Long userId, String nickname) {
+        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        String next = nickname.strip();
+        String before = user.getNickname();
+        if (next.equals(before)) return;
+        if (userRepository.existsByNickname(next)) {
+            throw new IllegalStateException("이미 사용 중인 닉네임입니다.");
+        }
+        user.changeNicknameByAdmin(next);
+        bookRepository.updateAuthorByPublishedBy(user.getId(), next);
+        adminAuditService.record(adminEmail, "CHANGE_NICKNAME", "계정 #" + userId + " " + before + " → " + next);
+    }
 
     /** 정지한 계정의 책은 목록에서 빠진다(BookRepository.VISIBLE) — 순위 캐시에 남아 있지 않게 비운다 */
     @Transactional

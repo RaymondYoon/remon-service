@@ -25,7 +25,10 @@ public class BookResponse {
     private String status;
 
     private boolean isPublic;
+    /** 관리자가 비공개로 돌린 책인지 — 작가에게 알려 주는 용도 */
+    private boolean adminHidden;
     private Long publishedBy;
+    @lombok.Setter
     private String authorNickname;
     private String authorAvatar;
     private Double averageRating;

@@ -55,7 +55,7 @@ AI가 짧은 전자책/소설을 생성해주는 서비스다.
 /book/:id        → BookDetail.jsx      책 상세(벤토: 표지·정보·평점/읽는 시간/조회수·첫 장 미리보기·작가) + 서재 담기 + 별점/리뷰
 /book/:id/edit   → BookEdit.jsx        내 책 고치기 — 표지 다시 만들기·제목·본문·공개 설정 (ProtectedRoute)
 /admin           → AdminDashboard.jsx  관리자 화면 — 가입자·책·생성 실패·신고 현황, AI 사용량(`getAdminAiUsage` — Gemini·OpenAI 호출 수·토큰·마지막 오류), 최근 만든 책(`getAdminGenerations` — 책별 AI 호출 수·걸린 시간·본문 자동 점검 결과, CSS `ad-gen-`) (ProtectedRoute + 화면에서 isAdmin 확인)
-/admin/users     → AdminUsers.jsx      관리자 가입자 목록 — 이메일·닉네임 검색, 계정 정지/해제 (ProtectedRoute + 화면에서 isAdmin 확인)
+/admin/users     → AdminUsers.jsx      관리자 가입자 목록 — 이메일·닉네임 검색, 계정 정지/해제, 닉네임 바꾸기(`adminChangeNickname`) (ProtectedRoute + 화면에서 isAdmin 확인)
 /admin/reports   → AdminReports.jsx    관리자 신고 목록 — 신고 수·"목록에서 가려짐" 표시 (ProtectedRoute + 화면에서 isAdmin 확인)
 /mypage/safety   → SafetyPage.jsx      신고 · 숨김 관리 — 숨긴 작가 목록·해제, 내 신고 내역 (ProtectedRoute)
 /book/:id/read   → ReadPage.jsx        react-pageflip 책 본문 뷰어 (데스크톱 두 페이지 / 모바일 단일 페이지), 마지막 쪽에서 "다음 편 읽기" 또는 "다음에 읽을 책"(추천 3권 창), 도구 모음의 따옴표 버튼으로 문장 카드

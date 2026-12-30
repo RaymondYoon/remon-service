@@ -197,6 +197,10 @@
   overflow-wrap: anywhere;
 }
 
+.ad-hidden-btn {
+  margin-left: auto;
+}
+
 .ad-gen-bad {
   color: var(--color-error);
 }

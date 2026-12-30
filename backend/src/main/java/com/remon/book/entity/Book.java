@@ -77,11 +77,25 @@ public class Book {
     @Column(name = "report_hidden", nullable = false, columnDefinition = "boolean default false not null")
     private boolean reportHidden = false;
 
+    // 관리자가 비공개로 돌린 책 — 작가만 볼 수 있고, 작가가 공개로 바꿔도 풀리지 않는다 (관리자만 풀 수 있다)
+    @Builder.Default
+    @Column(name = "admin_hidden", nullable = false, columnDefinition = "boolean default false not null")
+    private boolean adminHidden = false;
+
+    /** 다른 사람에게 열려 있는 책인지 — 작가가 공개로 두었고 관리자가 가리지 않은 책 */
+    public boolean isOpen() {
+        return isPublic && !adminHidden;
+    }
+
+    public void changeAdminHidden(boolean hidden) {
+        this.adminHidden = hidden;
+    }
+
     /** 이 사람이 읽을 수 있는 책인지 — 내 책이거나, 완성된 공개 책 (userId 가 null 이면 로그인하지 않은 사람) */
     public boolean isReadableBy(Long userId) {
         boolean mine = publishedBy != null && publishedBy.equals(userId);
         boolean finished = !isAiGenerated || status == null || status == BookStatus.DONE;
-        return mine || (finished && isPublic);
+        return mine || (finished && isOpen());
     }
 
     /** 작가가 제목·본문을 고친다 (null 인 값은 그대로 둔다) */

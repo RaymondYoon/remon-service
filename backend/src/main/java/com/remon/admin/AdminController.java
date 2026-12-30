@@ -53,6 +53,36 @@ public class AdminController {
         adminUserService.unsuspend(authentication.getName(), id);
     }
 
+    /** 닉네임 바꾸기 — 부적절한 닉네임 정리용 */
+    @PatchMapping("/users/{id}/nickname")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeNickname(@PathVariable Long id,
+                               @jakarta.validation.Valid @RequestBody com.remon.user.dto.NicknameRequest request,
+                               Authentication authentication) {
+        adminUserService.changeNickname(authentication.getName(), id, request.getNickname());
+    }
+
+    /** 책을 비공개로 돌린다 — 작가만 볼 수 있고, 작가가 공개로 바꿔도 풀리지 않는다 */
+    @PostMapping("/books/{id}/hide")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void hideBook(@PathVariable Long id, Authentication authentication) {
+        String title = bookService.setAdminHidden(id, true);
+        adminAuditService.record(authentication.getName(), "HIDE_BOOK", "책 #" + id + " " + title);
+    }
+
+    @DeleteMapping("/books/{id}/hide")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unhideBook(@PathVariable Long id, Authentication authentication) {
+        String title = bookService.setAdminHidden(id, false);
+        adminAuditService.record(authentication.getName(), "UNHIDE_BOOK", "책 #" + id + " " + title);
+    }
+
+    /** 관리자가 비공개로 돌린 책 목록 */
+    @GetMapping("/books/hidden")
+    public List<AdminHiddenBookResponse> getHiddenBooks() {
+        return bookService.getAdminHiddenBooks();
+    }
+
     /** 가입자 목록 (최근 가입한 사람부터 200명, keyword = 이메일·닉네임) */
     @GetMapping("/users")
     public List<AdminUserResponse> getUsers(@RequestParam(required = false) String keyword) {

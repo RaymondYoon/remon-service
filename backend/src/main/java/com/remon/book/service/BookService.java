@@ -100,7 +100,7 @@ public class BookService {
         if (request.getParentBookId() != null) {
             parent = bookRepository.findById(request.getParentBookId())
                     .orElseThrow(() -> new BookNotFoundException(request.getParentBookId()));
-            boolean readable = parent.isPublic() || user.getId().equals(parent.getPublishedBy());
+            boolean readable = parent.isOpen() || user.getId().equals(parent.getPublishedBy());
             if (parent.getStatus() != BookStatus.DONE || !readable
                     || parent.getContent() == null || parent.getContent().isBlank()) {
                 throw new IllegalStateException("이어 쓸 수 없는 책입니다.");
@@ -232,6 +232,25 @@ public class BookService {
         deleteWithRelations(book);
     }
 
+    /** 관리자가 책을 비공개로 돌리거나(true) 다시 연다(false) — 바뀐 책의 제목을 돌려준다 */
+    @Transactional
+    @CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
+    public String setAdminHidden(Long bookId, boolean hidden) {
+        Book book = bookRepository.findById(bookId)
+                .orElseThrow(() -> new BookNotFoundException(bookId));
+        book.changeAdminHidden(hidden);
+        bookRepository.save(book);
+        return book.getTitle();
+    }
+
+    /** 관리자가 비공개로 돌린 책 목록 */
+    @Transactional(readOnly = true)
+    public List<com.remon.admin.AdminHiddenBookResponse> getAdminHiddenBooks() {
+        return bookRepository.findByAdminHiddenTrueOrderByIdDesc().stream()
+                .map(b -> new com.remon.admin.AdminHiddenBookResponse(b.getId(), b.getTitle(), b.getAuthor()))
+                .toList();
+    }
+
     /** 탈퇴한 사람의 책 중 남겨 두는 책에 붙는 작가 이름 */
     public static final String WITHDRAWN_AUTHOR = "탈퇴한 사용자";
 
@@ -257,7 +276,7 @@ public class BookService {
     /** 남길 책: 공개·완성된 책 중, 다른 사람이 쓴 다음 편이 있거나 남기기로 한 내 책이 다음 편인 것 */
     private Set<Long> booksToKeep(List<Book> books, Long userId) {
         Map<Long, Book> mine = books.stream()
-                .filter(b -> b.isPublic() && b.getStatus() == BookStatus.DONE)
+                .filter(b -> b.isOpen() && b.getStatus() == BookStatus.DONE)
                 .collect(Collectors.toMap(Book::getId, b -> b));
         Set<Long> kept = new java.util.HashSet<>();
         if (mine.isEmpty()) return kept;
@@ -323,8 +342,12 @@ public class BookService {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
         // 아직 완성되지 않았거나 비공개인 책은 만든 사람에게만 보인다 — 다른 사람에게는 없는 책처럼 응답한다
-        Long viewerId = viewerId(viewerKey);
-        if (!book.isReadableBy(viewerId)) {
+        User viewer = viewer(viewerKey);
+        Long viewerId = viewer == null ? null : viewer.getId();
+        // 관리자가 비공개로 돌린 책은 관리자도 읽을 수 있다 (확인하고 다시 공개할 수 있게) — 작가가 직접 "나만 보기"로 둔 책은 관리자도 못 본다
+        boolean adminReview = viewer != null && viewer.getRole() == com.remon.user.entity.Role.ADMIN
+                && book.isAdminHidden() && book.isPublic() && isFinished(book);
+        if (!book.isReadableBy(viewerId) && !adminReview) {
             throw new BookNotFoundException(id);
         }
         if (viewCountGuard.shouldCount(id, viewerKey)) {
@@ -332,11 +355,11 @@ public class BookService {
             trendingService.recordView(id);
         }
         Double avgRating = reviewRepository.findAverageRatingByBookId(id);
-        String authorAvatar = book.getPublishedBy() == null ? null
-                : userRepository.findById(book.getPublishedBy())
-                        .map(author -> Avatar.orDefault(author.getAvatar()))
-                        .orElse(null);
-        BookResponse response = buildResponse(book, avgRating, authorAvatar);
+        User author = book.getPublishedBy() == null ? null
+                : userRepository.findById(book.getPublishedBy()).orElse(null);
+        BookResponse response = buildResponse(book, avgRating, author == null ? null : Avatar.orDefault(author.getAvatar()));
+        // 작가 이름은 책에 적어 둔 값보다 지금 닉네임을 먼저 쓴다
+        if (author != null && author.getNickname() != null) response.setAuthorNickname(author.getNickname());
         attachParent(response, book, viewerId);
         response.setLikedByMe(viewerId != null && bookLikeRepository.existsByBookIdAndUserId(id, viewerId));
         return response;
@@ -346,7 +369,7 @@ public class BookService {
     private void attachParent(BookResponse response, Book book, Long viewerId) {
         if (book.getParentBookId() == null) return;
         Book parent = bookRepository.findById(book.getParentBookId()).orElse(null);
-        if (parent == null || (!parent.isPublic() && (viewerId == null || !viewerId.equals(parent.getPublishedBy())))) {
+        if (parent == null || (!parent.isOpen() && (viewerId == null || !viewerId.equals(parent.getPublishedBy())))) {
             response.setParentBookId(null);
             return;
         }
@@ -449,16 +472,23 @@ public class BookService {
 
     /** 다른 사람에게 보이는 책인지 (공개 + 완성) */
     private static boolean isListed(Book book) {
-        return book.isPublic() && !book.isReportHidden()
+        return book.isOpen() && !book.isReportHidden()
                 && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
     }
 
     /** 열람자 식별 값이 로그인 사용자의 것이면 그 사용자 id, 아니면 null */
     private Long viewerId(String viewerKey) {
+        User viewer = viewer(viewerKey);
+        return viewer == null ? null : viewer.getId();
+    }
+
+    private User viewer(String viewerKey) {
         if (viewerKey == null || !viewerKey.startsWith(VIEWER_USER_PREFIX)) return null;
-        return userRepository.findByEmail(viewerKey.substring(VIEWER_USER_PREFIX.length()))
-                .map(User::getId)
-                .orElse(null);
+        return userRepository.findByEmail(viewerKey.substring(VIEWER_USER_PREFIX.length())).orElse(null);
+    }
+
+    private static boolean isFinished(Book book) {
+        return !book.isAiGenerated() || book.getStatus() == null || book.getStatus() == BookStatus.DONE;
     }
 
     /** 이 책을 이어 쓴 다음 편 목록 (작가 닉네임 포함) */
@@ -624,6 +654,7 @@ public class BookService {
                 .tone(book.getTone())
                 .status(BookSummaryAssembler.statusName(book))
                 .isPublic(book.isPublic())
+                .adminHidden(book.isAdminHidden())
                 .publishedBy(book.getPublishedBy())
                 .averageRating(avgRating)
                 .viewCount(book.getViewCount())

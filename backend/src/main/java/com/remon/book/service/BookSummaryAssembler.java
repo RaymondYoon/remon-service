@@ -42,7 +42,8 @@ public class BookSummaryAssembler {
         if (books.isEmpty()) return List.of();
         Map<Long, Long> reviewCounts = new HashMap<>();
         Map<Long, Double> ratings = loadRatings(books, reviewCounts);
-        Map<Long, User> authors = withNickname ? loadAuthors(books) : Map.of();
+        // 작가 이름은 책에 적어 둔 값(book.author)이 닉네임 변경을 놓쳤어도 지금 닉네임이 보이게 항상 붙인다
+        Map<Long, User> authors = loadAuthors(books);
         Map<Long, String> parentTitles = loadParentTitles(books);
         return books.stream()
                 // Map.of().get(null) 은 NPE — 작가 없는 책(관리자 직접 등록)이 하나라도 있으면 목록 전체가 500 이 됐다

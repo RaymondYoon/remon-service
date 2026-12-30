@@ -22,7 +22,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     // ── 공통 JPQL 조건 ─────────────────────────────────────────────────────
     // 목록 노출 대상: 공개된 책 중 수동 등록 책 또는 생성 완료(DONE)된 AI 책 — 신고가 쌓여 가려진 책은 뺀다
     // 관리자가 정지한 계정의 책도 뺀다 (정지를 풀면 다시 보인다)
-    String VISIBLE = "(b.isPublic = true AND b.reportHidden = false"
+    String VISIBLE = "(b.isPublic = true AND b.reportHidden = false AND b.adminHidden = false"
             + " AND (b.isAiGenerated = false OR b.status = :doneStatus)"
             + " AND NOT EXISTS (SELECT 1 FROM User su WHERE su.id = b.publishedBy AND su.suspendedAt IS NOT NULL))";
     // 키워드 검색: 제목/작가/장르/키워드(description 에 "키워드: a, b" 로 들어 있다) — keyword 가 null 이면 조건 무시
@@ -227,6 +227,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     long countByStatusIn(Collection<BookStatus> statuses);
 
     long countByReportHiddenTrue();
+
+    /** 관리자가 비공개로 돌린 책 (최근 것부터) */
+    List<Book> findByAdminHiddenTrueOrderByIdDesc();
 
     @Query("SELECT b.likeCount FROM Book b WHERE b.id = :id")
     Optional<Long> findLikeCount(@Param("id") Long id);

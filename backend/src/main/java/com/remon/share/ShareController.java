@@ -53,7 +53,7 @@ public class ShareController {
     }
 
     private static boolean isListed(Book book) {
-        return book.isPublic() && !book.isReportHidden()
+        return book.isOpen() && !book.isReportHidden()
                 && (!book.isAiGenerated() || book.getStatus() == BookStatus.DONE);
     }
 

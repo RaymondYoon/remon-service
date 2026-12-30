@@ -88,7 +88,7 @@ public class ReviewService {
         Long viewerId = viewerEmail == null ? null
                 : userRepository.findByEmail(viewerEmail).map(User::getId).orElse(null);
         if (book != null) {
-            boolean listed = book.isPublic()
+            boolean listed = book.isOpen()
                     && (!book.isAiGenerated() || book.getStatus() == com.remon.book.entity.BookStatus.DONE);
             boolean mine = viewerId != null && viewerId.equals(book.getPublishedBy());
             if (!listed && !mine) throw new BookNotFoundException(bookId);

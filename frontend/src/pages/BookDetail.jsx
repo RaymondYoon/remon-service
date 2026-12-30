@@ -18,7 +18,7 @@ import BookRecommendations from "../components/book/BookRecommendations";
 import BookReviews from "../components/book/BookReviews";
 import LikeButton from "../components/book/LikeButton";
 import ReportDialog from "../components/book/ReportDialog";
-import { getBookById, getSequels, getSeries, getRecommendations, addToLibrary, adminDeleteBook } from "../api/bookApi";
+import { getBookById, getSequels, getSeries, getRecommendations, addToLibrary, adminDeleteBook, adminHideBook, adminUnhideBook } from "../api/bookApi";
 import { getReviews } from "../api/reviewApi";
 import { isLoggedIn, getUser, isAdmin } from "../utils/auth";
 import { useToast } from "../hooks/useToast";
@@ -106,6 +106,28 @@ const BookDetail = () => {
       navigate("/");
     } catch {
       showToast("책 삭제에 실패했습니다.", "error");
+    }
+  };
+
+  // 관리자: 비공개로 돌리기 / 다시 공개 — 돌린 뒤에도 관리자는 이 화면을 볼 수 있다
+  const handleAdminToggleHidden = async () => {
+    const hidden = book.adminHidden;
+    const message = hidden
+      ? "이 책을 다시 공개할까요?"
+      : "이 책을 비공개로 돌릴까요?\n작가만 볼 수 있게 되고, 작가가 공개로 바꿔도 풀리지 않아요. 관리자 화면에서 다시 공개할 수 있어요.";
+    if (!window.confirm(message)) return;
+    try {
+      if (hidden) {
+        await adminUnhideBook(id);
+        setBook((prev) => ({ ...prev, adminHidden: false }));
+        showToast("다시 공개했어요.", "success");
+      } else {
+        await adminHideBook(id);
+        showToast("비공개로 돌렸어요.", "success");
+        setBook((prev) => ({ ...prev, adminHidden: true }));
+      }
+    } catch {
+      showToast("처리하지 못했습니다.", "error");
     }
   };
 
@@ -230,6 +252,7 @@ const BookDetail = () => {
             {tones.map((t) => <span key={t} className="badge">{TONE_LABEL[t] || t}</span>)}
             {book.aiGenerated && <span className="badge"><Sparkles size={12} /> AI 생성</span>}
             {book.public === false && <span className="badge"><Lock size={12} /> 비공개</span>}
+            {book.adminHidden && <span className="badge bd-admin-hidden"><Lock size={12} /> 관리자가 비공개로 돌린 책</span>}
           </div>
           <h1 className="bd-title">{book.title}</h1>
           <p className="bd-author">
@@ -316,6 +339,12 @@ const BookDetail = () => {
               })}
             >
               <Flag size={14} /> 신고
+            </button>
+          )}
+
+          {admin && (
+            <button type="button" className="btn btn--secondary btn--sm bd-admin" onClick={handleAdminToggleHidden}>
+              <Lock size={14} /> {book.adminHidden ? "관리자: 다시 공개" : "관리자: 비공개로 돌리기"}
             </button>
           )}
 

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Ban, CloudOff, RotateCcw, Search, Users } from "lucide-react";
+import { ArrowLeft, Ban, CloudOff, PenLine, RotateCcw, Search, Users } from "lucide-react";
 import Avatar from "../components/Avatar";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminUsers, suspendUser, unsuspendUser } from "../api/bookApi";
+import { getAdminUsers, suspendUser, unsuspendUser, adminChangeNickname } from "../api/bookApi";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
@@ -32,6 +32,24 @@ const AdminUsers = () => {
       showToast(u.suspended ? "정지를 풀었어요." : "계정을 정지했어요.", "success");
     } catch (err) {
       showToast(getErrorMessage(err, "처리하지 못했습니다."), "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const changeNickname = async (u) => {
+    const input = window.prompt(`${u.nickname || u.email} 의 새 닉네임 (최대 20자)\n이 사람이 쓴 책의 작가 이름도 함께 바뀌어요.`, u.nickname || "");
+    if (input == null) return;
+    const next = input.trim();
+    if (!next || next === u.nickname) return;
+    if (next.length > 20) { showToast("닉네임은 최대 20자까지 가능합니다.", "error"); return; }
+    setBusyId(u.id);
+    try {
+      await adminChangeNickname(u.id, next);
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, nickname: next } : x)));
+      showToast("닉네임을 바꿨어요.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "닉네임을 바꾸지 못했습니다."), "error");
     } finally {
       setBusyId(null);
     }
@@ -98,6 +116,14 @@ const AdminUsers = () => {
                   <span className={`badge${u.provider === "kakao" ? " badge--lemon" : ""}`}>{u.provider === "kakao" ? "카카오" : "이메일"}</span>
                   <span className="au-books">책 {u.bookCount}</span>
                   <span className="au-date">{u.joinedAt || "-"}</span>
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--secondary"
+                    onClick={() => changeNickname(u)}
+                    disabled={busyId === u.id}
+                  >
+                    <PenLine size={14} /> 닉네임
+                  </button>
                   {u.role !== "ADMIN" && (
                     <button
                       type="button"

@@ -4,7 +4,8 @@ import { ArrowRight, BookOpen, CloudOff, EyeOff, Flag, Heart, Image, PenLine, Re
 import BentoCard from "../components/ui/BentoCard";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
-import { getAdminStats, getAdminAudit, getAdminAiUsage, getAdminGenerations } from "../api/bookApi";
+import { getAdminStats, getAdminAudit, getAdminAiUsage, getAdminGenerations, getAdminHiddenBooks, adminUnhideBook } from "../api/bookApi";
+import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../api/errors";
 import { isAdmin } from "../utils/auth";
 import { formatCount } from "../utils/format";
@@ -19,6 +20,9 @@ const AUDIT_LABEL = {
   GENERATE_COVERS: "표지 일괄 생성",
   SUSPEND_USER: "계정 정지",
   UNSUSPEND_USER: "정지 해제",
+  HIDE_BOOK: "책 비공개",
+  UNHIDE_BOOK: "책 다시 공개",
+  CHANGE_NICKNAME: "닉네임 변경",
 };
 
 const AI_PROVIDERS = [
@@ -56,6 +60,8 @@ const AdminDashboard = () => {
   const [audit, setAudit] = useState([]);
   const [aiUsage, setAiUsage] = useState(null);
   const [generations, setGenerations] = useState([]);
+  const [hiddenBooks, setHiddenBooks] = useState([]);
+  const showToast = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const admin = isAdmin();
@@ -76,7 +82,21 @@ const AdminDashboard = () => {
     getAdminGenerations()
       .then((res) => setGenerations(Array.isArray(res.data) ? res.data : []))
       .catch(() => setGenerations([]));
+    getAdminHiddenBooks()
+      .then((res) => setHiddenBooks(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setHiddenBooks([]));
   }, []);
+
+  const unhide = async (row) => {
+    if (!window.confirm(`「${row.title}」을(를) 다시 공개할까요?`)) return;
+    try {
+      await adminUnhideBook(row.id);
+      setHiddenBooks((prev) => prev.filter((b) => b.id !== row.id));
+      showToast("다시 공개했어요.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "처리하지 못했습니다."), "error");
+    }
+  };
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
 
@@ -199,6 +219,26 @@ const AdminDashboard = () => {
                   ))}
                 </ul>
               </>
+            )}
+          </section>
+
+          <section className="ad-audit">
+            <h2 className="ad-audit-title">비공개로 돌린 책</h2>
+            <p className="ad-sub">관리자가 비공개로 돌린 책이에요. 작가만 볼 수 있고, 여기서 다시 공개할 수 있어요. 돌리는 건 책 상세의 "관리자: 비공개로 돌리기"에서 해요.</p>
+            {hiddenBooks.length === 0 ? (
+              <p className="ad-note">비공개로 돌린 책이 없어요.</p>
+            ) : (
+              <ul className="ad-audit-list">
+                {hiddenBooks.map((row) => (
+                  <li key={row.id} className="ad-audit-item">
+                    <Link to={`/book/${row.id}`} className="ad-gen-title">{row.title || `책 #${row.id}`}</Link>
+                    <span className="ad-audit-target">{row.author}</span>
+                    <button type="button" className="btn btn--secondary btn--sm ad-hidden-btn" onClick={() => unhide(row)}>
+                      다시 공개
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 

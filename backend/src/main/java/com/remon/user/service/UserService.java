@@ -109,6 +109,8 @@ public class UserService {
     }
 
 
+    /** 닉네임 변경 — 책에 적힌 작가 이름도 바꾸고, 예전 이름이 남지 않게 순위 캐시를 비운다 */
+    @org.springframework.cache.annotation.CacheEvict(value = {"books-rating", "books-views"}, allEntries = true)
     public void updateNickname(String email, String nickname) {
         User user = userRepository.getByEmail(email);
 

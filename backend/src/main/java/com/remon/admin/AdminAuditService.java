@@ -20,7 +20,9 @@ public class AdminAuditService {
 
     @Transactional
     public void record(String adminEmail, String action, String target) {
-        repository.save(new AdminAuditLog(adminEmail, action, target));
+        // target 칸은 255자 — 책 제목처럼 긴 값이 붙어도 넘치지 않게 자른다
+        String safe = target != null && target.length() > 255 ? target.substring(0, 255) : target;
+        repository.save(new AdminAuditLog(adminEmail, action, safe));
     }
 
     @EventListener

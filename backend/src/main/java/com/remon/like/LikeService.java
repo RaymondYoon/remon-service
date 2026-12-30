@@ -59,7 +59,7 @@ public class LikeService {
         Book book = bookRepository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
         boolean finished = !book.isAiGenerated() || book.getStatus() == BookStatus.DONE;
         boolean mine = user.getId().equals(book.getPublishedBy());
-        if (!finished || (!book.isPublic() && !mine)) {
+        if (!finished || (!book.isOpen() && !mine)) {
             throw new BookNotFoundException(bookId);
         }
         return book;

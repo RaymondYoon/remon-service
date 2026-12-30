@@ -163,6 +163,24 @@ export const adminDeleteBook = async (bookId) => {
   return await axiosInstance.delete(`/api/admin/books/${bookId}`);
 };
 
+// 어드민 전용 — 책을 비공개로 돌리기 / 다시 공개 (작가만 볼 수 있고, 작가가 공개로 바꿔도 풀리지 않는다)
+export const adminHideBook = async (bookId) => {
+  return await axiosInstance.post(`/api/admin/books/${bookId}/hide`);
+};
+export const adminUnhideBook = async (bookId) => {
+  return await axiosInstance.delete(`/api/admin/books/${bookId}/hide`);
+};
+
+/** 관리자: 비공개로 돌린 책 [{ id, title, author }] */
+export const getAdminHiddenBooks = async () => {
+  return await axiosInstance.get("/api/admin/books/hidden");
+};
+
+// 어드민 전용 — 가입자 닉네임 바꾸기 (책의 작가 이름도 함께 바뀐다)
+export const adminChangeNickname = async (userId, nickname) => {
+  return await axiosInstance.patch(`/api/admin/users/${userId}/nickname`, { nickname });
+};
+
 // 어드민 전용 — 리뷰 강제 삭제
 export const adminDeleteReview = async (reviewId) => {
   return await axiosInstance.delete(`/api/admin/reviews/${reviewId}`);
