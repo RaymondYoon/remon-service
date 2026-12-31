@@ -323,7 +323,7 @@ Authorization: Bearer <token>
 - 유저 엔티티는 응답으로 그대로 내보내지 않는다 (비밀번호 해시 포함) — 계정 정보는 `MeResponse`, 공개 프로필은 `UserProfileResponse`
 - **프롬프트 엔지니어링**: 문체별 규칙 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
 - **문체** (`StoryPrompt.style`, `book.style`): `PLAIN`(기본)은 `PLAIN_PROSE_RULES` — 작은 사건, 필수 반전 없음, 짧고 평범한 대사, 감정은 사물과 사소한 행동으로, 설명 없는 결말. `LIVELY` 는 `PROSE_RULES` — 훅·반전·대사 중심(예전 방식). 첫 프롬프트의 역할·서사 구조·묘사 기법·구상·타겟 독자 줄과, 이어 쓰는 요청(`firstLength`·`middlePart`·`extraPart`·`lastPartPrompt`)·보강(`buildExpandPrompt`)이 문체에 따라 달라진다. 이어 쓰기는 앞 편의 문체(NULL 이면 LIVELY)
-- **제목**: 장르별 예시 제목을 두지 않는다(모델이 예시를 흉내 낸다). 본문에 나온 사물·장소·말에서 가져오고 "무엇의 무엇" 꼴 금지. 감싼 괄호·따옴표는 `GeminiTextGenerator.cleanTitle` 이 뗀다
+- **제목**: 장르별 예시 제목을 두지 않는다(모델이 예시를 흉내 낸다). 본문에 나온 사물·장소·말에서 가져오고 "무엇의 무엇" 꼴 금지. 감싼 괄호·따옴표는 `GeminiTextGenerator.cleanTitle` 이 뗀다. 제목은 응답 맨 앞에 쓰게 한다("본문을 다 쓴 뒤 지어라"라고 쓰면 나누어 쓸 때 제목을 마지막 응답 끝으로 미룬다) — 그래도 뒤에 붙어 오면 `splitMarkers` 가 떼어 제목으로 쓴다
 
 ---
 

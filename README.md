@@ -57,7 +57,7 @@
 | Web | React 19, react-router-dom v7, axios, react-pageflip, fetch 스트림(SSE), CSS 변수(다크/라이트), 홈 화면 설치(PWA manifest) |
 | App | React Native 0.81 (Expo SDK 54), React Navigation v7, gesture-handler, AsyncStorage |
 | Infra | Railway(백엔드·MySQL·Redis), Vercel(웹), Docker Compose / H2 dev 프로파일(로컬), GitHub Actions(CI) |
-| Test | JUnit 5 + Mockito + H2 (238개), JaCoCo, Jest (52개) |
+| Test | JUnit 5 + Mockito + H2 (240개), JaCoCo, Jest (52개) |
 
 ---
 
@@ -312,7 +312,7 @@ API 주소는 `app/.env` 의 `EXPO_PUBLIC_API_URL` 로 바꾼다 (없으면 운�
 ## 테스트
 
 ```bash
-cd backend  && ./gradlew test                    # JUnit 238개 (H2, 외부 API 불필요) + JaCoCo 리포트
+cd backend  && ./gradlew test                    # JUnit 240개 (H2, 외부 API 불필요) + JaCoCo 리포트
 cd frontend && npm test -- --watchAll=false      # Jest 52개 (인증 유틸, 페이지 분할, SSE 파서, 이야기 씨앗, 문장 카드, 소리로 듣기, 리뷰·시리즈 컴포넌트)
 ```
 

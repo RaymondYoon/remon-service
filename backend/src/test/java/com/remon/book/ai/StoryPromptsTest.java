@@ -79,7 +79,7 @@ class StoryPromptsTest {
         assertThat(livelyText).contains("강렬한 훅", "본문의 3분의 1 이상을 대화로", "되돌릴 수 없는 선택")
                 .doesNotContain("담백하고 절제된 문체");
         // 제목 규칙은 두 문체가 같다 — 예전의 장르별 예시 제목은 없다
-        assertThat(plainText).contains("\"무엇의 무엇\" 꼴").doesNotContain("화요일의 커피");
+        assertThat(plainText).contains("\"무엇의 무엇\" 꼴", "맨 첫 줄은 반드시 [TITLE]").doesNotContain("화요일의 커피", "본문을 다 쓴 뒤");
         assertThat(livelyText).contains("\"무엇의 무엇\" 꼴").doesNotContain("화요일의 커피");
 
         assertThat(StoryPrompts.middlePart(plain)).contains("작은 발견", "담백한 문체를 끝까지");
@@ -90,6 +90,27 @@ class StoryPromptsTest {
         GeneratedStory story = new GeneratedStory("반찬통", "짧은 글");
         assertThat(StoryPrompts.buildExpandPrompt(story, plain)).contains("[감정]");
         assertThat(StoryPrompts.buildExpandPrompt(story, lively)).doesNotContain("[감정]");
+    }
+
+    @Test
+    @DisplayName("splitMarkers - 제목이 본문 뒤에 붙거나 없어도 표시를 제목·본문에 남기지 않는다")
+    void splitMarkers() {
+        assertThat(GeminiTextGenerator.splitMarkers("[TITLE]\n유리병\n[CONTENT]\n서온은 걸었다.")).containsExactly("유리병", "서온은 걸었다.");
+        assertThat(GeminiTextGenerator.splitMarkers("[CONTENT]\n서온은 걸었다.")).containsExactly("", "서온은 걸었다.");
+        assertThat(GeminiTextGenerator.splitMarkers("서온은 산길을 내려갔다.\n\n[TITLE]\n유리병")).containsExactly("유리병", "서온은 산길을 내려갔다.");
+        assertThat(GeminiTextGenerator.splitMarkers("[CONTENT]\n서온은 걸었다.\n\n[TITLE] \"유리병\"\n")).containsExactly("유리병", "서온은 걸었다.");
+        assertThat(GeminiTextGenerator.splitMarkers("표시 없는 이어 쓴 글")).containsExactly("", "표시 없는 이어 쓴 글");
+    }
+
+    @Test
+    @DisplayName("trimDangling - 문장 중간에서 끊긴 앞부분의 토막만 버린다")
+    void trimDangling() {
+        StringBuilder cut = new StringBuilder("서온은 어쩔 줄을 몰라 했다. 가져");
+        GeminiTextGenerator.trimDangling(cut);
+        assertThat(cut.toString()).isEqualTo("서온은 어쩔 줄을 몰라 했다.");
+        StringBuilder whole = new StringBuilder("\"먼저 내려가 있어.\"\n");
+        GeminiTextGenerator.trimDangling(whole);
+        assertThat(whole.toString()).isEqualTo("\"먼저 내려가 있어.\"\n");
     }
 
     @Test

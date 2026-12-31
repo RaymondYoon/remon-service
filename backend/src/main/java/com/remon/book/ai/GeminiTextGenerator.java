@@ -127,7 +127,11 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     @Override
     public GeneratedStory generate(StoryPrompt storyPrompt) {
-        return expandIfShort(generatePlain(storyPrompt), storyPrompt, StoryStreamListener.NONE);
+        return expandIfShort(titled(generatePlain(storyPrompt)), storyPrompt, StoryStreamListener.NONE);
+    }
+
+    private static GeneratedStory titled(GeneratedStory story) {
+        return story.title() == null || story.title().isBlank() ? new GeneratedStory(UNTITLED, story.content()) : story;
     }
 
     private GeneratedStory generatePlain(StoryPrompt storyPrompt) {
@@ -227,11 +231,11 @@ public class GeminiTextGenerator implements StoryTextGenerator {
     public GeneratedStory generate(StoryPrompt storyPrompt, StoryStreamListener listener) {
         GeneratedStory story;
         try {
-            story = parts > 1 ? generateInParts(storyPrompt, listener) : generateStreaming(storyPrompt, listener);
+            story = titled(parts > 1 ? generateInParts(storyPrompt, listener) : generateStreaming(storyPrompt, listener));
         } catch (Exception e) {
             log.warn("Gemini 스트리밍 생성 실패 — 일반 호출로 대체. message: {}", e.getMessage());
             listener.onReset();
-            story = generatePlain(storyPrompt);
+            story = titled(generatePlain(storyPrompt));
             listener.onTitle(story.title());
             listener.onContentDelta(story.content());
         }
@@ -268,24 +272,31 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         contents.add(modelTurn(first.raw()));
         StringBuilder content = new StringBuilder(firstPart.content());
         int partNo = 1;
+        // 첫 부분에 제목이 없으면(모델이 제목을 끝으로 미룬 경우) 뒤에 붙어 온 제목을 쓴다
+        String title = firstPart.title();
 
         if (three) {
-            continueStory(contents, content, withCast(middlePart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener);
+            title = titleOr(title, continueStory(contents, content, withCast(middlePart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener));
         }
         // 부분마다 분량이 기대보다 짧게 나오면, 결말을 쓰기 전에 장면을 더 이어 쓰게 해 분량을 채운다
         for (int extra = 0; extra < MAX_EXTRA_PARTS && content.length() < lengthBeforeEnding; extra++) {
             log.info("결말 전 분량 부족 ({}자 / {}자) — 장면 추가 요청", content.length(), lengthBeforeEnding);
-            continueStory(contents, content, withCast(extraPart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener);
+            title = titleOr(title, continueStory(contents, content, withCast(extraPart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener));
         }
         // 마지막 부분을 쓰기 직전에, 지금까지 쓴 글에 아직 안 나온 인물을 코드로 확인해 알려 준다 (추가 호출 없음)
         String lastPrompt = lastPartPrompt(three ? "6~7" : "5~7", storyPrompt, content.toString());
-        continueStory(contents, content, lastPrompt, ++partNo, listener);
+        title = titleOr(title, continueStory(contents, content, lastPrompt, ++partNo, listener));
         log.info("나누어 쓰기 완료 - {}번 호출, 전체 {}자", partNo, content.length());
-        return new GeneratedStory(firstPart.title(), content.toString());
+        if (firstPart.title().isBlank()) {
+            log.warn("첫 부분에 제목이 없었음 — 사용한 제목: '{}'", titleOr(title, UNTITLED));
+            listener.onTitle(titleOr(title, UNTITLED));
+        }
+        return new GeneratedStory(titleOr(title, UNTITLED), content.toString());
     }
 
     /** 같은 대화에 prompt 를 이어 보내 다음 부분을 받아 content 뒤에 붙인다 */
-    private void continueStory(List<Map<String, Object>> contents, StringBuilder content, String prompt,
+    /** @return 이 부분에 제목이 붙어 왔으면 그 제목, 아니면 "" */
+    private String continueStory(List<Map<String, Object>> contents, StringBuilder content, String prompt,
                                int partNo, StoryStreamListener listener) {
         contents.add(userTurn(prompt));
         listener.onContentDelta(PART_SEPARATOR);
@@ -311,13 +322,16 @@ public class GeminiTextGenerator implements StoryTextGenerator {
                 delay *= 3;
             }
         }
-        String part = stripMarkers(next.raw());
+        String[] split = splitMarkers(next.raw());
+        String part = split[1];
         log.info("{}번째 부분 완료 - {}자, finishReason: {}", partNo, part.length(), next.finishReason());
         if (part.isBlank()) {
             throw new IllegalStateException(partNo + "번째 부분 응답이 비어 있습니다.");
         }
         contents.add(modelTurn(next.raw()));
+        trimDangling(content);
         content.append(PART_SEPARATOR).append(part);
+        return split[0];
     }
 
     private static void sleep(long ms) {
@@ -331,12 +345,52 @@ public class GeminiTextGenerator implements StoryTextGenerator {
 
     private static final String PART_SEPARATOR = "\n\n";
 
-    /** 후반부 응답에 모델이 [TITLE]/[CONTENT] 표시를 다시 붙인 경우 본문만 남긴다 */
-    private static String stripMarkers(String raw) {
-        String text = raw.strip();
-        int contentAt = text.toUpperCase().indexOf("[CONTENT]");
-        if (contentAt >= 0) text = text.substring(contentAt + "[CONTENT]".length()).strip();
-        return text;
+    /**
+     * 앞부분이 문장 중간에서 끊겼으면("…몰라 했다. 가져") 끊긴 토막을 버린다 —
+     * 이어 쓰는 응답은 그 문장을 처음부터 다시 쓰므로("가져온 …") 그대로 붙이면 토막이 두 번 보인다.
+     */
+    static void trimDangling(StringBuilder content) {
+        int end = content.length();
+        while (end > 0 && Character.isWhitespace(content.charAt(end - 1))) end--;
+        int last = -1;
+        for (int i = end - 1; i >= 0 && end - i <= 80; i--) {
+            if (".!?…\"”’".indexOf(content.charAt(i)) >= 0) { last = i; break; }
+        }
+        if (last >= 0 && last < end - 1) content.setLength(last + 1);
+    }
+
+    /** 제목을 받지 못했을 때 쓰는 이름 — 작가가 고치기 화면에서 바꿀 수 있다 */
+    static final String UNTITLED = "제목 없는 이야기";
+
+    /**
+     * 표시가 어디에 붙어 왔든 {제목, 본문}으로 나눈다 (제목이 없으면 "").
+     * 모델이 제목을 본문 뒤에 붙이거나("본문 … [TITLE] 제목"), 이어 쓴 부분에 표시를 다시 붙이는 일이 있다.
+     */
+    static String[] splitMarkers(String raw) {
+        String body = raw.strip();
+        String upper = body.toUpperCase();
+        int titleAt = upper.lastIndexOf("[TITLE]");
+        int contentAt = upper.indexOf("[CONTENT]");
+        String title = "";
+        if (titleAt >= 0 && contentAt > titleAt) {
+            // 앞에 붙은 꼴: [TITLE] 제목 [CONTENT] 본문
+            title = cleanTitle(body.substring(titleAt + "[TITLE]".length(), contentAt));
+            body = body.substring(contentAt + "[CONTENT]".length()).strip();
+        } else {
+            if (titleAt >= 0) {
+                // 뒤에 붙은 꼴: 본문 [TITLE] 제목 — 제목은 표시 다음 한 줄
+                String firstLine = body.substring(titleAt + "[TITLE]".length()).strip().split("\\r?\\n", 2)[0];
+                if (firstLine.length() <= 40) title = cleanTitle(firstLine);
+                body = body.substring(0, titleAt).strip();
+            }
+            contentAt = body.toUpperCase().indexOf("[CONTENT]");
+            if (contentAt >= 0) body = body.substring(contentAt + "[CONTENT]".length()).strip();
+        }
+        return new String[]{title, body};
+    }
+
+    private static String titleOr(String title, String fallback) {
+        return title != null && !title.isBlank() ? title : fallback;
     }
 
     private static Map<String, Object> modelTurn(String text) {
@@ -520,6 +574,15 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             if (!title.isBlank() && !content.isBlank()) {
                 log.info("구분자 파싱 성공 - title: '{}', contentLength: {}", title, content.length());
                 return new GeneratedStory(title, content);
+            }
+        }
+
+        // 제목이 본문 뒤에 붙었거나 아예 없는 경우 — 표시를 제목으로 저장하지 않는다 (제목은 "" 일 수 있다)
+        if (raw.toUpperCase().contains("[CONTENT]") || raw.toUpperCase().contains("[TITLE]")) {
+            String[] split = splitMarkers(raw);
+            if (!split[1].isBlank()) {
+                log.warn("구분자 순서가 어긋남 — 제목: '{}', contentLength: {}", split[0], split[1].length());
+                return new GeneratedStory(split[0], split[1]);
             }
         }
 
