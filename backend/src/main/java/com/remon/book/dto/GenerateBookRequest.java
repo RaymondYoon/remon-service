@@ -43,5 +43,8 @@ public class GenerateBookRequest {
     @Size(max = 4, message = "조연은 최대 4명입니다.")
     private List<@Size(max = 20) String> characters;      // 조연 이름 목록 (선택)
 
+    @Size(max = 10)
+    private String style;                 // 문체 "PLAIN"(담백한 소설, 기본) | "LIVELY"(톡톡 튀는 이야기) — 이어 쓰기는 앞 편을 따른다
+
     private Long parentBookId;            // 이어 쓰기: 이 책의 다음 편으로 만든다 (선택)
 }

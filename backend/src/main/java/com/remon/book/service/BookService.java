@@ -111,6 +111,11 @@ public class BookService {
         String genre = (parent != null && parent.getGenre() != null && !parent.getGenre().isBlank())
                 ? parent.getGenre() : request.getGenre();
 
+        // 문체도 앞 편을 따른다. 문체를 고르기 전에 만든 책(NULL)은 예전 방식(LIVELY)으로 쓴 책이다
+        String style = parent != null
+                ? (parent.getStyle() != null ? StoryPrompt.normalizeStyle(parent.getStyle()) : StoryPrompt.STYLE_LIVELY)
+                : StoryPrompt.normalizeStyle(request.getStyle());
+
         lemonService.consumeLemon(email);
 
         String author = (user.getNickname() != null && !user.getNickname().isBlank())
@@ -123,6 +128,7 @@ public class BookService {
                 .isAiGenerated(true)
                 .genre(genre)
                 .tone(request.getTone() != null ? String.join(", ", request.getTone()) : null)
+                .style(style)
                 .publishedDate(businessTime.today())
                 .price(0.0)
                 .publishedBy(user.getId())
@@ -132,7 +138,7 @@ public class BookService {
 
         Book savedBook = bookRepository.save(book);
         // 실제 생성은 트랜잭션 커밋 후 BookGenerationTask 가 시작한다 (AFTER_COMMIT)
-        StoryPrompt prompt = StoryPrompt.from(request);
+        StoryPrompt prompt = StoryPrompt.from(request).withStyle(style);
         if (parent != null) prompt = prompt.withGenre(genre).withPrevious(parent.getTitle(), parent.getContent());
         eventPublisher.publishEvent(new BookGenerationRequestedEvent(savedBook.getId(), prompt));
         return buildResponse(savedBook, null);

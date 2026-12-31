@@ -20,9 +20,20 @@ public record StoryPrompt(
         List<String> characters,
         /** 이어 쓰기일 때 앞 편의 제목·본문 (아니면 null) */
         String previousTitle,
-        String previousContent
+        String previousContent,
+        /** 문체 — PLAIN(담백한 소설, 기본) / LIVELY(톡톡 튀는 이야기) */
+        String style
 ) {
+    public static final String STYLE_PLAIN = "PLAIN";
+    public static final String STYLE_LIVELY = "LIVELY";
+
+    /** 모르는 값·빈 값은 기본(담백한 소설)으로 본다 */
+    public static String normalizeStyle(String style) {
+        return style != null && STYLE_LIVELY.equalsIgnoreCase(style.strip()) ? STYLE_LIVELY : STYLE_PLAIN;
+    }
+
     public StoryPrompt {
+        style             = normalizeStyle(style);
         keywords          = copyOrEmpty(keywords);
         tones             = copyOrEmpty(tones);
         protagonistNames  = copyOrEmpty(protagonistNames);
@@ -49,19 +60,36 @@ public record StoryPrompt(
                        List<String> protagonistNames, List<String> protagonistTraits, String viewpoint,
                        String synopsis, List<String> characters) {
         this(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint, synopsis, characters,
-                null, null);
+                null, null, null);
+    }
+
+    public StoryPrompt(List<String> keywords, String genre, List<String> tones, String ending,
+                       List<String> protagonistNames, List<String> protagonistTraits, String viewpoint,
+                       String synopsis, List<String> characters, String previousTitle, String previousContent) {
+        this(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint, synopsis, characters,
+                previousTitle, previousContent, null);
+    }
+
+    /** 문체만 바꾼 프롬프트 — 이어 쓰기는 앞 편의 문체를 그대로 쓴다 */
+    public StoryPrompt withStyle(String newStyle) {
+        return new StoryPrompt(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint,
+                synopsis, characters, previousTitle, previousContent, newStyle);
+    }
+
+    public boolean isPlain() {
+        return STYLE_PLAIN.equals(style);
     }
 
     /** 앞 편을 이어받는 프롬프트로 바꾼다 */
     public StoryPrompt withPrevious(String title, String content) {
         return new StoryPrompt(keywords, genre, tones, ending, protagonistNames, protagonistTraits, viewpoint,
-                synopsis, characters, title, content);
+                synopsis, characters, title, content, style);
     }
 
     /** 장르만 바꾼 프롬프트 — 이어 쓰기는 앞 편의 장르를 그대로 쓴다 */
     public StoryPrompt withGenre(String newGenre) {
         return new StoryPrompt(keywords, newGenre, tones, ending, protagonistNames, protagonistTraits, viewpoint,
-                synopsis, characters, previousTitle, previousContent);
+                synopsis, characters, previousTitle, previousContent, style);
     }
 
     public boolean isSequel() {
@@ -78,7 +106,9 @@ public record StoryPrompt(
                 request.getProtagonistTrait(),
                 request.getViewpoint(),
                 request.getSynopsis(),
-                request.getCharacters()
+                request.getCharacters(),
+                null, null,
+                request.getStyle()
         );
     }
 

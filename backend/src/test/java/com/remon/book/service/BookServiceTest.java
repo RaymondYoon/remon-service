@@ -156,6 +156,9 @@ class BookServiceTest {
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().bookId()).isEqualTo(42L);
         assertThat(event.getValue().prompt().keywords()).containsExactly("우주");
+        // 문체를 보내지 않으면 담백한 소설
+        assertThat(saved.getValue().getStyle()).isEqualTo("PLAIN");
+        assertThat(event.getValue().prompt().isPlain()).isTrue();
     }
 
     private static GenerateBookRequest sequelRequest(Long parentId) {
@@ -207,6 +210,9 @@ class BookServiceTest {
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().prompt().genre()).isEqualTo("로맨스");
         assertThat(event.getValue().prompt().isSequel()).isTrue();
+        // 문체를 고르기 전에 만든 앞 편(style NULL)은 예전 방식으로 이어 쓴다
+        assertThat(saved.getValue().getStyle()).isEqualTo("LIVELY");
+        assertThat(event.getValue().prompt().isPlain()).isFalse();
     }
 
     @Test

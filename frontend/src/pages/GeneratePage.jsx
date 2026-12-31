@@ -14,7 +14,7 @@ import ChipGroup from "../components/generate/ChipGroup";
 import KeywordInput from "../components/generate/KeywordInput";
 import NameListInput from "../components/generate/NameListInput";
 import {
-  GENRES, TONES, ENDINGS, VIEWPOINTS, PROTAGONIST_TRAITS,
+  GENRES, TONES, ENDINGS, VIEWPOINTS, STYLES, PROTAGONIST_TRAITS,
   MAX_KEYWORDS, MAX_TONES, MAX_TRAITS, MAX_PROTAGONISTS, MAX_CHARACTERS,
 } from "../components/generate/generateOptions";
 import { pickStorySeed } from "../components/generate/storySeeds";
@@ -56,6 +56,7 @@ const GeneratePage = () => {
   const [characters, setCharacters]     = useState([]);
   const [synopsis, setSynopsis] = useState("");
   const [viewpoint, setViewpoint]             = useState("3인칭");
+  const [style, setStyle]                     = useState("PLAIN");
   const [protagonistTraits, setProtagonistTraits] = useState([]);
   const [loading, setLoading]           = useState(false);
   const [error, setError]               = useState("");
@@ -79,6 +80,7 @@ const GeneratePage = () => {
       if (chars) setCharacters(chars);
       if (typeof draft.synopsis === "string") setSynopsis(draft.synopsis.slice(0, 100));
       if (VIEWPOINTS.some((o) => o.value === draft.viewpoint)) setViewpoint(draft.viewpoint);
+      if (STYLES.some((o) => o.value === draft.style)) setStyle(draft.style);
       const traits = strings(draft.protagonistTraits, MAX_TRAITS)?.filter((t) => PROTAGONIST_TRAITS.includes(t));
       if (traits) setProtagonistTraits(traits);
     }
@@ -89,10 +91,10 @@ const GeneratePage = () => {
     if (!draftReady || sequelOf) return;
     try {
       localStorage.setItem(draftKey(), JSON.stringify({
-        keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, protagonistTraits,
+        keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, style, protagonistTraits,
       }));
     } catch { /* 저장 공간이 없으면 그냥 넘어간다 */ }
-  }, [draftReady, sequelOf, keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, protagonistTraits]);
+  }, [draftReady, sequelOf, keywords, genre, tones, ending, protagonistNames, characters, synopsis, viewpoint, style, protagonistTraits]);
 
   const hasInput = keywords.length > 0 || synopsis.trim() !== "" || protagonistTraits.length > 0
     || characters.length > 0 || protagonistNames.some((n) => n.trim() !== "");
@@ -220,6 +222,7 @@ const GeneratePage = () => {
         // 이어 쓰기에서는 주인공·시점·성격을 보내지 않는다 — 서버가 앞 편을 따르게 한다
         protagonistNames: !isSequel && validProtagonistNames.length > 0 ? validProtagonistNames : null,
         viewpoint: isSequel ? null : viewpoint,
+        style: isSequel ? null : style,
         protagonistTrait: !isSequel && protagonistTraits.length > 0 ? protagonistTraits : null,
         synopsis: synopsis.trim() || null,
         characters: validCharacters.length > 0 ? validCharacters : null,
@@ -301,6 +304,7 @@ const GeneratePage = () => {
                 <div><dt>장르</dt><dd>{parentBook?.genre || "앞 편 그대로"}</dd></div>
                 <div><dt>주인공</dt><dd>앞 편의 인물·말투 그대로</dd></div>
                 <div><dt>서술 시점</dt><dd>앞 편 그대로</dd></div>
+                <div><dt>문체</dt><dd>앞 편 그대로</dd></div>
               </dl>
             </div>
 
@@ -364,7 +368,11 @@ const GeneratePage = () => {
             <ChipGroup options={GENRE_OPTIONS} isActive={(v) => genre === v} onSelect={setGenre} />
           </GenerateField>
 
-          <p className="gen-section-title"><span>02</span> 분위기와 결말</p>
+          <p className="gen-section-title"><span>02</span> 문체 · 분위기와 결말</p>
+
+          <GenerateField label="문체" hint={STYLES.find((o) => o.value === style)?.desc}>
+            <ChipGroup options={STYLES} isActive={(v) => style === v} onSelect={setStyle} />
+          </GenerateField>
 
           <GenerateField label="분위기" hint="최대 2개 선택">
             <ChipGroup options={TONES} isActive={(v) => tones.includes(v)} onSelect={toggleTone} multi />
@@ -431,6 +439,7 @@ const GeneratePage = () => {
             <div><dt>장르</dt><dd>{isSequel ? (parentBook?.genre || "앞 편 그대로") : genre}</dd></div>
             <div><dt>분위기</dt><dd>{tones.map((t) => labelOf(TONES, t)).join(", ")}</dd></div>
             <div><dt>결말</dt><dd>{labelOf(ENDINGS, ending)}</dd></div>
+            {!isSequel && <div><dt>문체</dt><dd>{labelOf(STYLES, style)}</dd></div>}
             {!isSequel && <div><dt>시점</dt><dd>{viewpoint}</dd></div>}
             {isSequel && characters.some((c) => c.trim()) && (
               <div><dt>새 인물</dt><dd>{characters.filter((c) => c.trim()).join(", ")}</dd></div>

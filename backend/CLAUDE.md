@@ -96,7 +96,7 @@ com.remon/
 |--------|-----------|------|
 | `users` | id, email, password, provider, providerId, nickname, role, created_at, nickname_change_count (default 0), nickname_changed_at (nullable), avatar (nullable, V7 — 프로필 캐릭터 키, NULL = 레몬), token_version (V13 — 올리면 그 전에 발급한 액세스 토큰이 끊긴다), suspended_at (V14 — 관리자가 정지한 시각, NULL = 정상) | email UNIQUE. role: USER/ADMIN/DEMO(체험 계정 — V18 에서 컬럼을 VARCHAR 로 맞춤) |
 | `admin_audit_logs` | id, admin_email, action(LOGIN/DELETE_BOOK/DELETE_REVIEW/RESOLVE_REPORT/GENERATE_COVER(S)), target, created_at | V13 — 관리자가 한 일. 계정을 가리키지 않아(이메일 문자열) 탈퇴 정리 대상이 아니다 |
-| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, admin_hidden (V22 — 관리자가 비공개로 돌린 책. 남에게 열려 있는지는 `Book.isOpen()` = isPublic && !adminHidden 으로 본다), parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
+| `book` | id, title, author, content (TEXT), genre, tone, status, isAiGenerated, isPublic, publishedBy, coverImageUrl, viewCount (bigint default 0), created_at, lemon_refunded, style (V24 — 문체 PLAIN/LIVELY, NULL = 문체를 고르기 전에 만든 책 → LIVELY 로 본다), admin_hidden (V22 — 관리자가 비공개로 돌린 책. 남에게 열려 있는지는 `Book.isOpen()` = isPublic && !adminHidden 으로 본다), parent_book_id (V8 — 이어 쓰기의 앞 편, NULL = 독립된 책), report_hidden (V12 — 신고가 쌓여 목록에서 가린 책) | status: PENDING/GENERATING/DONE/FAILED — created_at·lemon_refunded 는 V6 |
 | `user_books` | id, user_id, book_id, status, lastReadPage, savedAt, last_read_at (V14 — 마지막으로 읽은 시각) | UNIQUE(user_id, book_id); status: SAVED/READING/DONE |
 | `reviews` | id, book_id, user_id, rating (1–5), content (TEXT), createdAt, author_reply (TEXT)·author_replied_at (V17 — 작가의 답글, 없으면 NULL) | UNIQUE(book_id, user_id) — 중복 방지 |
 | `follows` | id, follower_id, following_id, createdAt | UNIQUE(follower_id, following_id) |
@@ -280,6 +280,7 @@ Authorization: Bearer <token>
   "protagonistNames": ["지우", "하늘"],  // 선택, 최대 3명, 비워두면 AI가 결정
   "protagonistTrait": ["비밀이 있는", "천재적인"],  // 선택, 최대 3개 (17종)
   "viewpoint": "1인칭",                  // "1인칭" | "3인칭" (선택, 기본 "3인칭")
+  "style": "PLAIN",                      // 문체 "PLAIN"(담백한 소설, 기본) | "LIVELY"(톡톡 튀는 이야기) — 이어 쓰기는 앞 편을 따른다
   "synopsis": "두 소년이 시간여행 장치를 발견한다",  // 한 줄 시놉시스 (선택)
   "characters": ["박사 김현우", "외계인 제로"]       // 조연 등장인물, 최대 4명 (선택)
 }
@@ -320,7 +321,9 @@ Authorization: Bearer <token>
 - 입력 제한(`GenerateBookRequest`): 키워드 4개·각 20자, 분위기 2개, 주인공 3명, 성격 3개, 조연 4명, 시놉시스 200자 — 프롬프트에 그대로 들어가므로 서버에서도 막는다
 - 회원가입은 `provider`/`providerId` 를 받지 않는다(항상 local). 로그인·회원가입은 인증용 요청 한도(`ratelimit.auth-per-minute`)를 쓴다
 - 유저 엔티티는 응답으로 그대로 내보내지 않는다 (비밀번호 해시 포함) — 계정 정보는 `MeResponse`, 공개 프로필은 `UserProfileResponse`
-- **프롬프트 엔지니어링**: 서사구조(훅+기승전결) / Showing > Telling / 오감 묘사 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
+- **프롬프트 엔지니어링**: 문체별 규칙 / 타겟독자(성인) / CoT 집필 구상 단계 / 시놉시스·조연·다중 성격·다중 분위기 반영
+- **문체** (`StoryPrompt.style`, `book.style`): `PLAIN`(기본)은 `PLAIN_PROSE_RULES` — 작은 사건, 필수 반전 없음, 짧고 평범한 대사, 감정은 사물과 사소한 행동으로, 설명 없는 결말. `LIVELY` 는 `PROSE_RULES` — 훅·반전·대사 중심(예전 방식). 첫 프롬프트의 역할·서사 구조·묘사 기법·구상·타겟 독자 줄과, 이어 쓰는 요청(`firstLength`·`middlePart`·`extraPart`·`lastPartPrompt`)·보강(`buildExpandPrompt`)이 문체에 따라 달라진다. 이어 쓰기는 앞 편의 문체(NULL 이면 LIVELY)
+- **제목**: 장르별 예시 제목을 두지 않는다(모델이 예시를 흉내 낸다). 본문에 나온 사물·장소·말에서 가져오고 "무엇의 무엇" 꼴 금지. 감싼 괄호·따옴표는 `GeminiTextGenerator.cleanTitle` 이 뗀다
 
 ---
 

@@ -26,6 +26,12 @@ export const VIEWPOINTS = [
   { value: "1인칭", label: "1인칭 (내가 주인공)" },
 ];
 
+// 문체 — 서버 값과 같다 (StoryPrompt.STYLE_PLAIN / STYLE_LIVELY). 이어 쓰기는 앞 편을 따른다
+export const STYLES = [
+  { value: "PLAIN",  label: "담백한 소설", desc: "작은 사건, 절제된 문장. 조용히 읽히는 단편" },
+  { value: "LIVELY", label: "톡톡 튀는 이야기", desc: "빠른 전개와 반전, 대사가 많은 이야기" },
+];
+
 export const PROTAGONIST_TRAITS = ["소심한", "까칠한", "비밀이 있는", "천재적인", "상처받은", "엉뚱한", "고집스러운", "순수한", "냉소적인", "외로운", "야망있는", "겁쟁이", "반항적인", "활발한", "긍정적인", "다정한", "유쾌한"];
 
 export const MAX_KEYWORDS = 4;

@@ -64,6 +64,44 @@ class StoryPromptsTest {
     }
 
     @Test
+    @DisplayName("문체 - 기본은 담백한 소설, LIVELY 는 예전 방식. 이어 쓰는 요청에도 문체가 따라간다")
+    void 문체() {
+        StoryPrompt plain = prompt(null, null);
+        StoryPrompt lively = plain.withStyle("lively");
+        assertThat(plain.isPlain()).isTrue();
+        assertThat(lively.isPlain()).isFalse();
+        assertThat(plain.withStyle("아무거나").isPlain()).isTrue();
+
+        String plainText = StoryPrompts.buildPrompt(plain, StoryPrompts.firstLength(plain, true));
+        String livelyText = StoryPrompts.buildPrompt(lively, StoryPrompts.firstLength(lively, true));
+        assertThat(plainText).contains("담백하고 절제된 문체", "깜짝 반전은 없어도 된다", "기승전결은 분명해야", "어긋남이 처음 겉으로 드러나는 지점")
+                .doesNotContain("강렬한 훅", "본문의 3분의 1 이상을 대화로", "오감 묘사를 넣을 것");
+        assertThat(livelyText).contains("강렬한 훅", "본문의 3분의 1 이상을 대화로", "되돌릴 수 없는 선택")
+                .doesNotContain("담백하고 절제된 문체");
+        // 제목 규칙은 두 문체가 같다 — 예전의 장르별 예시 제목은 없다
+        assertThat(plainText).contains("\"무엇의 무엇\" 꼴").doesNotContain("화요일의 커피");
+        assertThat(livelyText).contains("\"무엇의 무엇\" 꼴").doesNotContain("화요일의 커피");
+
+        assertThat(StoryPrompts.middlePart(plain)).contains("작은 발견", "담백한 문체를 끝까지");
+        assertThat(StoryPrompts.middlePart(lively)).isEqualTo(StoryPrompts.MIDDLE_PART_PROMPT);
+        assertThat(StoryPrompts.extraPart(plain)).contains("담백한 문체를 끝까지");
+        assertThat(StoryPrompts.lastPartPrompt("6~7", plain)).contains("해피엔딩", "담백한 문체를 끝까지", "등장인물 확인");
+        assertThat(StoryPrompts.lastPartPrompt("6~7", lively)).contains("클라이맥스").doesNotContain("담백한 문체를 끝까지");
+        GeneratedStory story = new GeneratedStory("반찬통", "짧은 글");
+        assertThat(StoryPrompts.buildExpandPrompt(story, plain)).contains("[감정]");
+        assertThat(StoryPrompts.buildExpandPrompt(story, lively)).doesNotContain("[감정]");
+    }
+
+    @Test
+    @DisplayName("cleanTitle - 제목을 감싼 괄호·따옴표와 끝의 마침표를 뗀다")
+    void cleanTitle() {
+        assertThat(GeminiTextGenerator.cleanTitle(" [두 번째 빈자리] ")).isEqualTo("두 번째 빈자리");
+        assertThat(GeminiTextGenerator.cleanTitle("\"거기 두고 와.\"")).isEqualTo("거기 두고 와");
+        assertThat(GeminiTextGenerator.cleanTitle("「3층 사람들」")).isEqualTo("3층 사람들");
+        assertThat(GeminiTextGenerator.cleanTitle("반찬통")).isEqualTo("반찬통");
+    }
+
+    @Test
     @DisplayName("buildPrompt - 이어 쓰기는 요청의 시점 대신 앞 편의 시점·주인공을 따르게 한다")
     void buildPrompt_이어쓰기_고정값() {
         StoryPrompt base = new StoryPrompt(List.of("바다"), "로맨스", List.of("WARM"), "HAPPY",

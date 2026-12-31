@@ -103,7 +103,7 @@ src/
 │   ├── ProtectedRoute.jsx  — 로그인 필요 라우트 가드
 │   ├── GenerationToast.jsx — 전역 책 생성 진행/완료 토스트 (`/writing/*` 에서는 숨김)
 │   └── generate/           — GeneratePage 섹션 컴포넌트
-│       ├── generateOptions.js — 장르·분위기·결말·시점·성격 상수와 최대 개수
+│       ├── generateOptions.js — 장르·문체·분위기·결말·시점·성격 상수와 최대 개수
 │       ├── storySeeds.js   — "아이디어 뽑기" 가 채워 넣는 준비된 설정 27개 (값은 generateOptions 와 맞아야 함 — storySeeds.test.js 가 확인)
 │       ├── LemonPanel.jsx, GenerateField.jsx, ChipGroup.jsx
 │       └── KeywordInput.jsx, NameListInput.jsx (주인공/조연)

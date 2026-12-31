@@ -127,7 +127,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     @Override
     public GeneratedStory generate(StoryPrompt storyPrompt) {
-        return expandIfShort(generatePlain(storyPrompt), StoryStreamListener.NONE);
+        return expandIfShort(generatePlain(storyPrompt), storyPrompt, StoryStreamListener.NONE);
     }
 
     private GeneratedStory generatePlain(StoryPrompt storyPrompt) {
@@ -235,7 +235,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
             listener.onTitle(story.title());
             listener.onContentDelta(story.content());
         }
-        return expandIfShort(story, listener);
+        return expandIfShort(story, storyPrompt, listener);
     }
 
     private GeneratedStory generateStreaming(StoryPrompt storyPrompt, StoryStreamListener listener) {
@@ -256,7 +256,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      */
     private GeneratedStory generateInParts(StoryPrompt storyPrompt, StoryStreamListener listener) {
         boolean three = parts >= 3;
-        String firstPrompt = buildPrompt(storyPrompt, three ? LENGTH_FIRST_OF_THREE : LENGTH_FIRST_OF_TWO);
+        String firstPrompt = buildPrompt(storyPrompt, firstLength(storyPrompt, three));
 
         log.info("Gemini 스트리밍 요청 시작 (1번째 부분) - url: {}", streamUrl());
         StreamResult first = streamStory(List.of(userTurn(firstPrompt)), listener);
@@ -270,12 +270,12 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         int partNo = 1;
 
         if (three) {
-            continueStory(contents, content, withCast(MIDDLE_PART_PROMPT, storyPrompt, content.toString()), ++partNo, listener);
+            continueStory(contents, content, withCast(middlePart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener);
         }
         // 부분마다 분량이 기대보다 짧게 나오면, 결말을 쓰기 전에 장면을 더 이어 쓰게 해 분량을 채운다
         for (int extra = 0; extra < MAX_EXTRA_PARTS && content.length() < lengthBeforeEnding; extra++) {
             log.info("결말 전 분량 부족 ({}자 / {}자) — 장면 추가 요청", content.length(), lengthBeforeEnding);
-            continueStory(contents, content, withCast(EXTRA_PART_PROMPT, storyPrompt, content.toString()), ++partNo, listener);
+            continueStory(contents, content, withCast(extraPart(storyPrompt), storyPrompt, content.toString()), ++partNo, listener);
         }
         // 마지막 부분을 쓰기 직전에, 지금까지 쓴 글에 아직 안 나온 인물을 코드로 확인해 알려 준다 (추가 호출 없음)
         String lastPrompt = lastPartPrompt(three ? "6~7" : "5~7", storyPrompt, content.toString());
@@ -440,14 +440,14 @@ public class GeminiTextGenerator implements StoryTextGenerator {
      * 이미 결말까지 쓴 이야기라 "이어쓰기"가 아니라 줄거리·결말을 유지한 "다시 쓰기"로 요청한다.
      * 다시 쓴 결과가 끝까지 생성되지 않았거나(MAX_TOKENS 등) 오히려 짧으면 원래 본문을 쓴다 — 보강 실패로 책 생성이 실패하지는 않는다.
      */
-    private GeneratedStory expandIfShort(GeneratedStory story, StoryStreamListener listener) {
+    private GeneratedStory expandIfShort(GeneratedStory story, StoryPrompt storyPrompt, StoryStreamListener listener) {
         int length = story.content().length();
         if (minContentLength <= 0 || length >= minContentLength) return story;
 
         log.info("본문이 짧아 보강 요청 - 길이: {}자 (최소 {}자)", length, minContentLength);
         listener.onRevise();
         try {
-            StreamResult result = streamStory(List.of(userTurn(buildExpandPrompt(story))), listener);
+            StreamResult result = streamStory(List.of(userTurn(buildExpandPrompt(story, storyPrompt))), listener);
             if (result.finishReason() != null && !"STOP".equals(result.finishReason())) {
                 throw new IllegalStateException("보강 응답이 끝까지 생성되지 않음 - finishReason: " + result.finishReason());
             }
@@ -491,6 +491,18 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         }
     }
 
+    /** 제목을 감싼 괄호·따옴표와 끝의 마침표를 뗀다 — 모델이 "[두 번째 빈자리]"처럼 기호째 내놓는 일이 있다 */
+    static String cleanTitle(String raw) {
+        String title = raw.strip();
+        String before;
+        do {
+            before = title;
+            title = title.replaceAll("^[\\[\\]「」『』<>《》\"'“”‘’*#\\s]+", "")
+                    .replaceAll("[\\[\\]「」『』<>《》\"'“”‘’*#.\\s]+$", "");
+        } while (!title.equals(before));
+        return title.isBlank() ? raw.strip() : title;
+    }
+
     /**
      * [TITLE] ~ [CONTENT] 구분자로 title/content 추출.
      * 파싱 실패 시 첫 줄을 title, 나머지를 content로 사용하는 fallback 적용.
@@ -503,7 +515,7 @@ public class GeminiTextGenerator implements StoryTextGenerator {
         Matcher matcher = pattern.matcher(raw);
 
         if (matcher.find()) {
-            String title   = matcher.group(1).strip();
+            String title   = cleanTitle(matcher.group(1));
             String content = matcher.group(2).strip();
             if (!title.isBlank() && !content.isBlank()) {
                 log.info("구분자 파싱 성공 - title: '{}', contentLength: {}", title, content.length());

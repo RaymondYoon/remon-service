@@ -41,6 +41,9 @@ public class Book {
 
     private String genre;           // 생성 시 사용한 장르 (예: SF, 판타지)
     private String tone;            // 생성 시 사용한 톤 (예: WARM, DARK)
+    /** 문체 (V24) — PLAIN / LIVELY. NULL = 문체를 고르기 전에 만든 책(LIVELY 로 본다) */
+    @Column(length = 10)
+    private String style;
 
     @Enumerated(EnumType.STRING)
     @Builder.Default
